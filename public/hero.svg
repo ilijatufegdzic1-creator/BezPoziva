@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#121214"/>
+  <defs>
+    <radialGradient id="g" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#d7b867" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#121214" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <circle cx="400" cy="360" r="120" stroke="#d7b867" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M280 560c40-70 200-70 240 0" stroke="#d7b867" stroke-opacity="0.35" stroke-width="2" fill="none"/>
+  <text x="400" y="720" text-anchor="middle" fill="#d7b867" font-family="Georgia, serif" font-size="36" letter-spacing="8">MILISIC</text>
+</svg>
