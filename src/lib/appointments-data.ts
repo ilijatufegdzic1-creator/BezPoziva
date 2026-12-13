@@ -38,6 +38,25 @@ export const mapAppointment = (item: {
   clientRescheduleRequested: Boolean(item.client_reschedule_requested),
 });
 
+/** APPOINTMENT_COLUMNS plus linked services, fetched in the same request. */
+export const APPOINTMENT_WITH_SERVICES_COLUMNS = `${APPOINTMENT_COLUMNS}, appointment_services(service_id, sort_order)`;
+
+type AppointmentWithServicesRow = Parameters<typeof mapAppointment>[0] & {
+  appointment_services?: Array<{ service_id: string; sort_order: number }> | null;
+};
+
+export const mapAppointmentWithServices = (
+  row: AppointmentWithServicesRow,
+): Appointment => {
+  const item = mapAppointment(row);
+  const linked = [...(row.appointment_services ?? [])].sort(
+    (a, b) => Number(a.sort_order) - Number(b.sort_order),
+  );
+  return linked.length > 0
+    ? { ...item, serviceIds: linked.map((entry) => entry.service_id) }
+    : item;
+};
+
 const IN_FILTER_CHUNK = 80;
 
 export const withAppointmentServices = async (

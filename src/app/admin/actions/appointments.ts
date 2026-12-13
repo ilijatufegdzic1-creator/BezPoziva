@@ -21,7 +21,9 @@ import {
 } from "@/lib/loyalty";
 import {
   APPOINTMENT_COLUMNS,
+  APPOINTMENT_WITH_SERVICES_COLUMNS,
   mapAppointment,
+  mapAppointmentWithServices,
   withAppointmentServices,
 } from "@/lib/appointments-data";
 import {
@@ -120,17 +122,16 @@ const getAppointmentsByStatus = async (
   const supabase = createAdminClient();
   let query = supabase
     .from("appointments")
-    .select(APPOINTMENT_COLUMNS)
+    .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
     .eq("workspace_id", workspaceId)
     .eq("status", status)
     .order("start_time", { ascending: true });
   if (fromIso) query = query.gte("start_time", fromIso);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  const mapped = (
-    (data ?? []) as Parameters<typeof mapAppointment>[0][]
-  ).map(mapAppointment);
-  return withAppointmentServices(supabase, mapped);
+  return (
+    (data ?? []) as Parameters<typeof mapAppointmentWithServices>[0][]
+  ).map(mapAppointmentWithServices);
 };
 
 const getCalendarAppointments = async (
@@ -142,7 +143,7 @@ const getCalendarAppointments = async (
   const rows = await fetchAllPages((from, to) => {
     let query = supabase
       .from("appointments")
-      .select(APPOINTMENT_COLUMNS)
+      .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
       .eq("workspace_id", workspaceId)
       .in("status", ["confirmed", "completed"])
       .gte("start_time", fromIso)
@@ -151,10 +152,9 @@ const getCalendarAppointments = async (
     if (staffId) query = query.eq("staff_id", staffId);
     return query.range(from, to);
   });
-  const mapped = (rows as Parameters<typeof mapAppointment>[0][]).map(
-    mapAppointment,
-  );
-  return withAppointmentServices(supabase, mapped);
+  return (
+    rows as Parameters<typeof mapAppointmentWithServices>[0][]
+  ).map(mapAppointmentWithServices);
 };
 
 const getPendingCount = async (workspaceId: string) => {

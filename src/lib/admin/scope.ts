@@ -17,6 +17,7 @@ import {
   type GuestIdMaps,
 } from "@/lib/workspace";
 import { revalidatePath } from "next/cache";
+import { cache } from "react";
 
 export const withGuestRemap = (maps: GuestIdMaps) => ({
   remapService: (id: string) => remapGuestId(maps.services, id),
@@ -25,10 +26,13 @@ export const withGuestRemap = (maps: GuestIdMaps) => ({
   remapAppointment: (id: string) => remapGuestId(maps.appointments, id),
 });
 
-export const adminScope = async () => {
+/** Read-only scope, memoized per request: layout and page share one lookup. */
+export const adminScope = cache(async () => {
   await requireAdmin();
-  const workspaceId = await getAdminWorkspaceId();
-  const isOwner = await isOwnerSession();
+  const [workspaceId, isOwner] = await Promise.all([
+    getAdminWorkspaceId(),
+    isOwnerSession(),
+  ]);
   const maps =
     isOwner || isCanonicalWorkspace(workspaceId)
       ? emptyGuestIdMaps()
@@ -39,7 +43,7 @@ export const adminScope = async () => {
     isOwner,
     ...withGuestRemap(maps),
   };
-};
+});
 
 export const adminWriteScope = async () => {
   await requireAdmin();

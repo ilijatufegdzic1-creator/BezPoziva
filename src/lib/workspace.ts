@@ -326,14 +326,8 @@ export const getPublicWorkspaceId = cache(async () => {
   return CANONICAL_WORKSPACE_ID;
 });
 
-export const getAdminWorkspaceId = async () => {
-  if ((await getAdminRole()) === "owner") {
-    return CANONICAL_WORKSPACE_ID;
-  }
-  const existing = await readWorkspaceCookie();
-  if (existing && (await sandboxExists(existing))) return existing;
-  return CANONICAL_WORKSPACE_ID;
-};
+/** Same resolution as the public site, so both share one memoized lookup. */
+export const getAdminWorkspaceId = getPublicWorkspaceId;
 
 export const discardCurrentSandbox = async () => {
   const current = await readWorkspaceCookie();

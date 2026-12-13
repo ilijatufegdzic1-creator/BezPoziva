@@ -8,22 +8,18 @@ import {
   addCalendarDays,
   BOOKING_FIELD_LIMITS,
   BOOKING_HORIZON_MESSAGE,
-  bookableSalonHours,
-  clampHoursToSalon,
   combinedDuration,
   combinedServiceName,
   employeesOfferingAll,
   employeeCanTake,
   formatTime,
   getAvailableSlots,
-  hoursForEmployee,
   isValidEmail,
   isWithinBookingHorizon,
   lastBookableDate,
   mapServiceRow,
   normalizePhone,
   SERVICE_SELECT_COLUMNS,
-  serviceIdsByEmployee,
   toDateKey,
   toDateTime,
   todayInSalon,
@@ -37,6 +33,7 @@ import {
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
+import { mapStaffSchedule, STAFF_SCHEDULE_COLUMNS } from "@/lib/scheduling";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 import { getPublicWorkspaceId, isCanonicalWorkspace } from "@/lib/workspace";
 import { formatTelegramBooking, notifyAdminTelegram } from "@/lib/notify";
@@ -52,33 +49,18 @@ const loadBookingCatalog = async (workspaceId: string) => {
     addCalendarDays(lastBookableDate(), 1),
     "00:00",
   ).toISOString();
-  const { data: employees, error: employeeError } = await admin
-    .from("employees")
-    .select("id, name")
-    .eq("workspace_id", workspaceId)
-    .order("created_at");
-  if (employeeError) throw new Error(employeeError.message);
-  const employeeIds = (employees ?? []).map((item) => item.id as string);
   const [
-    hoursResult,
-    linksResult,
+    { data: staffRows, error: staffError },
     { data: services, error: servicesError },
     appointments,
     { data: closedRows, error: closedError },
     { data: salonRows, error: salonError },
   ] = await Promise.all([
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : admin
-          .from("employee_hours")
-          .select("employee_id, day, enabled, start_time, end_time")
-          .in("employee_id", employeeIds),
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : admin
-          .from("employee_services")
-          .select("employee_id, service_id")
-          .in("employee_id", employeeIds),
+    admin
+      .from("employees")
+      .select(STAFF_SCHEDULE_COLUMNS)
+      .eq("workspace_id", workspaceId)
+      .order("created_at"),
     admin
       .from("services")
       .select(SERVICE_SELECT_COLUMNS)
@@ -107,27 +89,13 @@ const loadBookingCatalog = async (workspaceId: string) => {
       .eq("workspace_id", workspaceId),
   ]);
 
-  if (hoursResult.error) throw new Error(hoursResult.error.message);
-  if (linksResult.error) throw new Error(linksResult.error.message);
+  if (staffError) throw new Error(staffError.message);
   if (servicesError) throw new Error(servicesError.message);
   if (closedError) throw new Error(closedError.message);
   if (salonError) throw new Error(salonError.message);
 
-  const serviceMap = serviceIdsByEmployee(
-    (linksResult.data ?? []) as Array<{ employee_id: string; service_id: string }>,
-  );
-  const salonHours = bookableSalonHours(salonRows ?? []);
-
   return {
-    employees: (employees ?? []).map((item) => ({
-      id: item.id as string,
-      name: item.name as string,
-      hours: clampHoursToSalon(
-        hoursForEmployee(hoursResult.data ?? [], item.id as string),
-        salonHours,
-      ),
-      serviceIds: serviceMap.get(item.id as string) ?? [],
-    })) satisfies Employee[],
+    employees: mapStaffSchedule(staffRows, salonRows) satisfies Employee[],
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
     ),
@@ -215,10 +183,6 @@ export const createAppointment = async (input: {
   if (!isValidEmail(email)) {
     return { ok: false as const, error: "Unesite ispravan email." };
   }
-  if (!(await consumeRateLimit("booking", 10, 60 * 60))) {
-    return { ok: false as const, error: RATE_LIMITED_MESSAGE };
-  }
-
   const start = new Date(input.startTime);
   if (Number.isNaN(start.getTime())) {
     return { ok: false as const, error: "Neispravan termin." };
@@ -230,20 +194,29 @@ export const createAppointment = async (input: {
     return { ok: false as const, error: BOOKING_HORIZON_MESSAGE };
   }
 
-  let catalog;
-  let workspaceId;
-  try {
-    workspaceId = await getPublicWorkspaceId();
-    await expireUnconfirmedAppointments(workspaceId);
-    catalog = await loadBookingCatalog(workspaceId);
-  } catch (error) {
-    console.error("[createAppointment] catalog", error);
+  // The rate limit check and the catalog load are independent, so they run
+  // side by side; the booking itself is written only after both pass.
+  const loadCatalog = async () => {
+    try {
+      const id = await getPublicWorkspaceId();
+      await expireUnconfirmedAppointments(id);
+      return { workspaceId: id, catalog: await loadBookingCatalog(id) };
+    } catch (error) {
+      console.error("[createAppointment] catalog", error);
+      return null;
+    }
+  };
+  const [allowed, loaded] = await Promise.all([
+    consumeRateLimit("booking", 10, 60 * 60),
+    loadCatalog(),
+  ]);
+  if (!allowed) {
+    return { ok: false as const, error: RATE_LIMITED_MESSAGE };
+  }
+  if (!loaded?.workspaceId) {
     return { ok: false as const, error: "Greška pri proveri termina." };
   }
-
-  if (!workspaceId) {
-    return { ok: false as const, error: "Greška pri proveri termina." };
-  }
+  const { workspaceId, catalog } = loaded;
 
   const requestedIds = [
     ...new Set(

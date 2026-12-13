@@ -254,30 +254,41 @@ export const getWeekStats = async (
 ): Promise<WeekStats> => {
   const { supabase, workspaceId, remapEmployee } = await adminScope();
   const today = todayInSalon();
-  const earliestDate = await fetchEarliestAppointmentDate(
+  const earliestPromise = fetchEarliestAppointmentDate(
     supabase,
     workspaceId,
     today,
   );
-  const { from, to, daySpan } = resolveStatsWindow(input, today, earliestDate);
+  // Only "all" and salon-wide custom periods are bounded by the first
+  // appointment; 7/30-day and single-day windows can query right away.
+  const windowNeedsEarliest =
+    ("range" in input && input.range === "all") ||
+    ("from" in input && !input.employeeId);
+  const { from, to, daySpan } = resolveStatsWindow(
+    input,
+    today,
+    windowNeedsEarliest ? await earliestPromise : today,
+  );
   const weekly = daySpan > 90;
   const bucketKeys = statsBuckets(from, to, weekly);
   const staffFilter = input.employeeId
     ? remapEmployee(input.employeeId)
     : null;
-  const [rpc, services, employees, salonHours, closedDays] = await Promise.all([
-    supabase.rpc("workspace_week_stats", {
-      p_workspace_id: workspaceId,
-      p_from: from,
-      p_to: to,
-      p_staff_id: staffFilter,
-      p_weekly: weekly,
-    }),
-    getServices(workspaceId),
-    getEmployees(workspaceId),
-    readSalonHours(workspaceId),
-    readClosedDays(workspaceId),
-  ]);
+  const [earliestDate, rpc, services, employees, salonHours, closedDays] =
+    await Promise.all([
+      earliestPromise,
+      supabase.rpc("workspace_week_stats", {
+        p_workspace_id: workspaceId,
+        p_from: from,
+        p_to: to,
+        p_staff_id: staffFilter,
+        p_weekly: weekly,
+      }),
+      getServices(workspaceId),
+      getEmployees(workspaceId),
+      readSalonHours(workspaceId),
+      readClosedDays(workspaceId),
+    ]);
   if (rpc.error) throw new Error(rpc.error.message);
   const payload = readStatsRpc(rpc.data);
   const dayRows = new Map(

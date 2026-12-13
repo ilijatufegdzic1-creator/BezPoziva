@@ -16,25 +16,57 @@ import {
   hoursForEmployee,
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
-  serviceIdsByEmployee,
   toDateTime,
 } from "@/lib/booking";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
+/** One round trip: employees with their hours and offered services embedded. */
+export const STAFF_SCHEDULE_COLUMNS =
+  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time), employee_services(service_id)";
+
+type StaffScheduleRow = {
+  id: string;
+  name: string;
+  employee_hours: Array<{
+    employee_id: string;
+    day: number;
+    enabled: boolean;
+    start_time: string;
+    end_time: string;
+  }> | null;
+  employee_services: Array<{ service_id: string }> | null;
+};
+
+type SalonHoursRow = {
+  day: number;
+  enabled: boolean;
+  start_time: string;
+  end_time: string;
+};
+
+export const mapStaffSchedule = (
+  rows: unknown[] | null,
+  salonRows: SalonHoursRow[] | null,
+): Employee[] => {
+  const salonHours = bookableSalonHours(salonRows ?? []);
+  return ((rows ?? []) as StaffScheduleRow[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    hours: clampHoursToSalon(
+      hoursForEmployee(row.employee_hours ?? [], row.id),
+      salonHours,
+    ),
+    serviceIds: (row.employee_services ?? []).map((link) => link.service_id),
+  }));
+};
+
 export const loadSchedulingCatalog = async (
   supabase: AdminClient,
   workspaceId: string,
   dayKey?: string,
 ) => {
-  const { data: employees, error: employeeError } = await supabase
-    .from("employees")
-    .select("id, name")
-    .eq("workspace_id", workspaceId)
-    .order("created_at");
-  if (employeeError) throw new Error(employeeError.message);
-  const employeeIds = (employees ?? []).map((item) => item.id as string);
   let appointmentQuery = supabase
     .from("appointments")
     .select("id, staff_id, start_time, end_time, status")
@@ -48,25 +80,17 @@ export const loadSchedulingCatalog = async (
     appointmentQuery = appointmentQuery.gte("end_time", new Date().toISOString());
   }
   const [
-    hoursResult,
-    linksResult,
+    { data: staffRows, error: staffError },
     { data: services, error: servicesError },
     { data: appointments, error: appointmentError },
     { data: closedRows, error: closedError },
     { data: salonRows, error: salonError },
   ] = await Promise.all([
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("employee_hours")
-          .select("employee_id, day, enabled, start_time, end_time")
-          .in("employee_id", employeeIds),
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("employee_services")
-          .select("employee_id, service_id")
-          .in("employee_id", employeeIds),
+    supabase
+      .from("employees")
+      .select(STAFF_SCHEDULE_COLUMNS)
+      .eq("workspace_id", workspaceId)
+      .order("created_at"),
     supabase
       .from("services")
       .select(SERVICE_SELECT_COLUMNS)
@@ -84,28 +108,14 @@ export const loadSchedulingCatalog = async (
       .eq("workspace_id", workspaceId),
   ]);
 
-  if (hoursResult.error) throw new Error(hoursResult.error.message);
-  if (linksResult.error) throw new Error(linksResult.error.message);
+  if (staffError) throw new Error(staffError.message);
   if (servicesError) throw new Error(servicesError.message);
   if (appointmentError) throw new Error(appointmentError.message);
   if (closedError) throw new Error(closedError.message);
   if (salonError) throw new Error(salonError.message);
 
-  const serviceMap = serviceIdsByEmployee(
-    (linksResult.data ?? []) as Array<{ employee_id: string; service_id: string }>,
-  );
-  const salonHours = bookableSalonHours(salonRows ?? []);
-
   return {
-    employees: (employees ?? []).map((item) => ({
-      id: item.id as string,
-      name: item.name as string,
-      hours: clampHoursToSalon(
-        hoursForEmployee(hoursResult.data ?? [], item.id as string),
-        salonHours,
-      ),
-      serviceIds: serviceMap.get(item.id as string) ?? [],
-    })) satisfies Employee[],
+    employees: mapStaffSchedule(staffRows, salonRows as SalonHoursRow[] | null),
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
     ),
