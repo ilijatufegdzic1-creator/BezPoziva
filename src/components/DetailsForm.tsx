@@ -1,10 +1,15 @@
+import { BOOKING_FIELD_LIMITS } from "@/lib/booking";
+
+type DetailsField = "clientName" | "phone" | "email" | "note" | "website";
+
 type DetailsFormProps = {
   clientName: string;
   phone: string;
   email: string;
   note: string;
+  website: string;
   error: string;
-  onChange: (field: "clientName" | "phone" | "email" | "note", value: string) => void;
+  onChange: (field: DetailsField, value: string) => void;
   onSubmit: () => void;
 };
 
@@ -13,41 +18,72 @@ export function DetailsForm({
   phone,
   email,
   note,
+  website,
   error,
   onChange,
   onSubmit,
 }: DetailsFormProps) {
   return (
     <div className="flex h-full flex-col">
-      <p className="mb-4 text-sm text-[#b7b0a1]">Unesi podatke za rezervaciju.</p>
+      <p className="mb-4 text-sm text-muted">Unesite podatke za rezervaciju.</p>
 
       <div className="grid gap-3">
         <input
           type="text"
+          name="name"
           placeholder="Ime i prezime"
+          aria-label="Ime i prezime"
+          autoComplete="name"
           value={clientName}
+          maxLength={BOOKING_FIELD_LIMITS.clientName}
           onChange={(event) => onChange("clientName", event.target.value)}
-          className="rounded-xl border border-[#a88432]/30 bg-[#101012] p-3"
+          className="rounded-xl border border-accent-muted/30 bg-background p-3"
         />
         <input
           type="tel"
+          name="tel"
           placeholder="Telefon"
+          aria-label="Telefon"
+          autoComplete="tel"
           value={phone}
+          maxLength={BOOKING_FIELD_LIMITS.phone}
           onChange={(event) => onChange("phone", event.target.value)}
-          className="rounded-xl border border-[#a88432]/30 bg-[#101012] p-3"
+          className="rounded-xl border border-accent-muted/30 bg-background p-3"
+        />
+        <div className="grid gap-1.5">
+          <input
+            type="email"
+            name="email"
+            placeholder="Email"
+            aria-label="Email"
+            autoComplete="email"
+            value={email}
+            maxLength={BOOKING_FIELD_LIMITS.email}
+            onChange={(event) => onChange("email", event.target.value)}
+            className="rounded-xl border border-accent-muted/30 bg-background p-3"
+          />
+          <p className="px-1 text-xs text-muted">
+            Na email Vam stiže link preko kog možete da pomerite/otkažete termin.
+          </p>
+        </div>
+        <textarea
+          name="note"
+          placeholder="Napomena (opciono)"
+          aria-label="Napomena"
+          value={note}
+          maxLength={BOOKING_FIELD_LIMITS.note}
+          onChange={(event) => onChange("note", event.target.value)}
+          className="min-h-24 rounded-xl border border-accent-muted/30 bg-background p-3"
         />
         <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(event) => onChange("email", event.target.value)}
-          className="rounded-xl border border-[#a88432]/30 bg-[#101012] p-3"
-        />
-        <textarea
-          placeholder="Napomena (opciono)"
-          value={note}
-          onChange={(event) => onChange("note", event.target.value)}
-          className="min-h-24 rounded-xl border border-[#a88432]/30 bg-[#101012] p-3"
+          type="text"
+          name="website"
+          value={website}
+          onChange={(event) => onChange("website", event.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="absolute -left-[9999px] size-px opacity-0"
         />
       </div>
 
@@ -56,9 +92,9 @@ export function DetailsForm({
       <button
         type="button"
         onClick={onSubmit}
-        className="mt-auto rounded-full bg-[#d7b867] px-6 py-3 font-display font-medium text-[#141416] transition hover:bg-[#ebcb77]"
+        className="mt-auto rounded-full bg-accent px-6 py-3 font-display font-medium text-on-accent transition hover:bg-accent-hover"
       >
-        Rezervisi
+        Rezerviši
       </button>
     </div>
   );

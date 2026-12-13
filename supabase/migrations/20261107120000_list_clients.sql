@@ -1,0 +1,143 @@
+create or replace function public.list_clients(
+  p_workspace_id uuid,
+  p_query text default '',
+  p_limit integer default 10,
+  p_offset integer default 0
+)
+returns table (
+  phone text,
+  names text[],
+  emails text[],
+  reserved integer,
+  showed_up integer,
+  no_show integer,
+  last_start timestamptz,
+  service_name text,
+  has_more boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_limit integer := greatest(1, least(coalesce(p_limit, 10), 50));
+  v_offset integer := greatest(0, coalesce(p_offset, 0));
+  v_q text := lower(btrim(coalesce(p_query, '')));
+  v_digits text := regexp_replace(coalesce(p_query, ''), '\D', '', 'g');
+  v_cutoff date := (timezone('Europe/Belgrade', now()))::date - interval '6 months';
+begin
+  if v_digits like '381%' and length(v_digits) > 3 then
+    v_digits := '0' || substr(v_digits, 4);
+  end if;
+
+  v_q := replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_');
+
+  return query
+  with normalized as (
+    select
+      a.id,
+      a.client_name,
+      a.email,
+      a.status,
+      a.start_time,
+      a.service_id,
+      case
+        when d.digits = '' then btrim(coalesce(a.phone, ''))
+        when d.digits like '381%' and length(d.digits) > 3 then '0' || substr(d.digits, 4)
+        else d.digits
+      end as phone_key
+    from public.appointments a
+    cross join lateral (
+      select regexp_replace(coalesce(a.phone, ''), '\D', '', 'g') as digits
+    ) d
+    where a.workspace_id = p_workspace_id
+  ),
+  grouped as (
+    select
+      n.phone_key,
+      array_agg(
+        distinct coalesce(nullif(btrim(n.client_name), ''), 'Klijent')
+      ) as names,
+      coalesce(
+        array_remove(array_agg(distinct nullif(btrim(n.email), '')), null),
+        array[]::text[]
+      ) as emails,
+      count(*)::integer as reserved,
+      count(*) filter (
+        where n.status = 'completed'
+           or (n.status = 'confirmed' and n.start_time < now())
+      )::integer as showed_up,
+      count(*) filter (where n.status = 'no_show')::integer as no_show,
+      (array_agg(n.id order by n.start_time desc))[1] as last_id,
+      (array_agg(n.service_id order by n.start_time desc))[1] as last_service_id,
+      max(n.start_time) as last_start
+    from normalized n
+    where n.phone_key <> ''
+    group by n.phone_key
+  ),
+  enriched as (
+    select
+      g.phone_key,
+      g.names,
+      g.emails,
+      g.reserved,
+      g.showed_up,
+      g.no_show,
+      g.last_start,
+      coalesce(
+        nullif((
+          select string_agg(s.name, ' + ' order by aps.sort_order)
+          from public.appointment_services aps
+          join public.services s on s.id = aps.service_id
+          where aps.appointment_id = g.last_id
+        ), ''),
+        (select s.name from public.services s where s.id = g.last_service_id),
+        'Usluga'
+      ) as service_name
+    from grouped g
+    where (timezone('Europe/Belgrade', g.last_start))::date >= v_cutoff
+      and (
+        v_q = ''
+        or exists (
+          select 1
+          from unnest(g.names) as name_item
+          where lower(name_item) like '%' || v_q || '%' escape '\'
+        )
+        or lower(g.phone_key) like '%' || v_q || '%' escape '\'
+        or (v_digits <> '' and g.phone_key like '%' || v_digits || '%')
+      )
+  ),
+  page as (
+    select
+      e.phone_key,
+      e.names,
+      e.emails,
+      e.reserved,
+      e.showed_up,
+      e.no_show,
+      e.last_start,
+      e.service_name
+    from enriched e
+    order by e.no_show desc, e.names[1], e.phone_key
+    limit v_limit + 1
+    offset v_offset
+  )
+  select
+    p.phone_key,
+    p.names,
+    p.emails,
+    p.reserved,
+    p.showed_up,
+    p.no_show,
+    p.last_start,
+    p.service_name,
+    (select count(*) from page) > v_limit
+  from page p
+  limit v_limit;
+end;
+$$;
+
+revoke all on function public.list_clients(uuid, text, integer, integer) from public;
+revoke all on function public.list_clients(uuid, text, integer, integer) from anon, authenticated;
+grant execute on function public.list_clients(uuid, text, integer, integer) to postgres, service_role;

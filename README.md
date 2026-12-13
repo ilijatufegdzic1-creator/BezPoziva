@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FSDemo — salon rezervacije
 
-## Getting Started
+Next.js aplikacija za online zakazivanje termina, admin panel, promo i marketing sajt (BezPoziva). Podaci su u Supabase (Postgres + Storage); email ide preko Resend-a, dnevni pregled preko Telegrama.
 
-First, run the development server:
+## Pokretanje
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Kopiraj `.env.example` u `.env.local` i popuni vrednosti.
+2. `npm install`
+3. `npm run dev` → [http://localhost:3000](http://localhost:3000)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Skripte
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Komanda | Opis |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` | Produkcijski build |
+| `npm start` | Pokretanje build-a |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript (`tsc --noEmit`) |
+| `npm test` | Vitest (jednom) |
+| `npm run test:watch` | Vitest u watch režimu |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktura
 
-## Learn More
+- `src/app` — App Router (javni sajt, `/admin`, `/teren`, `/termin`, API cron)
+- `src/app/admin/actions/` — server akcije po domenu (session, appointments, services, …)
+- `src/components` — UI (booking koraci, admin, Dialog)
+- `src/lib` — booking/scheduling logika, sesije, Supabase klijenti
+- `supabase/migrations` — SQL migracije (primeniti redom na projekat)
 
-To learn more about Next.js, take a look at the following resources:
+## Supabase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Koristi **publishable** i **secret** ključeve (ne legacy `anon` / `service_role`). Migracije su u `supabase/migrations/`. Posle kloniranja projekta primeni ih (Supabase CLI ili SQL editor).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Cron
 
-## Deploy on Vercel
+`GET`/`POST` `/api/cron/daily-review` sa headerom `Authorization: Bearer <CRON_SECRET>` šalje dnevni Telegram pregled za kanonski salon.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Domeni
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Salon** — rezervacije i admin na demo/produkcijskom hostu.
+- **Marketing** — `NEXT_PUBLIC_MARKETING_URL` (npr. bezpoziva.rs); lokalno `MARKETING_HOST=1` može da forsira marketing ponašanje van produkcije.
+- Demo linkovi: `NEXT_PUBLIC_HAIR_DEMO_URL`, `NEXT_PUBLIC_BEAUTY_DEMO_URL`.

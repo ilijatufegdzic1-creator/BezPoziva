@@ -1,0 +1,197 @@
+import { Resend } from "resend";
+import { formatClosedDateLabel, formatTime, toDateKey } from "@/lib/booking";
+import { type ClientLoyalty, loyaltyEmailLines } from "@/lib/loyalty";
+
+export const formatVisitWhen = (startIso: string) => {
+  const start = new Date(startIso);
+  if (Number.isNaN(start.getTime())) return startIso;
+  return `${formatClosedDateLabel(toDateKey(start))} ${formatTime(start)}`;
+};
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
+type BookingNoticeInput = {
+  clientName: string;
+  phone: string;
+  email?: string;
+  serviceName: string;
+  startTime: string;
+  note?: string;
+  staffName?: string;
+};
+
+const bookingNoticeLines = (input: BookingNoticeInput) => {
+  const lines = [`Ime: ${input.clientName}`, `Telefon: ${input.phone}`];
+  const email = input.email?.trim();
+  if (email) lines.push(`Email: ${email}`);
+  lines.push(
+    `Usluga: ${input.serviceName}`,
+    `Termin: ${formatVisitWhen(input.startTime)}`,
+  );
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  const note = input.note?.trim();
+  if (note) lines.push(`Napomena: ${note}`);
+  return lines;
+};
+
+export const formatBookingNotice = (input: BookingNoticeInput) =>
+  bookingNoticeLines(input).join("\n");
+
+export const formatConfirmedGuestEmail = (
+  input: BookingNoticeInput & {
+    manageUrl: string;
+    loyalty?: ClientLoyalty | null;
+  },
+) =>
+  [
+    "Termin je potvrđen.",
+    formatBookingNotice(input),
+    "",
+    "Otkaži ili zatraži promenu termina:",
+    input.manageUrl,
+    ...(input.loyalty ? ["", ...loyaltyEmailLines(input.loyalty)] : []),
+  ].join("\n");
+
+export const formatTelegramBooking = (
+  title: string,
+  input: BookingNoticeInput,
+) => {
+  const rows = [`<b>${escapeHtml(title)}</b>`, ""];
+  for (const line of bookingNoticeLines(input)) {
+    const sep = line.indexOf(": ");
+    if (sep <= 0) {
+      rows.push(escapeHtml(line));
+      continue;
+    }
+    const label = line.slice(0, sep);
+    const value = line.slice(sep + 2);
+    rows.push(`<b>${escapeHtml(label)}</b>: ${escapeHtml(value)}`);
+  }
+  return rows.join("\n");
+};
+
+export type DailyReviewNotice = {
+  salonName: string;
+  dateKey: string;
+  completed: number;
+  noShow: number;
+  pending: number;
+  earnings: string;
+  staffEarnings: string;
+  tomorrowCount: number;
+  tomorrowFirstTime?: string;
+};
+
+const tomorrowConfirmedLabel = (count: number) => {
+  if (count === 1) return "1 potvrđen";
+  if (count >= 2 && count <= 4) return `${count} potvrđena`;
+  return `${count} potvrđenih`;
+};
+
+export const formatTelegramDailyReview = (input: DailyReviewNotice) => {
+  const rows = [
+    `<b>${escapeHtml(`📝 Pregled dana — ${input.salonName}`)}</b>`,
+    escapeHtml(formatClosedDateLabel(input.dateKey)),
+    "",
+    `<b>Završeno</b>: ${input.completed}`,
+    `<b>Nisu došli</b>: ${input.noShow}`,
+    `<b>Čeka potvrdu</b>: ${input.pending}`,
+    "",
+    `<b>Zarada</b>: ${escapeHtml(input.earnings)}`,
+  ];
+  const staffEarnings = input.staffEarnings.trim();
+  if (staffEarnings) {
+    rows.push(`Po zaposlenom: ${escapeHtml(staffEarnings)}`);
+  }
+  rows.push("");
+  if (input.tomorrowCount > 0 && input.tomorrowFirstTime) {
+    rows.push(
+      escapeHtml(
+        `Sutra: ${tomorrowConfirmedLabel(input.tomorrowCount)}, prvi u ${input.tomorrowFirstTime}`,
+      ),
+    );
+  } else {
+    rows.push(escapeHtml("Sutra: nema potvrđenih"));
+  }
+  return rows.join("\n");
+};
+
+export const formatMarketingLeadTelegram = (input: {
+  name: string;
+  salon: string;
+  address: string;
+  phone: string;
+  message?: string;
+}) => {
+  const rows = [
+    `<b>${escapeHtml("BezPoziva — novi upit za sajt")}</b>`,
+    "",
+    `<b>Ime</b>: ${escapeHtml(input.name)}`,
+    `<b>Salon</b>: ${escapeHtml(input.salon)}`,
+    `<b>Adresa</b>: ${escapeHtml(input.address)}`,
+    `<b>Telefon</b>: ${escapeHtml(input.phone)}`,
+  ];
+  const message = input.message?.trim();
+  if (message) {
+    rows.push("", `<b>Poruka</b>: ${escapeHtml(message)}`);
+  }
+  return rows.join("\n");
+};
+
+export const notifyAdminTelegram = async (text: string) => {
+  try {
+    const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+    const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+    const message = text.replaceAll("\\n", "\n").trim();
+    if (!token || !chatId || !message) return false;
+
+    const response = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: message,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      },
+    );
+    await response.text();
+    return response.ok;
+  } catch {
+    // Visit/booking must never fail because Telegram is down.
+    return false;
+  }
+};
+
+export const notifyGuestEmail = async (input: {
+  to: string;
+  subject: string;
+  text: string;
+  replyTo?: string;
+}) => {
+  try {
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.RESEND_FROM?.trim();
+    const to = input.to.trim();
+    if (!apiKey || !from || !to) return;
+
+    const resend = new Resend(apiKey);
+    const replyTo = input.replyTo?.trim();
+    await resend.emails.send({
+      from,
+      to,
+      subject: input.subject,
+      text: input.text,
+      ...(replyTo ? { replyTo } : {}),
+    });
+  } catch {
+    // Confirming a reservation must never fail because email is down.
+  }
+};

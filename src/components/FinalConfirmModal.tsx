@@ -1,62 +1,96 @@
+"use client";
+
+import { Dialog } from "@/components/Dialog";
+
 type FinalConfirmModalProps = {
   serviceName: string;
+  staffLabel?: string;
   dateLabel: string;
   slot: string;
   clientName: string;
   phone: string;
   email: string;
+  submitting?: boolean;
+  confirmed?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
 export function FinalConfirmModal({
   serviceName,
+  staffLabel,
   dateLabel,
   slot,
   clientName,
   phone,
   email,
+  submitting = false,
+  confirmed = false,
   onConfirm,
   onCancel,
 }: FinalConfirmModalProps) {
+  const busy = submitting || confirmed;
+
   return (
-    <div className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="animate-modal-panel w-full max-w-md rounded-3xl border border-[#a88432]/30 bg-[#161618] p-6 text-[#f5efe3] shadow-2xl">
-        <h3 className="text-xl font-semibold">Potvrdi zahtev</h3>
-        <div className="mt-4 space-y-2 text-sm text-[#b7b0a1]">
+    <Dialog
+      onClose={onCancel}
+      labelledBy="final-confirm-title"
+      allowEscape={!busy}
+      className="animate-modal-panel w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
+    >
+      <h3 id="final-confirm-title" className="text-xl font-semibold">
+        Potvrdi zahtev
+      </h3>
+      <div className="mt-4 space-y-2 text-sm text-muted">
+        <p>
+          <span className="text-accent-text">Usluga:</span> {serviceName}
+        </p>
+        {staffLabel ? (
           <p>
-            <span className="text-[#d7b867]">Usluga:</span> {serviceName}
+            <span className="text-accent-text">Zaposleni:</span> {staffLabel}
           </p>
-          <p>
-            <span className="text-[#d7b867]">Termin:</span> {dateLabel}, {slot}
-          </p>
-          <p>
-            <span className="text-[#d7b867]">Ime:</span> {clientName}
-          </p>
-          <p>
-            <span className="text-[#d7b867]">Telefon:</span> {phone}
-          </p>
-          <p>
-            <span className="text-[#d7b867]">Email:</span> {email}
-          </p>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-full border border-[#a88432]/30 px-4 py-3 text-sm transition hover:border-[#d7b867]"
-          >
-            Odustani
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="rounded-full bg-[#d7b867] px-4 py-3 text-sm font-medium text-[#141416] transition hover:bg-[#ebcb77]"
-          >
-            Potvrdi
-          </button>
-        </div>
+        ) : null}
+        <p>
+          <span className="text-accent-text">Termin:</span> {dateLabel}, {slot}
+        </p>
+        <p>
+          <span className="text-accent-text">Ime:</span> {clientName}
+        </p>
+        <p>
+          <span className="text-accent-text">Telefon:</span> {phone}
+        </p>
+        <p>
+          <span className="text-accent-text">Email:</span> {email}
+        </p>
       </div>
-    </div>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="rounded-full border border-accent-muted/30 px-4 py-3 text-sm transition hover:border-accent disabled:opacity-50"
+        >
+          Odustani
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className={`rounded-full px-4 py-3 text-sm font-medium text-on-accent ${
+            confirmed
+              ? "btn-confirmed"
+              : "bg-accent transition hover:bg-accent-hover disabled:opacity-50"
+          }`}
+        >
+          {confirmed ? (
+            "Potvrđeno"
+          ) : submitting ? (
+            <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          ) : (
+            "Potvrdi"
+          )}
+        </button>
+      </div>
+    </Dialog>
   );
 }

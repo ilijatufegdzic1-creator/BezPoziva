@@ -1,0 +1,274 @@
+"use server";
+
+import {
+  adminScope,
+  adminWriteScope,
+} from "@/lib/admin/scope";
+import {
+  assertKnownCategory,
+  categoryNameError,
+  getServiceCategories,
+  getServices,
+} from "@/lib/admin/catalog";
+
+export const getServicesAdmin = async () => {
+  const { supabase, workspaceId } = await adminScope();
+  const [services, categories, settings] = await Promise.all([
+    getServices(workspaceId),
+    getServiceCategories(workspaceId),
+    supabase
+      .from("site_settings")
+      .select("allow_multi_service")
+      .eq("workspace_id", workspaceId)
+      .maybeSingle(),
+  ]);
+  if (settings.error) throw new Error(settings.error.message);
+  return {
+    services,
+    categories,
+    allowMultiService: settings.data?.allow_multi_service !== false,
+  };
+};
+export const createService = async (input: {
+  name: string;
+  duration: number;
+  price: string;
+  category?: string;
+  details?: string;
+}) => {
+  const { supabase, workspaceId } = await adminWriteScope();
+  const name = input.name.trim();
+  const price = input.price.trim();
+  const category = (input.category ?? "").trim();
+  const details = (input.details ?? "").trim();
+  if (!name) return { ok: false as const, error: "Unesite ime usluge." };
+  if (!Number.isInteger(input.duration) || input.duration <= 0) {
+    return { ok: false as const, error: "Trajanje mora biti pozitivan broj minuta." };
+  }
+  if (!price) return { ok: false as const, error: "Unesite cenu." };
+  const known = await assertKnownCategory(supabase, workspaceId, category);
+  if (!known.ok) return known;
+
+  const { data: last, error: lastError } = await supabase
+    .from("services")
+    .select("sort_order")
+    .eq("workspace_id", workspaceId)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (lastError) return { ok: false as const, error: lastError.message };
+
+  const { data, error } = await supabase
+    .from("services")
+    .insert({
+      name,
+      duration: input.duration,
+      price,
+      category,
+      details,
+      sort_order: (last?.sort_order ?? 0) + 1,
+      workspace_id: workspaceId,
+    })
+    .select("id, sort_order")
+    .single();
+
+  if (error || !data) {
+    return { ok: false as const, error: error?.message ?? "Neuspelo dodavanje." };
+  }
+
+  const { data: employees, error: employeesError } = await supabase
+    .from("employees")
+    .select("id")
+    .eq("workspace_id", workspaceId);
+
+  if (employeesError) return { ok: false as const, error: employeesError.message };
+
+  if ((employees ?? []).length > 0) {
+    const { error: linkError } = await supabase.from("employee_services").insert(
+      (employees ?? []).map((item) => ({
+        employee_id: item.id,
+        service_id: data.id,
+      })),
+    );
+    if (linkError) return { ok: false as const, error: linkError.message };
+  }
+
+  return {
+    ok: true as const,
+    id: data.id as string,
+    sortOrder: Number(data.sort_order),
+  };
+};
+
+export const updateService = async (input: {
+  id: string;
+  name: string;
+  duration: number;
+  price: string;
+  category?: string;
+  details?: string;
+}) => {
+  const { supabase, workspaceId, remapService } = await adminWriteScope();
+  const serviceId = remapService(input.id);
+  const name = input.name.trim();
+  const price = input.price.trim();
+  const category = (input.category ?? "").trim();
+  const details = (input.details ?? "").trim();
+  if (!name) return { ok: false as const, error: "Unesite ime usluge." };
+  if (!Number.isInteger(input.duration) || input.duration <= 0) {
+    return { ok: false as const, error: "Trajanje mora biti pozitivan broj minuta." };
+  }
+  if (!price) return { ok: false as const, error: "Unesite cenu." };
+  const { data: current, error: currentError } = await supabase
+    .from("services")
+    .select("category")
+    .eq("id", serviceId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (currentError) return { ok: false as const, error: currentError.message };
+  if (!current) return { ok: false as const, error: "Usluga nije pronađena." };
+  const known = await assertKnownCategory(
+    supabase,
+    workspaceId,
+    category,
+    (current.category as string | null) ?? "",
+  );
+  if (!known.ok) return known;
+
+  const { error } = await supabase
+    .from("services")
+    .update({ name, duration: input.duration, price, category, details })
+    .eq("id", serviceId)
+    .eq("workspace_id", workspaceId);
+
+  if (error) return { ok: false as const, error: error.message };
+  return { ok: true as const };
+};
+
+export const deleteService = async (id: string) => {
+  const { supabase, workspaceId, remapService } = await adminWriteScope();
+  const serviceId = remapService(id);
+  const { count, error: countError } = await supabase
+    .from("services")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId);
+
+  if (countError) return { ok: false as const, error: countError.message };
+  if ((count ?? 0) <= 1) {
+    return { ok: false as const, error: "Mora ostati bar jedna usluga." };
+  }
+
+  const { error } = await supabase
+    .from("services")
+    .delete()
+    .eq("id", serviceId)
+    .eq("workspace_id", workspaceId);
+  if (error) {
+    if (error.code === "23503") {
+      return {
+        ok: false as const,
+        error: "Ne može se obrisati usluga dok postoje rezervacije.",
+      };
+    }
+    return { ok: false as const, error: error.message };
+  }
+  return { ok: true as const };
+};
+
+export const createServiceCategory = async (name: string) => {
+  const { supabase, workspaceId } = await adminWriteScope();
+  const trimmed = name.trim();
+  if (!trimmed) return { ok: false as const, error: "Unesite ime tipa." };
+
+  const { data: last, error: lastError } = await supabase
+    .from("service_categories")
+    .select("sort_order")
+    .eq("workspace_id", workspaceId)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (lastError) return { ok: false as const, error: lastError.message };
+
+  const { data, error } = await supabase
+    .from("service_categories")
+    .insert({
+      name: trimmed,
+      sort_order: (last?.sort_order ?? 0) + 1,
+      workspace_id: workspaceId,
+    })
+    .select("id, name, sort_order")
+    .single();
+  if (error || !data) return { ok: false as const, error: error ? categoryNameError(error) : "Neuspelo dodavanje." };
+  return {
+    ok: true as const,
+    category: {
+      id: data.id as string,
+      name: data.name as string,
+      sortOrder: data.sort_order as number,
+    },
+  };
+};
+
+export const updateServiceCategory = async (id: string, name: string) => {
+  const { supabase, workspaceId, remapCategory } = await adminWriteScope();
+  const categoryId = remapCategory(id);
+  const trimmed = name.trim();
+  if (!trimmed) return { ok: false as const, error: "Unesite ime tipa." };
+
+  const { data: current, error: loadError } = await supabase
+    .from("service_categories")
+    .select("name")
+    .eq("id", categoryId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (loadError) return { ok: false as const, error: loadError.message };
+  if (!current) return { ok: false as const, error: "Tip nije pronađen." };
+
+  const previous = current.name as string;
+  if (previous === trimmed) return { ok: true as const, previous, name: trimmed };
+
+  const { error } = await supabase
+    .from("service_categories")
+    .update({ name: trimmed })
+    .eq("id", categoryId)
+    .eq("workspace_id", workspaceId);
+  if (error) return { ok: false as const, error: categoryNameError(error) };
+
+  const { error: cascadeError } = await supabase
+    .from("services")
+    .update({ category: trimmed })
+    .eq("workspace_id", workspaceId)
+    .eq("category", previous);
+  if (cascadeError) return { ok: false as const, error: cascadeError.message };
+  return { ok: true as const, previous, name: trimmed };
+};
+
+export const deleteServiceCategory = async (id: string) => {
+  const { supabase, workspaceId, remapCategory } = await adminWriteScope();
+  const categoryId = remapCategory(id);
+  const { data: current, error: loadError } = await supabase
+    .from("service_categories")
+    .select("name")
+    .eq("id", categoryId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (loadError) return { ok: false as const, error: loadError.message };
+  if (!current) return { ok: false as const, error: "Tip nije pronađen." };
+
+  const { error: clearError } = await supabase
+    .from("services")
+    .update({ category: "" })
+    .eq("workspace_id", workspaceId)
+    .eq("category", current.name);
+  if (clearError) return { ok: false as const, error: clearError.message };
+
+  const { error } = await supabase
+    .from("service_categories")
+    .delete()
+    .eq("id", categoryId)
+    .eq("workspace_id", workspaceId);
+  if (error) return { ok: false as const, error: error.message };
+  return { ok: true as const, name: current.name as string };
+};
+export type ServicesAdminData = Awaited<ReturnType<typeof getServicesAdmin>>;

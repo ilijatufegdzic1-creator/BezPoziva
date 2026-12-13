@@ -1,0 +1,19 @@
+import { getBookingSnapshot } from "@/app/booking-actions";
+import { HomeClient } from "@/components/HomeClient";
+import { SalonLoadError } from "@/components/SalonLoadError";
+import { loadPageData } from "@/lib/load-page-data";
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = searchParams ? await searchParams : {};
+  const rezervisi = params.rezervisi;
+  const startBooking =
+    rezervisi === "1" || (Array.isArray(rezervisi) && rezervisi.includes("1"));
+
+  const { data, error } = await loadPageData(getBookingSnapshot);
+  if (!data) return <SalonLoadError message={error} />;
+  return <HomeClient snapshot={data} startBooking={startBooking} />;
+}

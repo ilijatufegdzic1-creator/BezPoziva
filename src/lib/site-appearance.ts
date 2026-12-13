@@ -1,0 +1,142 @@
+import { cache } from "react";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getPublicWorkspaceId } from "@/lib/workspace";
+import {
+  DEFAULT_BODY_FONT,
+  DEFAULT_HEADING_FONT,
+  resolveBodyFont,
+  resolveHeadingFont,
+} from "@/lib/fonts";
+import {
+  hasPromoContent,
+  isPromoActive,
+  mapPromoDealRows,
+  normalizeDateKey,
+  type PromoDeal,
+} from "@/lib/booking";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_BACKGROUND,
+  deriveTheme,
+  heroPublicUrl,
+  promoPublicUrl,
+  normalizeHex,
+  type ThemeColors,
+} from "@/lib/theme";
+
+export const SITE_SETTINGS_PUBLIC_COLUMNS =
+  "background, accent, hero_path, heading_font, body_font, promo_path, promo_text, promo_expires_on, contact_phone, address, salon_name, allow_multi_service, about_visible, updated_at";
+
+export const SITE_SETTINGS_ADMIN_COLUMNS = `${SITE_SETTINGS_PUBLIC_COLUMNS}, contact_email`;
+
+export type SiteAppearance = {
+  background: string;
+  accent: string;
+  heroUrl: string;
+  heroPath: string | null;
+  headingFont: string;
+  bodyFont: string;
+  promoPath: string | null;
+  promoUrl: string | null;
+  promoText: string;
+  promoDeals: PromoDeal[];
+  promoExpiresOn: string | null;
+  promoActive: boolean;
+  hasPromo: boolean;
+  contactPhone: string;
+  address: string;
+  salonName: string;
+  contactEmail: string;
+  allowMultiService: boolean;
+  aboutVisible: boolean;
+  theme: ThemeColors;
+};
+
+export const appearanceFromRow = (
+  row?: {
+    background?: string | null;
+    accent?: string | null;
+    hero_path?: string | null;
+    heading_font?: string | null;
+    body_font?: string | null;
+    promo_path?: string | null;
+    promo_text?: string | null;
+    promo_expires_on?: string | null;
+    contact_phone?: string | null;
+    address?: string | null;
+    salon_name?: string | null;
+    contact_email?: string | null;
+    allow_multi_service?: boolean | null;
+    about_visible?: boolean | null;
+    updated_at?: string | null;
+  } | null,
+  deals: PromoDeal[] = [],
+): SiteAppearance => {
+  const background = normalizeHex(row?.background ?? "") ?? DEFAULT_BACKGROUND;
+  const accent = normalizeHex(row?.accent ?? "") ?? DEFAULT_ACCENT;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const promoPath = row?.promo_path ?? null;
+  const promoText = row?.promo_text?.trim() ?? "";
+  const promoExpiresOn = normalizeDateKey(row?.promo_expires_on);
+  const promo = {
+    path: promoPath,
+    text: promoText,
+    deals,
+    expiresOn: promoExpiresOn,
+  };
+
+  return {
+    background,
+    accent,
+    heroPath: row?.hero_path ?? null,
+    heroUrl: heroPublicUrl(row?.hero_path, supabaseUrl, row?.updated_at),
+    headingFont: resolveHeadingFont(row?.heading_font ?? DEFAULT_HEADING_FONT),
+    bodyFont: resolveBodyFont(row?.body_font ?? DEFAULT_BODY_FONT),
+    promoPath,
+    promoUrl: promoPublicUrl(promoPath, supabaseUrl, row?.updated_at),
+    promoText,
+    promoDeals: deals,
+    promoExpiresOn,
+    promoActive: isPromoActive(promo),
+    hasPromo: hasPromoContent(promo),
+    contactPhone: row?.contact_phone?.trim() ?? "",
+    address: row?.address?.trim() ?? "",
+    salonName: row?.salon_name?.trim() ?? "",
+    contactEmail: row?.contact_email?.trim() ?? "",
+    allowMultiService: row?.allow_multi_service !== false,
+    aboutVisible: row?.about_visible !== false,
+    theme: deriveTheme(background, accent),
+  };
+};
+
+export const fetchSiteAppearanceByWorkspace = cache(async (
+  workspaceId: string,
+): Promise<SiteAppearance> => {
+  try {
+    const client = createAdminClient();
+    const [{ data, error }, { data: dealRows, error: dealError }] =
+      await Promise.all([
+        client
+          .from("site_settings")
+          .select(SITE_SETTINGS_PUBLIC_COLUMNS)
+          .eq("workspace_id", workspaceId)
+          .maybeSingle(),
+        client
+          .from("promo_deals")
+          .select("service_id, price, weekdays")
+          .eq("workspace_id", workspaceId),
+      ]);
+    if (error || dealError) return appearanceFromRow(null);
+    return appearanceFromRow(data, mapPromoDealRows(dealRows));
+  } catch {
+    return appearanceFromRow(null);
+  }
+});
+
+export const fetchPublicSiteAppearance = cache(async (): Promise<SiteAppearance> => {
+  try {
+    return fetchSiteAppearanceByWorkspace(await getPublicWorkspaceId());
+  } catch {
+    return appearanceFromRow(null);
+  }
+});

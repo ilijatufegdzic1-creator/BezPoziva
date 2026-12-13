@@ -1,118 +1,244 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   type Appointment,
-  type BusinessHours,
+  type BusyInterval,
+  type Employee,
+  type PromoDeal,
   type Service,
+  FIRST_AVAILABLE_ID,
+  bookingHorizonDays,
+  combinedDuration,
+  combinedServiceName,
+  employeesOfferingAll,
   formatDayLabel,
   getAvailableSlots,
   getUpcomingDates,
-  isWorkingDay,
+  isValidEmail,
+  lastBookableDate,
+  promoPriceFor,
+  promoWeekdayHintForServices,
+  servicesForStaffChoice,
+  servicesInCategory,
+  staffLabel,
+  sumPrices,
   toDateTime,
+  uniqueCategories,
 } from "@/lib/booking";
-import { AnimatedView } from "@/components/AnimatedView";
+import { type LoyaltySettings } from "@/lib/loyalty";
 import { DetailsForm } from "@/components/DetailsForm";
 import { FinalConfirmModal } from "@/components/FinalConfirmModal";
-import { SlotConfirmModal } from "@/components/SlotConfirmModal";
+import { ServiceDetailsModal } from "@/components/ServiceDetailsModal";
+import { StaffSelect } from "@/components/StaffSelect";
+import { DaysStep } from "@/components/booking/DaysStep";
+import { ServiceStep } from "@/components/booking/ServiceStep";
+import {
+  StepShell,
+  type Direction,
+} from "@/components/booking/StepShell";
+import { SuccessStep } from "@/components/booking/SuccessStep";
+
+const CONFIRM_FLASH_MS = 500;
 
 type Step = "service" | "days" | "form" | "success";
-type Direction = "forward" | "back";
 
 type BookingFlowProps = {
   services: Service[];
-  businessHours: BusinessHours[];
-  appointments: Appointment[];
-  onCreateAppointment: (appointment: Appointment) => void;
+  employees: Employee[];
+  appointments: BusyInterval[];
+  closedDays: string[];
+  salonName?: string;
+  promoUrl?: string | null;
+  promoText?: string;
+  promoDeals?: PromoDeal[];
+  promoActive?: boolean;
+  contactPhone?: string;
+  address?: string;
+  allowMultiService?: boolean;
+  loyalty?: LoyaltySettings | null;
+  onCreateAppointment: (
+    appointment: Appointment,
+    options: { website: string },
+  ) => Promise<void> | void;
+  onVisitDays?: () => void | Promise<void>;
+  onSelectDay?: () => void | Promise<void>;
+  onRefreshSlots?: () => void | Promise<void>;
+  refreshing?: boolean;
   onExit: () => void;
+  onOpenOffer: () => void;
 };
-
-function StepShell({
-  title,
-  onBack,
-  stepKey,
-  direction,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  stepKey: string;
-  direction: Direction;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[radial-gradient(circle_at_top_right,#2a2210_0%,#0f0f10_45%)] text-[#f5efe3]">
-      <main className="mx-auto flex h-full w-full max-w-lg flex-col px-6 py-8">
-        <header className="mb-6 flex shrink-0 items-center justify-between">
-          <button
-            type="button"
-            onClick={onBack}
-            className="rounded-full border border-[#a88432]/40 px-3 py-1.5 text-sm text-[#b7b0a1] transition hover:border-[#d7b867] hover:text-[#d7b867]"
-          >
-            Nazad
-          </button>
-          <p className="font-display text-sm tracking-[0.25em] text-[#d7b867]">
-            SALON MILISIC
-          </p>
-          <span className="w-16" />
-        </header>
-
-        <AnimatedView
-          viewKey={stepKey}
-          direction={direction}
-          className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
-        >
-          <h2 className="mb-4 shrink-0 text-2xl font-semibold">{title}</h2>
-          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">{children}</div>
-        </AnimatedView>
-      </main>
-    </div>
-  );
-}
 
 export function BookingFlow({
   services,
-  businessHours,
+  employees,
   appointments,
+  closedDays,
+  salonName = "",
+  promoUrl = null,
+  promoText = "",
+  promoDeals = [],
+  promoActive = false,
+  contactPhone = "",
+  address = "",
+  allowMultiService = true,
+  loyalty = null,
   onCreateAppointment,
+  onVisitDays,
+  onSelectDay,
+  onRefreshSlots,
+  refreshing = false,
   onExit,
+  onOpenOffer,
 }: BookingFlowProps) {
   const [step, setStep] = useState<Step>("service");
   const [direction, setDirection] = useState<Direction>("forward");
-  const [serviceId, setServiceId] = useState("");
+  const [staffChoice, setStaffChoice] = useState(FIRST_AVAILABLE_ID);
+  const [category, setCategory] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [detailsService, setDetailsService] = useState<Service | null>(null);
+  const [comboError, setComboError] = useState("");
   const [dayCount, setDayCount] = useState(10);
   const [selectedDate, setSelectedDate] = useState("");
-  const [pendingSlot, setPendingSlot] = useState("");
   const [confirmedSlot, setConfirmedSlot] = useState("");
-  const [showSlotModal, setShowSlotModal] = useState(false);
   const [showFinalModal, setShowFinalModal] = useState(false);
+  const [finalConfirmed, setFinalConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
+  const [daysError, setDaysError] = useState("");
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
+  const [website, setWebsite] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const requestIdRef = useRef("");
 
-  const selectedService = useMemo(
-    () => services.find((item) => item.id === serviceId),
-    [serviceId, services],
+  const filterStaffId =
+    staffChoice !== FIRST_AVAILABLE_ID &&
+    employees.some((item) => item.id === staffChoice)
+      ? staffChoice
+      : null;
+  const offeredServices = useMemo(
+    () => servicesForStaffChoice(services, employees, filterStaffId),
+    [employees, filterStaffId, services],
+  );
+  const showServiceStaffPicker = employees.length > 1;
+  const categoryKeys = useMemo(
+    () => uniqueCategories(offeredServices),
+    [offeredServices],
+  );
+  const showCategoryChips = categoryKeys.length >= 2;
+  const activeCategory = useMemo(() => {
+    if (categoryKeys.length < 2) return "";
+    return categoryKeys.includes(category) ? category : (categoryKeys[0] ?? "");
+  }, [category, categoryKeys]);
+  const activeSelectedIds = useMemo(() => {
+    const valid = selectedIds.filter((id) =>
+      offeredServices.some((item) => item.id === id),
+    );
+    return allowMultiService ? valid : valid.slice(0, 1);
+  }, [allowMultiService, offeredServices, selectedIds]);
+
+  const listedServices =
+    showCategoryChips && activeCategory
+      ? servicesInCategory(offeredServices, activeCategory)
+      : offeredServices;
+
+  const selectedServices = useMemo(
+    () =>
+      activeSelectedIds
+        .map((id) => services.find((item) => item.id === id))
+        .filter((item): item is Service => Boolean(item)),
+    [activeSelectedIds, services],
   );
 
-  const visibleDays = useMemo(() => getUpcomingDates(dayCount), [dayCount]);
+  const offeringEmployees = useMemo(
+    () => employeesOfferingAll(employees, activeSelectedIds),
+    [activeSelectedIds, employees],
+  );
+  const showStaffPicker = offeringEmployees.length > 1;
+  const selectedStaffId =
+    staffChoice !== FIRST_AVAILABLE_ID &&
+    employees.some((item) => item.id === staffChoice)
+      ? staffChoice
+      : offeringEmployees.length === 1
+        ? (offeringEmployees[0]?.id ?? null)
+        : null;
+  const selectedStaffLabel = showStaffPicker
+    ? staffLabel(employees, selectedStaffId)
+    : "";
+
+  const selectedName = combinedServiceName(selectedServices);
+  const bookingService = useMemo(
+    () =>
+      selectedServices[0]
+        ? {
+            ...selectedServices[0],
+            duration: combinedDuration(selectedServices),
+          }
+        : undefined,
+    [selectedServices],
+  );
+
+  const selectedTotals = useMemo(() => {
+    const prices = selectedServices.map((item) =>
+      promoPriceFor(item, {
+        active: promoActive,
+        deals: promoDeals,
+        dateKey: selectedDate,
+      }),
+    );
+    return {
+      current: sumPrices(prices.map((item) => item.current)),
+      original: prices.some((item) => item.original)
+        ? sumPrices(prices.map((item) => item.original ?? item.current))
+        : null,
+    };
+  }, [promoActive, promoDeals, selectedDate, selectedServices]);
+
+  const promoWeekdayHint = useMemo(() => {
+    if (!promoActive) return "";
+    return promoWeekdayHintForServices(activeSelectedIds, promoDeals);
+  }, [activeSelectedIds, promoActive, promoDeals]);
+
+  const horizonDays = useMemo(() => bookingHorizonDays(), []);
+  const lastDateLabel = useMemo(
+    () => formatDayLabel(lastBookableDate()).full,
+    [],
+  );
+  const visibleDays = useMemo(
+    () => getUpcomingDates(Math.min(dayCount, horizonDays)),
+    [dayCount, horizonDays],
+  );
 
   const availableSlots = useMemo(
     () =>
       getAvailableSlots({
-        service: selectedService,
+        service: bookingService,
         date: selectedDate,
-        businessHours,
+        employees,
         appointments,
+        staffId: selectedStaffId,
+        closedDays,
+        requiredServiceIds: activeSelectedIds,
       }),
-    [appointments, businessHours, selectedDate, selectedService],
+    [
+      appointments,
+      bookingService,
+      closedDays,
+      employees,
+      selectedDate,
+      activeSelectedIds,
+      selectedStaffId,
+    ],
   );
 
   const selectedDateLabel = selectedDate
     ? formatDayLabel(selectedDate).full
     : "";
+
+  const hasPromo = Boolean(promoUrl || promoText);
 
   const goToStep = (next: Step, dir: Direction) => {
     setDirection(dir);
@@ -130,6 +256,7 @@ export function BookingFlow({
     }
     if (step === "form") {
       setShowFinalModal(false);
+      setFinalConfirmed(false);
       setFormError("");
       goToStep("days", "back");
       return;
@@ -139,69 +266,133 @@ export function BookingFlow({
     }
   };
 
-  const selectService = (id: string) => {
-    setServiceId(id);
+  const toggleService = (id: string) => {
+    setComboError("");
+    setSelectedIds((current) => {
+      if (!allowMultiService) {
+        return current.includes(id) ? [] : [id];
+      }
+      return current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id];
+    });
+  };
+
+  const goToDays = () => {
+    if (selectedServices.length === 0) return;
+    const offering = employeesOfferingAll(employees, activeSelectedIds);
+    if (offering.length === 0) {
+      setComboError(
+        "Nijedan zaposleni ne radi sve izabrane usluge. Skinite kombinaciju.",
+      );
+      return;
+    }
+    setComboError("");
     setSelectedDate("");
-    setPendingSlot("");
     setConfirmedSlot("");
     setDayCount(10);
     setFormError("");
+    setDaysError("");
     goToStep("days", "forward");
+    void onVisitDays?.();
   };
 
   const selectDay = (dateKey: string) => {
     setSelectedDate(dateKey);
-    setPendingSlot("");
     setConfirmedSlot("");
     setFormError("");
+    setDaysError("");
+    void onSelectDay?.();
   };
 
   const selectSlot = (slot: string) => {
-    setPendingSlot(slot);
-    setShowSlotModal(true);
-  };
-
-  const confirmSlot = () => {
-    setConfirmedSlot(pendingSlot);
-    setShowSlotModal(false);
+    if (refreshing) return;
+    setConfirmedSlot(slot);
+    setFormError("");
+    setDaysError("");
     goToStep("form", "forward");
   };
 
-  const cancelSlotModal = () => {
-    setPendingSlot("");
-    setShowSlotModal(false);
+  const startNewBooking = () => {
+    setSelectedIds([]);
+    setSelectedDate("");
+    setConfirmedSlot("");
+    setComboError("");
+    setFormError("");
+    setDaysError("");
+    setDayCount(10);
+    setClientName("");
+    setPhone("");
+    setEmail("");
+    setNote("");
+    goToStep("service", "forward");
   };
 
   const openFinalModal = () => {
     if (!clientName.trim() || !phone.trim() || !email.trim()) {
-      setFormError("Popuni ime, telefon i email.");
+      setFormError("Popunite ime, telefon i email.");
+      return;
+    }
+    if (!isValidEmail(email.trim())) {
+      setFormError("Unesite ispravan email.");
       return;
     }
     setFormError("");
+    setFinalConfirmed(false);
+    requestIdRef.current = crypto.randomUUID();
     setShowFinalModal(true);
   };
 
-  const submitAppointment = () => {
-    if (!selectedService || !selectedDate || !confirmedSlot) return;
+  const submitAppointment = async () => {
+    if (!bookingService || !selectedDate || !confirmedSlot) return;
+    if (submittingRef.current || finalConfirmed) return;
+    submittingRef.current = true;
+    setSubmitting(true);
 
     const start = toDateTime(selectedDate, confirmedSlot);
     const end = new Date(
-      start.getTime() + selectedService.duration * 60 * 1000,
+      start.getTime() + bookingService.duration * 60 * 1000,
     );
 
-    onCreateAppointment({
-      id: crypto.randomUUID(),
-      clientName: clientName.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
-      serviceId: selectedService.id,
-      startTime: start.toISOString(),
-      endTime: end.toISOString(),
-      note: note.trim(),
-      status: "pending",
-    });
+    try {
+      await onCreateAppointment({
+        id: requestIdRef.current || crypto.randomUUID(),
+        clientName: clientName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        serviceId: bookingService.id,
+        serviceIds: activeSelectedIds,
+        staffId: selectedStaffId,
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+        note: note.trim(),
+        status: "pending",
+      }, { website });
+    } catch (error) {
+      submittingRef.current = false;
+      setSubmitting(false);
+      setFinalConfirmed(false);
+      setShowFinalModal(false);
+      const message =
+        error instanceof Error ? error.message : "Neuspelo slanje.";
+      if (message.includes("Termin više nije slobodan")) {
+        setConfirmedSlot("");
+        setFormError("");
+        setDaysError(message);
+        goToStep("days", "back");
+        void onRefreshSlots?.();
+        return;
+      }
+      setFormError(message);
+      return;
+    }
 
+    setSubmitting(false);
+    setFinalConfirmed(true);
+    await new Promise((resolve) => window.setTimeout(resolve, CONFIRM_FLASH_MS));
     setShowFinalModal(false);
+    setFinalConfirmed(false);
+    submittingRef.current = false;
     setClientName("");
     setPhone("");
     setEmail("");
@@ -209,211 +400,195 @@ export function BookingFlow({
     goToStep("success", "forward");
   };
 
-  const modals = (
-    <>
-      {showSlotModal && selectedService && pendingSlot ? (
-        <SlotConfirmModal
-          serviceName={selectedService.name}
-          dateLabel={selectedDateLabel}
-          slot={pendingSlot}
-          onConfirm={confirmSlot}
-          onCancel={cancelSlotModal}
-        />
-      ) : null}
+  const applyStaffChoice = (next: string) => {
+    setStaffChoice(next);
+    setComboError("");
+    const nextStaffId =
+      next !== FIRST_AVAILABLE_ID &&
+      employees.some((item) => item.id === next)
+        ? next
+        : null;
+    const nextOffered = servicesForStaffChoice(
+      services,
+      employees,
+      nextStaffId,
+    );
+    setSelectedIds((ids) =>
+      ids.filter((id) => nextOffered.some((item) => item.id === id)),
+    );
+  };
 
-      {showFinalModal && selectedService && confirmedSlot ? (
-        <FinalConfirmModal
-          serviceName={selectedService.name}
-          dateLabel={selectedDateLabel}
-          slot={confirmedSlot}
-          clientName={clientName}
-          phone={phone}
-          email={email}
-          onConfirm={submitAppointment}
-          onCancel={() => setShowFinalModal(false)}
-        />
-      ) : null}
-    </>
-  );
+  const firstAvailableOption = {
+    id: FIRST_AVAILABLE_ID,
+    name: "Prvi slobodni",
+  };
+
+  const serviceStaffPicker = showServiceStaffPicker ? (
+    <div className="mb-4 shrink-0">
+      <StaffSelect
+        value={staffChoice}
+        options={[
+          firstAvailableOption,
+          ...employees.map((item) => ({ id: item.id, name: item.name })),
+        ]}
+        onChange={applyStaffChoice}
+      />
+    </div>
+  ) : null;
+
+  let stepContent: ReactNode = null;
 
   if (step === "service") {
-    return (
-      <>
-        <StepShell
-          title="Izaberi uslugu"
-          onBack={goBack}
-          stepKey="service"
-          direction={direction}
-        >
-          <div className="flex flex-col gap-3">
-            {services.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                onClick={() => selectService(item.id)}
-                className="rounded-full bg-[#d7b867] px-6 py-4 text-left font-medium text-[#141416] transition hover:bg-[#ebcb77]"
-              >
-                <p className="text-lg">{item.name}</p>
-                <p className="mt-1 text-sm text-[#141416]/75">
-                  {item.duration} min · {item.price}
-                </p>
-              </button>
-            ))}
-          </div>
-        </StepShell>
-        {modals}
-      </>
+    stepContent = (
+      <StepShell
+        beforeTitle={serviceStaffPicker}
+        onBack={goBack}
+        onOpenOffer={onOpenOffer}
+        stepKey="service"
+        direction={direction}
+        salonName={salonName}
+      >
+        <ServiceStep
+          loyalty={loyalty}
+          hasPromo={hasPromo}
+          promoUrl={promoUrl}
+          promoText={promoText}
+          showCategoryChips={showCategoryChips}
+          categoryKeys={categoryKeys}
+          activeCategory={activeCategory}
+          allowMultiService={allowMultiService}
+          listedServices={listedServices}
+          employeesCount={employees.length}
+          activeSelectedIds={activeSelectedIds}
+          promoActive={promoActive}
+          promoDeals={promoDeals}
+          comboError={comboError}
+          selectedTotals={selectedTotals}
+          contactPhone={contactPhone}
+          address={address}
+          onSelectCategory={(key) => {
+            setCategory(key);
+            setComboError("");
+          }}
+          onToggleService={toggleService}
+          onOpenDetails={setDetailsService}
+          onContinue={goToDays}
+        />
+      </StepShell>
     );
-  }
-
-  if (step === "days") {
-    return (
-      <>
-        <StepShell
-          title="Izaberi dan"
-          onBack={goBack}
-          stepKey="days"
-          direction={direction}
-        >
-          {selectedService ? (
-            <p className="mb-3 shrink-0 text-sm text-[#b7b0a1]">
-              {selectedService.name}
-            </p>
-          ) : null}
-
-          <div className="w-full min-w-0 shrink-0">
-            <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
-              {visibleDays.map((dateKey) => {
-                const label = formatDayLabel(dateKey);
-                const working = isWorkingDay(dateKey, businessHours);
-                const selected = selectedDate === dateKey;
-
-                return (
-                  <button
-                    type="button"
-                    key={dateKey}
-                    disabled={!working}
-                    onClick={() => selectDay(dateKey)}
-                    className={`snap-start w-[4.75rem] shrink-0 rounded-2xl border px-3 py-3 text-center transition ${
-                      selected
-                        ? "border-[#d7b867] bg-[#d7b867] text-[#141416]"
-                        : working
-                          ? "border-[#a88432]/30 bg-[#161618] hover:border-[#d7b867]"
-                          : "cursor-not-allowed border-[#3a3a3a] bg-[#101012] text-[#6f6a60] opacity-60"
-                    }`}
-                  >
-                    <p className="text-xs uppercase tracking-wide">{label.short}</p>
-                    <p className="mt-1 text-lg font-semibold">{label.day}</p>
-                    <p className="text-xs">{label.month}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setDayCount((count) => count + 5)}
-              className="mt-3 w-full rounded-full border border-[#a88432]/30 px-4 py-3 text-sm transition hover:border-[#d7b867]"
-            >
-              Prikazi jos
-            </button>
-          </div>
-
-          {selectedDate ? (
-            <div
-              key={selectedDate}
-              className="animate-view-in mt-5 min-h-0 flex-1 overflow-y-auto"
-            >
-              <h3 className="mb-1 text-lg font-semibold">Dostupni termini</h3>
-              <p className="mb-3 text-sm text-[#b7b0a1]">{selectedDateLabel}</p>
-
-              {!isWorkingDay(selectedDate, businessHours) ? (
-                <p className="rounded-xl border border-red-300/30 bg-red-300/10 p-3 text-sm">
-                  Salon ne radi izabranog dana.
-                </p>
-              ) : availableSlots.length === 0 ? (
-                <p className="rounded-xl border border-[#a88432]/20 bg-[#111113] p-3 text-sm">
-                  Nema slobodnih slotova za ovaj dan i uslugu.
-                </p>
-              ) : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {availableSlots.map((slot) => (
-                    <button
-                      type="button"
-                      key={slot}
-                      onClick={() => selectSlot(slot)}
-                      className={`rounded-lg border px-3 py-3 text-sm transition ${
-                        pendingSlot === slot
-                          ? "border-[#d7b867] bg-[#d7b867] text-[#141416]"
-                          : "border-[#a88432]/30 bg-[#161618] hover:border-[#d7b867]"
-                      }`}
-                    >
-                      {slot}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : null}
-        </StepShell>
-        {modals}
-      </>
+  } else if (step === "days") {
+    stepContent = (
+      <StepShell
+        title="Izaberite dan"
+        onBack={goBack}
+        onOpenOffer={onOpenOffer}
+        stepKey="days"
+        direction={direction}
+        salonName={salonName}
+      >
+        <DaysStep
+          selectedName={selectedName}
+          bookingDuration={bookingService?.duration}
+          visibleDays={visibleDays}
+          dayCount={dayCount}
+          horizonDays={horizonDays}
+          lastDateLabel={lastDateLabel}
+          selectedDate={selectedDate}
+          selectedDateLabel={selectedDateLabel}
+          selectedStaffId={selectedStaffId}
+          activeSelectedIds={activeSelectedIds}
+          employees={employees}
+          closedDays={closedDays}
+          availableSlots={availableSlots}
+          daysError={daysError}
+          promoWeekdayHint={promoWeekdayHint}
+          refreshing={refreshing}
+          onSelectDay={selectDay}
+          onShowMoreDays={() => setDayCount((count) => count + 5)}
+          onSelectSlot={selectSlot}
+        />
+      </StepShell>
     );
-  }
-
-  if (step === "form") {
-    return (
-      <>
-        <StepShell
-          title="Tvoji podaci"
-          onBack={goBack}
-          stepKey="form"
-          direction={direction}
-        >
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <DetailsForm
-              clientName={clientName}
-              phone={phone}
-              email={email}
-              note={note}
-              error={formError}
-              onChange={(field, value) => {
-                if (field === "clientName") setClientName(value);
-                if (field === "phone") setPhone(value);
-                if (field === "email") setEmail(value);
-                if (field === "note") setNote(value);
-              }}
-              onSubmit={openFinalModal}
-            />
-          </div>
-        </StepShell>
-        {modals}
-      </>
+  } else if (step === "form") {
+    stepContent = (
+      <StepShell
+        title="Vaši podaci"
+        onBack={goBack}
+        onOpenOffer={onOpenOffer}
+        stepKey="form"
+        direction={direction}
+        salonName={salonName}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <DetailsForm
+            clientName={clientName}
+            phone={phone}
+            email={email}
+            note={note}
+            website={website}
+            error={formError}
+            onChange={(field, value) => {
+              if (field === "clientName") setClientName(value);
+              if (field === "phone") setPhone(value);
+              if (field === "email") setEmail(value);
+              if (field === "note") setNote(value);
+              if (field === "website") setWebsite(value);
+            }}
+            onSubmit={openFinalModal}
+          />
+        </div>
+      </StepShell>
+    );
+  } else {
+    stepContent = (
+      <StepShell
+        title="Zahtev poslat"
+        onBack={goBack}
+        onOpenOffer={onOpenOffer}
+        stepKey="success"
+        direction={direction}
+        salonName={salonName}
+      >
+        <SuccessStep
+          selectedName={selectedName}
+          selectedStaffLabel={selectedStaffLabel}
+          selectedDateLabel={selectedDateLabel}
+          confirmedSlot={confirmedSlot}
+          onNewBooking={startNewBooking}
+          onExit={onExit}
+        />
+      </StepShell>
     );
   }
 
   return (
     <>
-      <StepShell
-        title="Zahtev poslat"
-        onBack={goBack}
-        stepKey="success"
-        direction={direction}
-      >
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <p className="text-[#b7b0a1]">
-            Salon ce potvrditi termin. Hvala na rezervaciji.
-          </p>
-          <button
-            type="button"
-            onClick={onExit}
-            className="mt-8 rounded-full bg-[#d7b867] px-6 py-3 font-medium text-[#141416] transition hover:bg-[#ebcb77]"
-          >
-            Nazad na pocetak
-          </button>
-        </div>
-      </StepShell>
-      {modals}
+      {stepContent}
+      {detailsService ? (
+        <ServiceDetailsModal
+          name={detailsService.name}
+          details={detailsService.details}
+          onClose={() => setDetailsService(null)}
+        />
+      ) : null}
+      {showFinalModal && selectedName && confirmedSlot ? (
+        <FinalConfirmModal
+          serviceName={selectedName}
+          staffLabel={showStaffPicker ? selectedStaffLabel : undefined}
+          dateLabel={selectedDateLabel}
+          slot={confirmedSlot}
+          clientName={clientName}
+          phone={phone}
+          email={email}
+          submitting={submitting}
+          confirmed={finalConfirmed}
+          onConfirm={() => void submitAppointment()}
+          onCancel={() => {
+            if (submittingRef.current || finalConfirmed) return;
+            setShowFinalModal(false);
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
-import { Cinzel, DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const cinzel = Cinzel({
-  variable: "--font-cinzel",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:3000";
 
 export const metadata: Metadata = {
-  title: "Salon Milisic",
-  description: "Online zakazivanje za Salon Milisic",
+  metadataBase: new URL(siteUrl),
+  title: "Salon Demo",
+  description: "Online zakazivanje za Salon Demo",
+  applicationName: "Salon Demo",
+  openGraph: {
+    title: "Salon Demo",
+    description: "Online zakazivanje za Salon Demo",
+    type: "website",
+    locale: "sr_RS",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Salon Demo",
+    description: "Online zakazivanje za Salon Demo",
+  },
 };
 
 export default function RootLayout({
@@ -27,11 +31,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="sr"
-      className={`${cinzel.variable} ${dmSans.variable} h-full antialiased`}
-    >
-      <body className={`${dmSans.className} flex min-h-full flex-col`}>
+    <html lang="sr" className="h-full antialiased" suppressHydrationWarning>
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         {children}
       </body>
     </html>

@@ -1,0 +1,171 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createAppointment,
+  getBookingSnapshot,
+  type BookingSnapshot,
+} from "@/app/booking-actions";
+import { recordPublicVisit } from "@/app/visit-actions";
+import { AnimatedView } from "@/components/AnimatedView";
+import { BookingFlow } from "@/components/BookingFlow";
+import { LandingView } from "@/components/LandingView";
+import { OfferModal } from "@/components/OfferModal";
+import { type Appointment } from "@/lib/booking";
+import { lockPageScroll, unlockPageScroll } from "@/lib/page-scroll-lock";
+
+type Screen = "landing" | "booking";
+type Direction = "forward" | "back";
+
+type HomeClientProps = {
+  snapshot: BookingSnapshot;
+  loadError?: string;
+  startBooking?: boolean;
+};
+
+export function HomeClient({
+  snapshot,
+  loadError: initialError = "",
+  startBooking = false,
+}: HomeClientProps) {
+  const [screen, setScreen] = useState<Screen>(
+    startBooking ? "booking" : "landing",
+  );
+  const [direction, setDirection] = useState<Direction>("forward");
+  const [data, setData] = useState(snapshot);
+  const [loadError, setLoadError] = useState(initialError);
+  const [refreshing, setRefreshing] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const freshAt = useRef(0);
+
+  const loadSnapshot = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const next = await getBookingSnapshot();
+      setData(next);
+      freshAt.current = Date.now();
+      setLoadError("");
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Greška pri učitavanju.",
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const ensureFresh = useCallback(async () => {
+    if (Date.now() - freshAt.current < 30_000) return;
+    await loadSnapshot();
+  }, [loadSnapshot]);
+
+  useEffect(() => {
+    freshAt.current = Date.now();
+    void recordPublicVisit();
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    lockPageScroll();
+    return () => {
+      unlockPageScroll();
+    };
+  }, []);
+
+  const goTo = (next: Screen, dir: Direction) => {
+    setDirection(dir);
+    setScreen(next);
+  };
+
+  const handleCreateAppointment = async (
+    appointment: Appointment,
+    options: { website: string },
+  ) => {
+    const result = await createAppointment({
+      id: appointment.id,
+      clientName: appointment.clientName,
+      phone: appointment.phone,
+      email: appointment.email,
+      serviceId: appointment.serviceId,
+      serviceIds: appointment.serviceIds,
+      staffId: appointment.staffId,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      note: appointment.note,
+      website: options.website,
+    });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    await loadSnapshot();
+  };
+
+  const openOffer = useCallback(() => setOfferOpen(true), []);
+  const closeOffer = useCallback(() => setOfferOpen(false), []);
+
+  return (
+    <>
+      <AnimatedView viewKey={screen} direction={direction}>
+        {screen === "landing" ? (
+          <LandingView
+            heroUrl={data.heroUrl}
+            salonName={data.salonName}
+            aboutVisible={data.aboutVisible}
+            onReserve={() => {
+              void ensureFresh();
+              goTo("booking", "forward");
+            }}
+          />
+        ) : null}
+
+        {screen === "booking" ? (
+          <BookingFlow
+            services={data.services}
+            employees={data.employees}
+            appointments={data.appointments}
+            closedDays={data.closedDays}
+            salonName={data.salonName}
+            promoUrl={data.promoUrl}
+            promoText={data.promoText}
+            promoDeals={data.promoDeals}
+            promoActive={data.promoActive}
+            contactPhone={data.contactPhone}
+            address={data.address}
+            allowMultiService={data.allowMultiService}
+            loyalty={data.loyalty}
+            onCreateAppointment={handleCreateAppointment}
+            onVisitDays={() => ensureFresh()}
+            onSelectDay={() => ensureFresh()}
+            onRefreshSlots={() => loadSnapshot()}
+            refreshing={refreshing}
+            onExit={() => goTo("landing", "back")}
+            onOpenOffer={openOffer}
+          />
+        ) : null}
+
+        {loadError ? (
+          <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-full border border-red-400/30 bg-surface px-3 py-2 text-xs text-red-300 shadow-lg">
+            <p className="min-w-0 flex-1 truncate">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadSnapshot()}
+              disabled={refreshing}
+              className="shrink-0 rounded-full border border-red-400/40 px-2.5 py-1 font-medium transition hover:bg-red-400/15 disabled:opacity-50"
+            >
+              {refreshing ? "…" : "Pokušaj ponovo"}
+            </button>
+            <button
+              type="button"
+              aria-label="Zatvori"
+              onClick={() => setLoadError("")}
+              className="shrink-0 rounded-full px-1.5 py-0.5 text-red-300/80 transition hover:bg-red-400/15 hover:text-red-200"
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+      </AnimatedView>
+      {offerOpen ? <OfferModal onClose={closeOffer} variant="public" /> : null}
+    </>
+  );
+}
