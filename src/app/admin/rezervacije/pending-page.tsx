@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   confirmReservation,
   getPendingReservations,
@@ -51,15 +51,21 @@ export function PendingReservationsPage({
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
 
+  const loadSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const data = await getPendingReservations();
+      // A newer reload started meanwhile; its result wins.
+      if (seq !== loadSeq.current) return;
       setAppointments(sortAppointmentsUpcomingFirst(data.appointments));
       setEmployees(data.employees);
       setServices(data.services);
       setEmployeeServices(data.employeeServices);
       setLoaded(true);
     } catch (error) {
+      if (seq !== loadSeq.current) return;
       setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
       setLoaded(true);
     }
@@ -99,8 +105,13 @@ export function PendingReservationsPage({
         delete next[item.id];
         return next;
       });
+      // Keep the "confirmed" flash visible, then drop the row locally; the
+      // reload only refreshes the rest of the list in the background.
       await new Promise((resolve) => window.setTimeout(resolve, 500));
-      await load();
+      setAppointments((current) =>
+        current.filter((entry) => entry.id !== item.id),
+      );
+      void load();
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Potvrda nije uspela.",
@@ -118,7 +129,8 @@ export function PendingReservationsPage({
       return;
     }
     setMessage("");
-    await load();
+    setAppointments((current) => current.filter((entry) => entry.id !== id));
+    void load();
   };
 
   return (

@@ -42,18 +42,56 @@ import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 const APPOINTMENT_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const loadBookingCatalog = async (workspaceId: string) => {
-  const admin = createAdminClient();
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** Busy intervals from now to the end of the booking horizon. */
+const loadBusyIntervals = async (
+  admin: AdminClient,
+  workspaceId: string,
+): Promise<BusyInterval[]> => {
   const nowIso = new Date().toISOString();
   const horizonEndIso = toDateTime(
     addCalendarDays(lastBookableDate(), 1),
     "00:00",
   ).toISOString();
+  const rows = await fetchAllPages((from, to) =>
+    admin
+      .from("appointments")
+      .select("staff_id, start_time, end_time, status")
+      .eq("workspace_id", workspaceId)
+      .not("status", "in", "(cancelled,no_show)")
+      .gte("end_time", nowIso)
+      .lt("start_time", horizonEndIso)
+      .order("start_time")
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map((item) => ({
+    staffId: (item.staff_id as string | null) ?? null,
+    startTime: item.start_time as string,
+    endTime: item.end_time as string,
+    status: item.status as AppointmentStatus,
+  }));
+};
+
+const loadClosedDays = async (admin: AdminClient, workspaceId: string) => {
+  const { data, error } = await admin
+    .from("salon_closed_days")
+    .select("closed_date")
+    .eq("workspace_id", workspaceId);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((item) => String(item.closed_date).slice(0, 10))
+    .sort();
+};
+
+const loadBookingCatalog = async (workspaceId: string) => {
+  const admin = createAdminClient();
   const [
     { data: staffRows, error: staffError },
     { data: services, error: servicesError },
     appointments,
-    { data: closedRows, error: closedError },
+    closedDays,
     { data: salonRows, error: salonError },
   ] = await Promise.all([
     admin
@@ -67,22 +105,8 @@ const loadBookingCatalog = async (workspaceId: string) => {
       .eq("workspace_id", workspaceId)
       .order("sort_order")
       .order("created_at"),
-    fetchAllPages((from, to) =>
-      admin
-        .from("appointments")
-        .select("staff_id, start_time, end_time, status")
-        .eq("workspace_id", workspaceId)
-        .not("status", "in", "(cancelled,no_show)")
-        .gte("end_time", nowIso)
-        .lt("start_time", horizonEndIso)
-        .order("start_time")
-        .order("id")
-        .range(from, to),
-    ),
-    admin
-      .from("salon_closed_days")
-      .select("closed_date")
-      .eq("workspace_id", workspaceId),
+    loadBusyIntervals(admin, workspaceId),
+    loadClosedDays(admin, workspaceId),
     admin
       .from("salon_hours")
       .select("day, enabled, start_time, end_time")
@@ -91,7 +115,6 @@ const loadBookingCatalog = async (workspaceId: string) => {
 
   if (staffError) throw new Error(staffError.message);
   if (servicesError) throw new Error(servicesError.message);
-  if (closedError) throw new Error(closedError.message);
   if (salonError) throw new Error(salonError.message);
 
   return {
@@ -99,16 +122,23 @@ const loadBookingCatalog = async (workspaceId: string) => {
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
     ),
-    appointments: appointments.map((item) => ({
-      staffId: (item.staff_id as string | null) ?? null,
-      startTime: item.start_time as string,
-      endTime: item.end_time as string,
-      status: item.status as AppointmentStatus,
-    })) satisfies BusyInterval[],
-    closedDays: (closedRows ?? [])
-      .map((item) => String(item.closed_date).slice(0, 10))
-      .sort(),
+    appointments,
+    closedDays,
   };
+};
+
+/**
+ * The parts of the booking snapshot that change while a visitor is booking.
+ * Refreshing slots needs only these, not services, staff or appearance.
+ */
+export const getBookingAvailability = async () => {
+  const workspaceId = await getPublicWorkspaceId();
+  const admin = createAdminClient();
+  const [appointments, closedDays] = await Promise.all([
+    loadBusyIntervals(admin, workspaceId),
+    loadClosedDays(admin, workspaceId),
+  ]);
+  return { appointments, closedDays };
 };
 
 export const getBookingSnapshot = async () => {

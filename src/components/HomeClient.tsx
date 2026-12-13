@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createAppointment,
+  getBookingAvailability,
   getBookingSnapshot,
   type BookingSnapshot,
 } from "@/app/booking-actions";
@@ -54,10 +55,28 @@ export function HomeClient({
     }
   }, []);
 
+  // Slots only depend on busy intervals and closed days, so refreshing them
+  // skips services, staff and appearance, which do not change mid-booking.
+  const refreshAvailability = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const next = await getBookingAvailability();
+      setData((current) => ({ ...current, ...next }));
+      freshAt.current = Date.now();
+      setLoadError("");
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Greška pri učitavanju.",
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
   const ensureFresh = useCallback(async () => {
     if (Date.now() - freshAt.current < 30_000) return;
-    await loadSnapshot();
-  }, [loadSnapshot]);
+    await refreshAvailability();
+  }, [refreshAvailability]);
 
   useEffect(() => {
     freshAt.current = Date.now();
@@ -97,7 +116,8 @@ export function HomeClient({
     if (!result.ok) {
       throw new Error(result.error);
     }
-    await loadSnapshot();
+    // The success screen does not need fresh slots, so do not wait for them.
+    void refreshAvailability();
   };
 
   const openOffer = useCallback(() => setOfferOpen(true), []);
@@ -136,7 +156,7 @@ export function HomeClient({
             onCreateAppointment={handleCreateAppointment}
             onVisitDays={() => ensureFresh()}
             onSelectDay={() => ensureFresh()}
-            onRefreshSlots={() => loadSnapshot()}
+            onRefreshSlots={() => refreshAvailability()}
             refreshing={refreshing}
             onExit={() => goTo("landing", "back")}
             onOpenOffer={openOffer}

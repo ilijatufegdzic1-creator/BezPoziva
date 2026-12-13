@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getEmployeeAppointments,
   getRescheduleSlots,
@@ -16,6 +16,11 @@ import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { PendingLink } from "@/components/PendingLink";
 import { StatsDayPickerDialog } from "@/components/StatsDayPickerDialog";
 import { StatsServiceList, StatsSummaryCards } from "@/components/StatsSummary";
+import {
+  withMovedAppointment,
+  withoutAppointment,
+  withResizedAppointment,
+} from "@/lib/appointments-local";
 import {
   type Appointment,
   formatDayLabel,
@@ -156,9 +161,14 @@ export function EmployeeAppointmentsPage({
   const [missing, setMissing] = useState(initial === null && !loadError);
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
 
+  const loadSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const data = await getEmployeeAppointments(employeeId);
+      // A newer reload started meanwhile; its result wins.
+      if (seq !== loadSeq.current) return;
       if (!data) {
         setMissing(true);
         return;
@@ -170,6 +180,7 @@ export function EmployeeAppointmentsPage({
       setServices(data.services);
       setLoaded(true);
     } catch (error) {
+      if (seq !== loadSeq.current) return;
       setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
       setLoaded(true);
     }
@@ -182,7 +193,8 @@ export function EmployeeAppointmentsPage({
       return;
     }
     setMessage("");
-    await load();
+    setAppointments((current) => withoutAppointment(current, id));
+    void load();
   };
 
   const handleNoShow = async (id: string) => {
@@ -192,7 +204,8 @@ export function EmployeeAppointmentsPage({
       return;
     }
     setMessage("");
-    await load();
+    setAppointments((current) => withoutAppointment(current, id));
+    void load();
   };
 
   const handleReschedule = async (
@@ -203,7 +216,10 @@ export function EmployeeAppointmentsPage({
     const result = await rescheduleAppointment(id, dateKey, slot);
     if (!result.ok) return result;
     setMessage("");
-    await load();
+    setAppointments((current) =>
+      withMovedAppointment(current, id, dateKey, slot),
+    );
+    void load();
     return { ok: true as const };
   };
 
@@ -211,7 +227,8 @@ export function EmployeeAppointmentsPage({
     const result = await updateAppointmentDuration(id, minutes);
     if (!result.ok) return result;
     setMessage("");
-    await load();
+    setAppointments((current) => withResizedAppointment(current, id, minutes));
+    void load();
     return { ok: true as const };
   };
 

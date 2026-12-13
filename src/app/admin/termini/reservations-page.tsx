@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   getReservationsCalendar,
   getRescheduleSlots,
@@ -12,6 +12,11 @@ import {
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminReservationsCalendar } from "@/components/AdminReservationsCalendar";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
+import {
+  withMovedAppointment,
+  withoutAppointment,
+  withResizedAppointment,
+} from "@/lib/appointments-local";
 import { type Appointment, type Service } from "@/lib/booking";
 
 export function ReservationsPage({
@@ -34,14 +39,20 @@ export function ReservationsPage({
   );
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
 
+  const loadSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const data = await getReservationsCalendar();
+      // A newer reload started meanwhile; its result wins.
+      if (seq !== loadSeq.current) return;
       setAppointments(data.appointments);
       setEmployees(data.employees);
       setServices(data.services);
       setLoaded(true);
     } catch (error) {
+      if (seq !== loadSeq.current) return;
       setMessageTone("error");
       setMessage(
         error instanceof Error ? error.message : "Greška pri učitavanju.",
@@ -59,7 +70,8 @@ export function ReservationsPage({
     }
     setMessageTone("success");
     setMessage("Termin je otkazan.");
-    await load();
+    setAppointments((current) => withoutAppointment(current, id));
+    void load();
   };
 
   const handleNoShow = async (id: string) => {
@@ -71,7 +83,8 @@ export function ReservationsPage({
     }
     setMessageTone("success");
     setMessage("Označeno: nije se pojavio.");
-    await load();
+    setAppointments((current) => withoutAppointment(current, id));
+    void load();
   };
 
   const handleReschedule = async (
@@ -83,7 +96,10 @@ export function ReservationsPage({
     if (!result.ok) return result;
     setMessageTone("success");
     setMessage("Termin je pomeren.");
-    await load();
+    setAppointments((current) =>
+      withMovedAppointment(current, id, dateKey, slot),
+    );
+    void load();
     return { ok: true as const };
   };
 
@@ -92,7 +108,8 @@ export function ReservationsPage({
     if (!result.ok) return result;
     setMessageTone("success");
     setMessage("Trajanje je sačuvano.");
-    await load();
+    setAppointments((current) => withResizedAppointment(current, id, minutes));
+    void load();
     return { ok: true as const };
   };
 
