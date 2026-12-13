@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { type Appointment, INITIAL_HOURS, toDateTime } from "@/lib/booking";
 import {
+  buildDayAgenda,
   buildDayGrid,
   formatGap,
   type StaffSchedule,
+  summarizeDay,
+  termsLabel,
   UNASSIGNED_COLUMN_ID,
 } from "@/lib/day-grid";
 
@@ -167,6 +170,78 @@ describe("buildDayGrid", () => {
         schedule: schedule(),
       }),
     ).toBeNull();
+  });
+});
+
+describe("buildDayAgenda", () => {
+  it("lists one person's day in time order, free stretches included", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [
+        appointment("b", "marko", "11:00", "12:00"),
+        appointment("a", "marko", "09:00", "10:00"),
+      ],
+      employees,
+      schedule: schedule(),
+      onlyEmployeeId: "marko",
+    })!;
+    expect(
+      buildDayAgenda(grid).map((row) =>
+        row.kind === "gap"
+          ? `gap ${row.start}-${row.end}`
+          : `${row.appointment.id} ${row.start}-${row.end}`,
+      ),
+    ).toEqual(["a 540-600", "gap 600-660", "b 660-720", "gap 720-1080"]);
+  });
+
+  it("mixes everyone's appointments by time and leaves out free stretches", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [
+        appointment("ana-1", "ana", "13:00", "14:00"),
+        appointment("marko-2", "marko", "13:00", "13:30"),
+        appointment("marko-1", "marko", "09:00", "10:00"),
+      ],
+      employees,
+      schedule: schedule(),
+    })!;
+    const rows = buildDayAgenda(grid);
+    expect(rows.every((row) => row.kind === "appointment")).toBe(true);
+    expect(
+      rows.map((row) => (row.kind === "appointment" ? row.appointment.id : "")),
+    ).toEqual(["marko-1", "marko-2", "ana-1"]);
+    expect(rows[2]).toMatchObject({ columnId: "ana", columnName: "Ana" });
+  });
+});
+
+describe("summarizeDay", () => {
+  it("counts appointments and free time per person and in total", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [
+        appointment("a", "marko", "09:00", "10:00"),
+        appointment("b", "ana", "12:00", "14:00"),
+        appointment("c", "ana", "15:00", "16:00"),
+      ],
+      employees,
+      schedule: schedule(),
+    })!;
+    const summary = summarizeDay(grid);
+    expect(summary.appointments).toBe(3);
+    expect(summary.byColumn).toEqual([
+      { id: "marko", appointments: 1, freeMinutes: 8 * 60 },
+      { id: "ana", appointments: 2, freeMinutes: 5 * 60 },
+    ]);
+    expect(summary.freeMinutes).toBe(13 * 60);
+  });
+});
+
+describe("termsLabel", () => {
+  it("picks the singular only for counts ending in 1, except 11", () => {
+    expect(termsLabel(1)).toBe("1 termin");
+    expect(termsLabel(7)).toBe("7 termina");
+    expect(termsLabel(11)).toBe("11 termina");
+    expect(termsLabel(21)).toBe("21 termin");
   });
 });
 

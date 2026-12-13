@@ -234,3 +234,62 @@ export const buildDayGrid = ({
 
   return { start, end: Math.max(end, start + 60), closed, columns };
 };
+
+export type AgendaRow =
+  | (MinuteRange & {
+      kind: "appointment";
+      appointment: Appointment;
+      columnId: string;
+      columnName: string;
+    })
+  | (MinuteRange & { kind: "gap" });
+
+/**
+ * The day as one list in time order. Free stretches are listed only when a
+ * single person is shown: with several people "free" has no single meaning.
+ */
+export const buildDayAgenda = (grid: DayGrid): AgendaRow[] => {
+  const rows: AgendaRow[] = grid.columns.flatMap((column) =>
+    column.blocks.map((block) => ({
+      kind: "appointment" as const,
+      start: block.start,
+      end: block.end,
+      appointment: block.appointment,
+      columnId: column.id,
+      columnName: column.name,
+    })),
+  );
+  if (grid.columns.length === 1) {
+    rows.push(
+      ...grid.columns[0].gaps.map((gap) => ({ kind: "gap" as const, ...gap })),
+    );
+  }
+  const columnOrder = new Map(grid.columns.map((column, index) => [column.id, index]));
+  const order = (row: AgendaRow) =>
+    row.kind === "gap" ? -1 : (columnOrder.get(row.columnId) ?? 0);
+  return rows.sort(
+    (a, b) => a.start - b.start || order(a) - order(b) || a.end - b.end,
+  );
+};
+
+/** Appointment count and labelled free time, per column and for the day. */
+export const summarizeDay = (grid: DayGrid) => {
+  const byColumn = grid.columns.map((column) => ({
+    id: column.id,
+    appointments: column.blocks.length,
+    freeMinutes: column.gaps.reduce((sum, gap) => sum + gap.end - gap.start, 0),
+  }));
+  return {
+    appointments: byColumn.reduce((sum, item) => sum + item.appointments, 0),
+    freeMinutes: byColumn.reduce((sum, item) => sum + item.freeMinutes, 0),
+    byColumn,
+  };
+};
+
+/** "7 termina", "1 termin", "21 termin", "11 termina". */
+export const termsLabel = (count: number) => {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (last === 1 && lastTwo !== 11) return `${count} termin`;
+  return `${count} termina`;
+};
