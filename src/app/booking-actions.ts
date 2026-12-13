@@ -24,17 +24,16 @@ import {
   toDateTime,
   todayInSalon,
 } from "@/lib/booking";
-import {
-  LOYALTY_SETTINGS_COLUMNS,
-  type LoyaltySettingsRow,
-  loyaltyActiveOn,
-  loyaltySettingsFromRow,
-} from "@/lib/loyalty";
+import { loyaltyActiveOn, loyaltySettingsFromRow } from "@/lib/loyalty";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { mapStaffSchedule, STAFF_SCHEDULE_COLUMNS } from "@/lib/scheduling";
-import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
+import { cachedForWorkspace } from "@/lib/public-cache";
+import {
+  fetchPublicSiteAppearance,
+  fetchPublicSiteRows,
+} from "@/lib/site-appearance";
 import { getPublicWorkspaceId, isCanonicalWorkspace } from "@/lib/workspace";
 import { formatTelegramBooking, notifyAdminTelegram } from "@/lib/notify";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
@@ -85,13 +84,12 @@ const loadClosedDays = async (admin: AdminClient, workspaceId: string) => {
     .sort();
 };
 
-const loadBookingCatalog = async (workspaceId: string) => {
+/** Staff with hours and services, the service list and salon hours. */
+const loadCatalogRows = async (workspaceId: string) => {
   const admin = createAdminClient();
   const [
     { data: staffRows, error: staffError },
-    { data: services, error: servicesError },
-    appointments,
-    closedDays,
+    { data: serviceRows, error: servicesError },
     { data: salonRows, error: salonError },
   ] = await Promise.all([
     admin
@@ -105,23 +103,47 @@ const loadBookingCatalog = async (workspaceId: string) => {
       .eq("workspace_id", workspaceId)
       .order("sort_order")
       .order("created_at"),
-    loadBusyIntervals(admin, workspaceId),
-    loadClosedDays(admin, workspaceId),
     admin
       .from("salon_hours")
       .select("day, enabled, start_time, end_time")
       .eq("workspace_id", workspaceId),
   ]);
-
   if (staffError) throw new Error(staffError.message);
   if (servicesError) throw new Error(servicesError.message);
   if (salonError) throw new Error(salonError.message);
+  return {
+    staffRows: (staffRows ?? []) as unknown[],
+    serviceRows: (serviceRows ?? []) as Parameters<typeof mapServiceRow>[0][],
+    salonRows: (salonRows ?? []) as Parameters<typeof mapStaffSchedule>[1],
+  };
+};
+
+/**
+ * `cached` reads staff, services and hours from the per-workspace cache;
+ * busy slots and closed days are always read fresh. Booking validation passes
+ * `cached: false` so a slot is never checked against stale working hours.
+ */
+const loadBookingCatalog = async (
+  workspaceId: string,
+  { cached }: { cached: boolean },
+) => {
+  const admin = createAdminClient();
+  const [rows, appointments, closedDays] = await Promise.all([
+    cached
+      ? cachedForWorkspace("booking-catalog", workspaceId, () =>
+          loadCatalogRows(workspaceId),
+        )
+      : loadCatalogRows(workspaceId),
+    loadBusyIntervals(admin, workspaceId),
+    loadClosedDays(admin, workspaceId),
+  ]);
 
   return {
-    employees: mapStaffSchedule(staffRows, salonRows) satisfies Employee[],
-    services: (services ?? []).map((item) =>
-      mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
-    ),
+    employees: mapStaffSchedule(
+      rows.staffRows,
+      rows.salonRows,
+    ) satisfies Employee[],
+    services: rows.serviceRows.map((row) => mapServiceRow(row)),
     appointments,
     closedDays,
   };
@@ -143,20 +165,16 @@ export const getBookingAvailability = async () => {
 
 export const getBookingSnapshot = async () => {
   const workspaceId = await getPublicWorkspaceId();
-  const admin = createAdminClient();
-  const [catalog, appearance, loyaltyResult] = await Promise.all([
-    loadBookingCatalog(workspaceId),
+  const [catalog, appearance, siteRows] = await Promise.all([
+    loadBookingCatalog(workspaceId, { cached: true }),
     fetchPublicSiteAppearance(),
-    admin
-      .from("site_settings")
-      .select(LOYALTY_SETTINGS_COLUMNS)
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
+    // Same cached row the appearance comes from, so loyalty costs no query.
+    fetchPublicSiteRows(workspaceId).catch(() => null),
   ]);
 
-  const loyaltySettings = loyaltyResult.error
-    ? null
-    : loyaltySettingsFromRow(loyaltyResult.data as LoyaltySettingsRow | null);
+  const loyaltySettings = siteRows
+    ? loyaltySettingsFromRow(siteRows.settings)
+    : null;
   const loyalty =
     loyaltySettings && loyaltyActiveOn(loyaltySettings, todayInSalon())
       ? loyaltySettings
@@ -230,7 +248,10 @@ export const createAppointment = async (input: {
     try {
       const id = await getPublicWorkspaceId();
       await expireUnconfirmedAppointments(id);
-      return { workspaceId: id, catalog: await loadBookingCatalog(id) };
+      return {
+        workspaceId: id,
+        catalog: await loadBookingCatalog(id, { cached: false }),
+      };
     } catch (error) {
       console.error("[createAppointment] catalog", error);
       return null;

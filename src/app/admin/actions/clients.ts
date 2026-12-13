@@ -199,7 +199,7 @@ export const saveLoyaltySettings = async (input: {
 export const redeemLoyaltyReward = async (phone: string) => {
   const phoneKey = normalizePhone(phone);
   if (!phoneKey) return { ok: false as const, error: "Nepoznat klijent." };
-  const { supabase, workspaceId } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
   const { data, error } = await supabase.rpc("redeem_loyalty_reward", {
     p_workspace_id: workspaceId,
     p_phone_key: phoneKey,

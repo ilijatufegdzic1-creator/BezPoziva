@@ -5,6 +5,7 @@ import {
   type AboutPageData,
 } from "@/lib/about-page";
 import { hoursFromRows } from "@/lib/booking";
+import { cachedForWorkspace } from "@/lib/public-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublicWorkspaceId } from "@/lib/workspace";
 import { siteAssetUrl } from "@/lib/theme";
@@ -52,9 +53,8 @@ const mapAboutEmployee = (
   };
 };
 
-export const fetchAboutPageByWorkspace = cache(
-  async (workspaceId: string): Promise<AboutPageData> => {
-    try {
+/** Throws on a failed query, so an error is never stored in the cache. */
+const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
       const client = createAdminClient();
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
       const [
@@ -86,9 +86,8 @@ export const fetchAboutPageByWorkspace = cache(
           .select("day, enabled, start_time, end_time")
           .eq("workspace_id", workspaceId),
       ]);
-      if (settingsError || imagesError || employeesError || hoursError) {
-        return emptyAbout();
-      }
+      const failed = settingsError ?? imagesError ?? employeesError ?? hoursError;
+      if (failed) throw new Error(failed.message);
       const cacheKey = settings?.updated_at ?? null;
       return {
         salonName: (settings?.salon_name as string | null)?.trim() ?? "",
@@ -122,6 +121,28 @@ export const fetchAboutPageByWorkspace = cache(
           ),
         ),
       };
+};
+
+/**
+ * Uncached read for the admin editor. Admin actions return this right after a
+ * write, before the cache tag is expired, so they must not read the cache.
+ */
+export const fetchAboutPageFresh = async (
+  workspaceId: string,
+): Promise<AboutPageData> => {
+  try {
+    return await loadAboutPage(workspaceId);
+  } catch {
+    return emptyAbout();
+  }
+};
+
+export const fetchAboutPageByWorkspace = cache(
+  async (workspaceId: string): Promise<AboutPageData> => {
+    try {
+      return await cachedForWorkspace("about-page", workspaceId, () =>
+        loadAboutPage(workspaceId),
+      );
     } catch {
       return emptyAbout();
     }

@@ -247,7 +247,7 @@ export const updateAppointmentStatus = async (
   id: string,
   status: AppointmentStatus,
 ) => {
-  const scope = await adminWriteScope();
+  const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId } = scope;
   const appointmentId = await resolveAppointmentId(scope, id);
   if (status === "no_show") {
@@ -333,7 +333,7 @@ export const rescheduleAppointment = async (
 ) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-  const scope = await adminWriteScope();
+  const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId } = scope;
   const nextAppointmentId = await resolveAppointmentId(scope, appointmentId);
   const loaded = await appointmentForReschedule(
@@ -393,7 +393,7 @@ export const updateAppointmentDuration = async (
       error: "Unesite trajanje od 15 do 480 minuta, u koracima od 5.",
     };
   }
-  const scope = await adminWriteScope();
+  const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId } = scope;
   const nextAppointmentId = await resolveAppointmentId(scope, appointmentId);
   const loaded = await appointmentForReschedule(
@@ -477,7 +477,7 @@ const guestEmailLoyalty = async (
 };
 
 export const confirmReservation = async (id: string, staffId?: string) => {
-  const scope = await adminWriteScope();
+  const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId, isOwner, remapEmployee } = scope;
   const appointmentId = await resolveAppointmentId(scope, id);
   const { data: row, error: loadError } = await supabase

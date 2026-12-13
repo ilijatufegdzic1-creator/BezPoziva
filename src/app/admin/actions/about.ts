@@ -5,7 +5,7 @@ import {
   MAX_ABOUT_IMAGES,
   MAX_ABOUT_TEXT,
 } from "@/lib/about-page";
-import { fetchAboutPageByWorkspace } from "@/lib/about-page-data";
+import { fetchAboutPageFresh } from "@/lib/about-page-data";
 import {
   adminScope,
   adminWriteScope,
@@ -21,7 +21,7 @@ import { workspaceAssetPath } from "@/lib/workspace";
 
 export const getAboutPageAdmin = async () => {
   const { workspaceId } = await adminScope();
-  return fetchAboutPageByWorkspace(workspaceId);
+  return fetchAboutPageFresh(workspaceId);
 };
 
 export const setAboutPageVisible = async (visible: boolean) => {
@@ -35,7 +35,7 @@ export const setAboutPageVisible = async (visible: boolean) => {
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const setAboutTeamVisible = async (visible: boolean) => {
@@ -49,7 +49,7 @@ export const setAboutTeamVisible = async (visible: boolean) => {
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const saveAboutText = async (aboutText: string) => {
@@ -67,7 +67,7 @@ export const saveAboutText = async (aboutText: string) => {
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const uploadAboutImage = async (formData: FormData) => {
@@ -133,7 +133,7 @@ export const uploadAboutImage = async (formData: FormData) => {
     .eq("workspace_id", workspaceId);
 
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const deleteAboutImage = async (imageId: string) => {
@@ -163,7 +163,7 @@ export const deleteAboutImage = async (imageId: string) => {
     .eq("workspace_id", workspaceId);
 
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) => {
@@ -197,7 +197,7 @@ export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) =>
     .eq("workspace_id", workspaceId);
 
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const uploadEmployeeAboutPhoto = async (
@@ -254,7 +254,7 @@ export const uploadEmployeeAboutPhoto = async (
     .eq("workspace_id", workspaceId);
 
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const clearEmployeeAboutPhoto = async (employeeId: string) => {
@@ -285,5 +285,5 @@ export const clearEmployeeAboutPhoto = async (employeeId: string) => {
     .eq("workspace_id", workspaceId);
 
   revalidateIfCanonical(isOwner);
-  return { ok: true as const, data: await fetchAboutPageByWorkspace(workspaceId) };
+  return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };

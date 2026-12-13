@@ -1,4 +1,9 @@
 import { cache } from "react";
+import {
+  LOYALTY_SETTINGS_COLUMNS,
+  type LoyaltySettingsRow,
+} from "@/lib/loyalty";
+import { cachedForWorkspace } from "@/lib/public-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublicWorkspaceId } from "@/lib/workspace";
 import {
@@ -109,16 +114,19 @@ export const appearanceFromRow = (
   };
 };
 
-export const fetchSiteAppearanceByWorkspace = cache(async (
-  workspaceId: string,
-): Promise<SiteAppearance> => {
-  try {
+/**
+ * Raw public site_settings row (appearance and loyalty columns) plus promo
+ * deals, cached per workspace. Date-dependent flags such as "promo active"
+ * are derived after reading, never cached.
+ */
+export const fetchPublicSiteRows = cache((workspaceId: string) =>
+  cachedForWorkspace("site-settings", workspaceId, async () => {
     const client = createAdminClient();
     const [{ data, error }, { data: dealRows, error: dealError }] =
       await Promise.all([
         client
           .from("site_settings")
-          .select(SITE_SETTINGS_PUBLIC_COLUMNS)
+          .select(`${SITE_SETTINGS_PUBLIC_COLUMNS}, ${LOYALTY_SETTINGS_COLUMNS}`)
           .eq("workspace_id", workspaceId)
           .maybeSingle(),
         client
@@ -126,8 +134,23 @@ export const fetchSiteAppearanceByWorkspace = cache(async (
           .select("service_id, price, weekdays")
           .eq("workspace_id", workspaceId),
       ]);
-    if (error || dealError) return appearanceFromRow(null);
-    return appearanceFromRow(data, mapPromoDealRows(dealRows));
+    if (error) throw new Error(error.message);
+    if (dealError) throw new Error(dealError.message);
+    return {
+      settings: data as
+        | (Parameters<typeof appearanceFromRow>[0] & LoyaltySettingsRow)
+        | null,
+      dealRows: dealRows ?? [],
+    };
+  }),
+);
+
+export const fetchSiteAppearanceByWorkspace = cache(async (
+  workspaceId: string,
+): Promise<SiteAppearance> => {
+  try {
+    const { settings, dealRows } = await fetchPublicSiteRows(workspaceId);
+    return appearanceFromRow(settings, mapPromoDealRows(dealRows));
   } catch {
     return appearanceFromRow(null);
   }

@@ -16,7 +16,8 @@ import {
   CANONICAL_WORKSPACE_ID,
   type GuestIdMaps,
 } from "@/lib/workspace";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { workspaceCacheTag } from "@/lib/public-cache";
 import { cache } from "react";
 
 export const withGuestRemap = (maps: GuestIdMaps) => ({
@@ -45,10 +46,24 @@ export const adminScope = cache(async () => {
   };
 });
 
-export const adminWriteScope = async () => {
+/**
+ * Scope for admin actions that write. By default it expires the workspace's
+ * public data cache; Next applies the expiry when the action finishes, i.e.
+ * after the write, so the next public request reads fresh data. Only call
+ * this from Server Actions: updateTag throws anywhere else.
+ *
+ * Pass `publicData: false` only for writes that touch nothing the public
+ * cache holds (appointments, loyalty redemptions). Expiring a tag also makes
+ * Next re-render the current page in the action response, which those
+ * actions do not need.
+ */
+export const adminWriteScope = async ({
+  publicData = true,
+}: { publicData?: boolean } = {}) => {
   await requireAdmin();
   const isOwner = await isOwnerSession();
   if (isOwner) {
+    if (publicData) updateTag(workspaceCacheTag(CANONICAL_WORKSPACE_ID));
     return {
       supabase: createAdminClient(),
       workspaceId: CANONICAL_WORKSPACE_ID,
@@ -57,6 +72,7 @@ export const adminWriteScope = async () => {
     };
   }
   const { workspaceId, maps } = await ensureGuestWriteWorkspace();
+  if (publicData) updateTag(workspaceCacheTag(workspaceId));
   return {
     supabase: createAdminClient(),
     workspaceId,
