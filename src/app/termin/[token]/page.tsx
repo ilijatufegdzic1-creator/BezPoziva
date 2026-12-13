@@ -1,4 +1,4 @@
-import { publicFontVariableClass } from "@/app/site-fonts";
+import { preloadSalonFonts } from "@/app/site-fonts";
 import { getManagedAppointment } from "@/app/termin/actions";
 import { ManageAppointmentPage } from "@/app/termin/[token]/manage-page";
 import { fontCssVars } from "@/lib/fonts";
@@ -36,11 +36,12 @@ export default async function ManageTerminPage({ params }: PageProps) {
     getManagedAppointment(token),
     appearanceForManageToken(token),
   ]);
+  preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
     <div
       id="appearance-root"
-      className={`${publicFontVariableClass(appearance.headingFont, appearance.bodyFont)} flex min-h-full flex-1 flex-col bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)]`}
+      className={`flex min-h-full flex-1 flex-col bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)]`}
       style={{
         ...themeCssVars(appearance.theme),
         ...fontCssVars(appearance.headingFont, appearance.bodyFont),

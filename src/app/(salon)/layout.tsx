@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { publicFontVariableClass } from "@/app/site-fonts";
+import { preloadSalonFonts } from "@/app/site-fonts";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 import { fontCssVars } from "@/lib/fonts";
 import { themeCssVars } from "@/lib/theme";
@@ -29,11 +29,12 @@ export default async function SalonLayout({
   children: React.ReactNode;
 }>) {
   const appearance = await fetchPublicSiteAppearance();
+  preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
     <div
       id="appearance-root"
-      className={`${publicFontVariableClass(appearance.headingFont, appearance.bodyFont)} flex min-h-full flex-1 flex-col`}
+      className="flex min-h-full flex-1 flex-col"
       data-hero-url={appearance.heroUrl}
       style={{
         ...themeCssVars(appearance.theme),

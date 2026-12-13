@@ -6,7 +6,6 @@ import {
   restoreGuestDemo,
 } from "@/app/admin/actions/site";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
-import { allFontVariableClass } from "@/app/site-fonts";
 import { AppearanceSection } from "./AppearanceSection";
 import { PromoSection } from "./PromoSection";
 
@@ -44,7 +43,7 @@ export function SitePage({
   );
 
   return (
-    <div className={allFontVariableClass}>
+    <div>
       <AdminPageFrame wide title="Promocije i Izgled" subtitle={subtitle}>
         <div className="grid gap-8">
           <AppearanceSection

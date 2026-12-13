@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -34,6 +35,8 @@ export default function RootLayout({
     <html lang="sr" className="h-full antialiased" suppressHydrationWarning>
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         {children}
+        {/* Real-visitor Core Web Vitals, reported to Vercel Speed Insights. */}
+        <SpeedInsights />
       </body>
     </html>
   );

@@ -21,6 +21,20 @@ const supabaseImagePattern = () => {
 };
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        // Salon font files carry a content hash in their name.
+        source: "/fonts/:file*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [...supabaseImagePattern()],
     qualities: [70, 75, 90],

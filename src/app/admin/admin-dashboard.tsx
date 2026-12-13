@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { loginAdmin } from "@/app/admin/actions/session";
-import { allFontVariableClass } from "@/app/site-fonts";
 
 type AdminDashboardProps = {
   initialSession: { authenticated: boolean; isOwner: boolean };
@@ -47,7 +46,7 @@ export function AdminDashboard({
 
   return (
     <div
-      className={`${allFontVariableClass} flex min-h-dvh items-center justify-center px-4 py-10`}
+      className="flex min-h-dvh items-center justify-center px-4 py-10"
     >
       <div className="w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface/95 p-6 shadow-[0_20px_60px_-28px_rgba(0,0,0,0.55)] backdrop-blur-sm sm:p-8">
         <div className="mb-6 text-center">
