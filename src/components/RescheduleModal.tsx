@@ -50,6 +50,9 @@ const parseMinutes = (raw: string) => {
     : null;
 };
 
+const stepButtonClass =
+  "inline-flex h-8 min-w-10 items-center justify-center rounded-lg border border-accent-muted/40 px-2 text-sm tabular-nums transition hover:bg-accent-muted/20 disabled:cursor-not-allowed disabled:opacity-40";
+
 const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -116,6 +119,21 @@ export function RescheduleModal({
     setMinutes(typedMinutes);
   }
   const minutesInvalid = Boolean(duration) && typedMinutes === null;
+
+  // Steps start from what is typed, or the last valid length while the field
+  // holds something else, and land on the 5-minute grid.
+  const stepBase = typedMinutes ?? minutes ?? MIN_APPOINTMENT_DURATION;
+  const stepMinutes = (delta: number) => {
+    const next =
+      delta > 0
+        ? Math.floor(stepBase / 5) * 5 + delta
+        : Math.ceil(stepBase / 5) * 5 + delta;
+    setMinutesText(
+      String(
+        Math.min(MAX_APPOINTMENT_DURATION, Math.max(MIN_APPOINTMENT_DURATION, next)),
+      ),
+    );
+  };
 
   const requestKey = `${selectedDate}|${minutes ?? ""}`;
   const loading = loadedKey !== requestKey;
@@ -201,8 +219,8 @@ export function RescheduleModal({
       onClose={onClose}
       labelledBy="reschedule-title"
       allowEscape={!saving}
-      backdropClassName="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4"
-      className="animate-modal-panel flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
+      backdropClassName="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4"
+      className="animate-modal-panel flex h-full max-h-[46rem] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
     >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-4">
         <h3 id="reschedule-title" className="text-xl font-semibold">
@@ -222,17 +240,37 @@ export function RescheduleModal({
               Trajanje (min)
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <input
-                id="reschedule-minutes"
-                type="number"
-                inputMode="numeric"
-                min={MIN_APPOINTMENT_DURATION}
-                max={MAX_APPOINTMENT_DURATION}
-                step={5}
-                value={minutesText}
-                onChange={(event) => setMinutesText(event.target.value)}
-                className="w-24 rounded-lg border border-accent-muted/40 bg-background px-3 py-1.5 text-sm"
-              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => stepMinutes(-5)}
+                  disabled={stepBase <= MIN_APPOINTMENT_DURATION}
+                  aria-label="Smanji trajanje za 5 minuta"
+                  className={stepButtonClass}
+                >
+                  −5
+                </button>
+                <input
+                  id="reschedule-minutes"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_APPOINTMENT_DURATION}
+                  max={MAX_APPOINTMENT_DURATION}
+                  step={5}
+                  value={minutesText}
+                  onChange={(event) => setMinutesText(event.target.value)}
+                  className="w-16 [appearance:textfield] rounded-lg border border-accent-muted/40 bg-background px-2 py-1.5 text-center text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => stepMinutes(5)}
+                  disabled={stepBase >= MAX_APPOINTMENT_DURATION}
+                  aria-label="Produži trajanje za 5 minuta"
+                  className={stepButtonClass}
+                >
+                  +5
+                </button>
+              </div>
               {duration.service > 0 && minutes !== duration.service ? (
                 <button
                   type="button"
