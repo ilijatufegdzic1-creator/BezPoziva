@@ -26,6 +26,7 @@ import {
   formatDayLabel,
   type Service,
 } from "@/lib/booking";
+import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
 
 const dateButtonClass = (active: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${
@@ -150,6 +151,8 @@ export function EmployeeAppointmentsPage({
   loadError?: string;
 }) {
   const [name, setName] = useState(initial?.employee.name ?? "");
+  // The URL id can differ from the stored one (demo workspaces remap it).
+  const [focusId, setFocusId] = useState(initial?.employee.id ?? employeeId);
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial?.appointments ?? [],
   );
@@ -157,6 +160,9 @@ export function EmployeeAppointmentsPage({
     initial?.employees ?? [],
   );
   const [services, setServices] = useState<Service[]>(initial?.services ?? []);
+  const [schedule, setSchedule] = useState<StaffSchedule>(
+    initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
+  );
   const [message, setMessage] = useState(loadError);
   const [missing, setMissing] = useState(initial === null && !loadError);
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
@@ -175,9 +181,11 @@ export function EmployeeAppointmentsPage({
       }
       setMissing(false);
       setName(data.employee.name);
+      setFocusId(data.employee.id);
       setAppointments(data.appointments);
       setEmployees(data.employees);
       setServices(data.services);
+      setSchedule(data.schedule);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;
@@ -267,6 +275,8 @@ export function EmployeeAppointmentsPage({
             appointments={appointments}
             employees={employees}
             services={services}
+            schedule={schedule}
+            focusEmployeeId={focusId}
             onCancel={(id) => void handleCancel(id)}
             onNoShow={(id) => void handleNoShow(id)}
             onLoadSlots={getRescheduleSlots}

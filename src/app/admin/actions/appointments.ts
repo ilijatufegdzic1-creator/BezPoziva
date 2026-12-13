@@ -37,6 +37,7 @@ import {
   getServices,
   readLoyaltySettings,
   readSiteAppearance,
+  readStaffSchedule,
 } from "@/lib/admin/catalog";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import {
@@ -178,13 +179,14 @@ export const getAdminNavPendingCount = async () => {
 };
 export const getReservationsCalendar = async () => {
   const { workspaceId } = await adminScope();
-  const [employees, services, appointments] = await Promise.all([
+  const [employees, services, appointments, schedule] = await Promise.all([
     getEmployees(workspaceId),
     getServices(workspaceId),
     getCalendarAppointments(workspaceId),
+    readStaffSchedule(workspaceId),
   ]);
 
-  return { employees, services, appointments };
+  return { employees, services, appointments, schedule };
 };
 
 export const getPendingReservations = async () => {
@@ -218,10 +220,11 @@ export const getPendingReservations = async () => {
 export const getEmployeeAppointments = async (employeeId: string) => {
   const { workspaceId, remapEmployee } = await adminScope();
   const id = remapEmployee(employeeId);
-  const [employees, services, appointments] = await Promise.all([
+  const [employees, services, appointments, schedule] = await Promise.all([
     getEmployees(workspaceId),
     getServices(workspaceId),
     getCalendarAppointments(workspaceId, id),
+    readStaffSchedule(workspaceId),
   ]);
   const employee = employees.find((item) => item.id === id);
   if (!employee) return null;
@@ -231,6 +234,7 @@ export const getEmployeeAppointments = async (employeeId: string) => {
     employees,
     services,
     appointments,
+    schedule,
   };
 };
 export type ReservationsCalendarData = Awaited<

@@ -4,26 +4,24 @@ import { useMemo, useState } from "react";
 import {
   type Appointment,
   type Service,
-  appointmentDurationMinutes,
-  appointmentServiceIds,
-  appointmentServiceLabel,
-  combinedDuration,
-  MAX_APPOINTMENT_DURATION,
-  MIN_APPOINTMENT_DURATION,
   DAY_FULL,
   MONTH_FULL,
   earliestCalendarMonthStart,
-  formatTime,
   isMonthBefore,
   monthPartsFromDateKey,
   toDateKey,
   toDateTime,
   todayInSalon,
-  canMarkNoShow,
 } from "@/lib/booking";
+import {
+  buildDayGrid,
+  EMPTY_STAFF_SCHEDULE,
+  type StaffSchedule,
+} from "@/lib/day-grid";
+import { AdminAppointmentDialog } from "@/components/AdminAppointmentDialog";
+import { AdminDayGrid } from "@/components/AdminDayGrid";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { RescheduleModal } from "@/components/RescheduleModal";
-import { SaveButton } from "@/components/SaveButton";
 
 type EmployeeRef = { id: string; name: string };
 
@@ -31,27 +29,13 @@ type SlotResult =
   | { ok: true; slots: string[] }
   | { ok: false; error: string };
 
-const Chevron = ({ open }: { open: boolean }) => (
-  <svg
-    viewBox="0 0 20 20"
-    fill="none"
-    aria-hidden
-    className={`mt-0.5 h-4 w-4 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`}
-  >
-    <path
-      d="M5 7.5 10 12.5 15 7.5"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 type AdminReservationsCalendarProps = {
   appointments: Appointment[];
   employees: EmployeeRef[];
   services: Service[];
+  schedule?: StaffSchedule;
+  /** Show only this employee (the employee's own page): no staff filter. */
+  focusEmployeeId?: string | null;
   onCancel: (id: string) => void;
   onNoShow: (id: string) => void;
   onLoadSlots: (appointmentId: string, dateKey: string) => Promise<SlotResult>;
@@ -65,7 +49,6 @@ type AdminReservationsCalendarProps = {
     minutes: number,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
-
 const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -103,94 +86,12 @@ const monthCells = (year: number, month: number) => {
 const staffName = (employees: EmployeeRef[], staffId: string | null) =>
   employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
 
-const defaultDurationMinutes = (
-  services: Service[],
-  appointment: Appointment,
-) =>
-  combinedDuration(
-    appointmentServiceIds(appointment)
-      .map((id) => services.find((item) => item.id === id))
-      .filter((item): item is Service => Boolean(item)),
-  );
-
-function AppointmentDurationEditor({
-  appointment,
-  defaultMinutes,
-  onSave,
-}: {
-  appointment: Appointment;
-  defaultMinutes: number;
-  onSave: (
-    appointmentId: string,
-    minutes: number,
-  ) => Promise<{ ok: true } | { ok: false; error: string }>;
-}) {
-  const current = appointmentDurationMinutes(
-    appointment.startTime,
-    appointment.endTime,
-  );
-  const [minutes, setMinutes] = useState(String(current || defaultMinutes));
-  const [error, setError] = useState("");
-
-  const save = async (raw: string) => {
-    const value = Number.parseInt(raw, 10);
-    if (
-      !Number.isInteger(value) ||
-      value < MIN_APPOINTMENT_DURATION ||
-      value > MAX_APPOINTMENT_DURATION ||
-      value % 5 !== 0
-    ) {
-      setError("Unesite trajanje od 15 do 480 minuta, u koracima od 5.");
-      return false;
-    }
-    const result = await onSave(appointment.id, value);
-    if (!result.ok) {
-      setError(result.error);
-      return false;
-    }
-    setError("");
-    return true;
-  };
-
-  return (
-    <div className="mt-3">
-      <label className="mb-1.5 block text-sm text-muted">Trajanje (min)</label>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="number"
-          min={MIN_APPOINTMENT_DURATION}
-          max={MAX_APPOINTMENT_DURATION}
-          step={5}
-          value={minutes}
-          onChange={(event) => setMinutes(event.target.value)}
-          className="w-24 rounded-lg border border-accent-muted/40 bg-background px-3 py-1 text-sm"
-        />
-        <SaveButton
-          onClick={() => save(minutes)}
-          className="rounded-lg border border-accent-muted/40 px-3 py-1 text-sm transition hover:bg-accent-muted/20"
-        />
-      </div>
-      {defaultMinutes > 0 && defaultMinutes !== current ? (
-        <button
-          type="button"
-          onClick={() => {
-            setMinutes(String(defaultMinutes));
-            void save(String(defaultMinutes));
-          }}
-          className="mt-2 text-xs text-muted transition hover:text-accent-text"
-        >
-          Usluga: {defaultMinutes} min — vrati
-        </button>
-      ) : null}
-      {error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
-    </div>
-  );
-}
-
 export function AdminReservationsCalendar({
   appointments,
   employees,
   services,
+  schedule = EMPTY_STAFF_SCHEDULE,
+  focusEmployeeId = null,
   onCancel,
   onNoShow,
   onLoadSlots,
@@ -205,19 +106,20 @@ export function AdminReservationsCalendar({
   });
   const [selectedDate, setSelectedDate] = useState(today);
   const [staffFilterId, setStaffFilterId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [noShowId, setNoShowId] = useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
 
-  const showStaffFilter = employees.length > 1;
+  const showStaffFilter = employees.length > 1 && !focusEmployeeId;
+  const shownEmployeeId = focusEmployeeId ?? staffFilterId;
 
   const visibleAppointments = useMemo(
     () =>
-      staffFilterId
-        ? appointments.filter((item) => item.staffId === staffFilterId)
+      shownEmployeeId
+        ? appointments.filter((item) => item.staffId === shownEmployeeId)
         : appointments,
-    [appointments, staffFilterId],
+    [appointments, shownEmployeeId],
   );
 
   const counts = useMemo(() => {
@@ -231,22 +133,30 @@ export function AdminReservationsCalendar({
 
   const cells = useMemo(() => monthCells(year, month), [year, month]);
 
-  const dayAppointments = useMemo(
+  const grid = useMemo(
     () =>
-      visibleAppointments
-        .filter((item) => toDateKey(new Date(item.startTime)) === selectedDate)
-        .sort(
-          (a, b) =>
-            new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-        ),
-    [visibleAppointments, selectedDate],
+      buildDayGrid({
+        dateKey: selectedDate,
+        appointments,
+        employees,
+        schedule,
+        onlyEmployeeId: shownEmployeeId,
+      }),
+    [appointments, employees, schedule, selectedDate, shownEmployeeId],
   );
+  const dayCount = counts.get(selectedDate) ?? 0;
+
+  // Looked up live so the dialog follows edits (duration) and closes itself
+  // once the appointment is gone (cancelled, no-show).
+  const detailsAppointment = detailsId
+    ? appointments.find((item) => item.id === detailsId) ?? null
+    : null;
 
   const atEarliestMonth =
     year === earliestMonth.year && month === earliestMonth.month;
 
   const shiftMonth = (delta: number) => {
-    setExpandedId(null);
+    setDetailsId(null);
     setView((current) => {
       const next = new Date(Date.UTC(current.year, current.month + delta, 1));
       const nextYear = next.getUTCFullYear();
@@ -314,7 +224,7 @@ export function AdminReservationsCalendar({
               type="button"
               onClick={() => {
                 setSelectedDate(dateKey);
-                setExpandedId(null);
+                setDetailsId(null);
               }}
               className={`flex min-h-14 min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 py-1.5 transition ${
                 isSelected
@@ -345,7 +255,7 @@ export function AdminReservationsCalendar({
             type="button"
             onClick={() => {
               setStaffFilterId(null);
-              setExpandedId(null);
+              setDetailsId(null);
             }}
             className={`rounded-lg border px-3 py-1.5 text-sm transition ${
               staffFilterId === null
@@ -361,7 +271,7 @@ export function AdminReservationsCalendar({
               type="button"
               onClick={() => {
                 setStaffFilterId(employee.id);
-                setExpandedId(null);
+                setDetailsId(null);
               }}
               className={`rounded-lg border px-3 py-1.5 text-sm transition ${
                 staffFilterId === employee.id
@@ -376,125 +286,60 @@ export function AdminReservationsCalendar({
       ) : null}
 
       <div className="mt-4 border-t border-accent-muted/20 pt-4">
-        <p className="mb-1 text-sm font-medium">
-          {selectedDayTitle(selectedDate)}
-        </p>
-        <p className="mb-3 text-xs text-muted lg:hidden">
-          Termini za izabrani dan
-        </p>
-        {dayAppointments.length === 0 ? (
-          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
-            Nema rezervacija za ovaj dan.
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="text-sm font-medium">{selectedDayTitle(selectedDate)}</p>
+          {grid && dayCount > 0 ? (
+            <p className="text-xs text-muted">Kliknite na termin za detalje.</p>
+          ) : null}
+        </div>
+        {grid?.closed ? (
+          <p className="mb-3 rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
+            Salon ne radi ovaj dan.
           </p>
+        ) : null}
+        {grid && dayCount === 0 && !grid.closed ? (
+          <p className="mb-3 text-sm text-muted">Nema rezervacija za ovaj dan.</p>
+        ) : null}
+        {grid ? (
+          <AdminDayGrid
+            dateKey={selectedDate}
+            grid={grid}
+            services={services}
+            onOpen={(appointment) => setDetailsId(appointment.id)}
+          />
         ) : (
-          <>
-            <p className="mb-3 hidden text-sm text-muted sm:block">
-              Kliknite na termin za više informacija.
-            </p>
-            <ul className="grid gap-2">
-            {dayAppointments.map((item) => {
-              const start = new Date(item.startTime);
-              const end = new Date(item.endTime);
-              const expanded = expandedId === item.id;
-              return (
-                <li
-                  key={item.id}
-                  className={`rounded-xl border text-sm transition ${
-                    expanded
-                      ? "border-accent"
-                      : "border-accent-muted/20"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    onClick={() =>
-                      setExpandedId((current) =>
-                        current === item.id ? null : item.id,
-                      )
-                    }
-                    className="w-full px-3 py-2 text-left transition hover:bg-accent-muted/10"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium">
-                            {formatTime(start)} – {formatTime(end)} ·{" "}
-                            {appointmentServiceLabel(services, item)}
-                          </p>
-                          {item.status === "confirmed" ? (
-                            <span className="rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent">
-                              Potvrđeno
-                            </span>
-                          ) : item.status === "completed" ? (
-                            <span className="rounded-full border border-accent-muted/30 bg-background px-2 py-0.5 text-[11px] font-medium text-muted">
-                              Završeno
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-muted">{item.clientName}</p>
-                        {showStaffFilter && staffFilterId === null ? (
-                          <p className="text-muted">
-                            Kod: {staffName(employees, item.staffId)}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Chevron open={expanded} />
-                    </div>
-                  </button>
-                  {expanded ? (
-                    <div className="border-t border-accent-muted/20 px-3 py-3">
-                      <p className="text-muted">Tel: {item.phone}</p>
-                      <p className="text-muted">Email: {item.email}</p>
-                      {item.note ? (
-                        <p className="text-muted">Napomena: {item.note}</p>
-                      ) : null}
-                      {item.status === "confirmed" ? (
-                        <AppointmentDurationEditor
-                          key={`${item.id}-${item.endTime}`}
-                          appointment={item}
-                          defaultMinutes={defaultDurationMinutes(services, item)}
-                          onSave={onUpdateDuration}
-                        />
-                      ) : null}
-                      {canMarkNoShow(item.startTime, item.status) ? (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {item.status === "confirmed" ? (
-                            <button
-                              type="button"
-                              onClick={() => setRescheduleId(item.id)}
-                              className="rounded-lg border border-accent-muted/40 px-3 py-1 text-sm transition hover:bg-accent-muted/20"
-                            >
-                              Pomeri termin
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => setNoShowId(item.id)}
-                            className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
-                          >
-                            Nije se pojavio
-                          </button>
-                          {item.status === "confirmed" ? (
-                            <button
-                              type="button"
-                              onClick={() => setCancelId(item.id)}
-                              className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
-                            >
-                              Otkaži termin
-                            </button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-            </ul>
-          </>
+          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
+            {schedule.closedDays.includes(selectedDate)
+              ? "Salon ne radi ovaj dan."
+              : "Niko ne radi ovaj dan i nema rezervacija."}
+          </p>
         )}
       </div>
+      {detailsAppointment ? (
+        <AdminAppointmentDialog
+          appointment={detailsAppointment}
+          services={services}
+          staffLabel={
+            showStaffFilter && staffFilterId === null
+              ? staffName(employees, detailsAppointment.staffId)
+              : null
+          }
+          onClose={() => setDetailsId(null)}
+          onReschedule={() => {
+            setDetailsId(null);
+            setRescheduleId(detailsAppointment.id);
+          }}
+          onNoShow={() => {
+            setDetailsId(null);
+            setNoShowId(detailsAppointment.id);
+          }}
+          onCancel={() => {
+            setDetailsId(null);
+            setCancelId(detailsAppointment.id);
+          }}
+          onUpdateDuration={onUpdateDuration}
+        />
+      ) : null}
       {cancelId ? (
         <ConfirmCancelModal
           onClose={() => setCancelId(null)}

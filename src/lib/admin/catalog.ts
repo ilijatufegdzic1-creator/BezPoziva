@@ -4,6 +4,9 @@ import {
   type BusinessHours,
   type Service,
   type ServiceCategory,
+  bookableSalonHours,
+  clampHoursToSalon,
+  hoursForEmployee,
   hoursFromRows,
   mapPromoDealRows,
   mapServiceRow,
@@ -22,6 +25,7 @@ import {
   SITE_SETTINGS_ADMIN_COLUMNS,
   type SiteAppearance,
 } from "@/lib/site-appearance";
+import type { StaffSchedule } from "@/lib/day-grid";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -158,6 +162,55 @@ export const readSalonHours = async (workspaceId: string) => {
 };
 
 export const mapClosedDate = (value: unknown) => String(value).slice(0, 10);
+
+/**
+ * Working hours per employee (already capped by the salon's own hours, the
+ * same way booking caps them) plus the salon's closed days: what the admin
+ * day grid shades as "not working".
+ */
+export const readStaffSchedule = async (
+  workspaceId: string,
+): Promise<StaffSchedule> => {
+  const supabase = createAdminClient();
+  const [
+    { data: staffRows, error: staffError },
+    { data: salonRows, error: salonError },
+    { data: closedRows, error: closedError },
+  ] = await Promise.all([
+    supabase
+      .from("employees")
+      .select("id, employee_hours(employee_id, day, enabled, start_time, end_time)")
+      .eq("workspace_id", workspaceId),
+    supabase
+      .from("salon_hours")
+      .select("day, enabled, start_time, end_time")
+      .eq("workspace_id", workspaceId),
+    supabase
+      .from("salon_closed_days")
+      .select("closed_date")
+      .eq("workspace_id", workspaceId),
+  ]);
+  if (staffError) throw new Error(staffError.message);
+  if (salonError) throw new Error(salonError.message);
+  if (closedError) throw new Error(closedError.message);
+
+  const salonHours = bookableSalonHours(salonRows ?? []);
+  const hoursByEmployee: Record<string, BusinessHours[]> = {};
+  for (const row of (staffRows ?? []) as Array<{
+    id: string;
+    employee_hours: Parameters<typeof hoursForEmployee>[0] | null;
+  }>) {
+    hoursByEmployee[row.id] = clampHoursToSalon(
+      hoursForEmployee(row.employee_hours ?? [], row.id),
+      salonHours,
+    );
+  }
+  return {
+    hoursByEmployee,
+    salonHours,
+    closedDays: (closedRows ?? []).map((item) => mapClosedDate(item.closed_date)),
+  };
+};
 
 export const readClosedDays = async (workspaceId: string) => {
   const supabase = createAdminClient();

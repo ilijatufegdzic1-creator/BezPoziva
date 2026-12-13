@@ -18,6 +18,7 @@ import {
   withResizedAppointment,
 } from "@/lib/appointments-local";
 import { type Appointment, type Service } from "@/lib/booking";
+import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
 
 export function ReservationsPage({
   initial = null,
@@ -33,6 +34,9 @@ export function ReservationsPage({
     initial?.employees ?? [],
   );
   const [services, setServices] = useState<Service[]>(initial?.services ?? []);
+  const [schedule, setSchedule] = useState<StaffSchedule>(
+    initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
+  );
   const [message, setMessage] = useState(loadError);
   const [messageTone, setMessageTone] = useState<"error" | "success">(
     loadError ? "error" : "success",
@@ -50,6 +54,7 @@ export function ReservationsPage({
       setAppointments(data.appointments);
       setEmployees(data.employees);
       setServices(data.services);
+      setSchedule(data.schedule);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;
@@ -122,6 +127,7 @@ export function ReservationsPage({
           appointments={appointments}
           employees={employees}
           services={services}
+          schedule={schedule}
           onCancel={(id) => void handleCancel(id)}
           onNoShow={(id) => void handleNoShow(id)}
           onLoadSlots={getRescheduleSlots}
