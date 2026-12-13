@@ -14,6 +14,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { RescheduleModal } from "@/components/RescheduleModal";
+import { withMovedAppointment } from "@/lib/appointments-local";
 import {
   type Appointment,
   type Service,
@@ -157,7 +158,7 @@ export function PendingReservationsPage({
     }
   };
 
-  const handleMoveAndConfirm = async (
+  const handleMove = async (
     id: string,
     dateKey: string,
     slot: string,
@@ -165,13 +166,12 @@ export function PendingReservationsPage({
   ) => {
     const result = await rescheduleAppointment(id, dateKey, slot, options);
     if (!result.ok) return result;
-    setMessage("Termin je pomeren i potvrđen.");
-    setStaffChoice((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
-    setAppointments((current) => current.filter((entry) => entry.id !== id));
+    setMessage("Termin je pomeren. Još čeka potvrdu.");
+    setAppointments((current) =>
+      sortAppointmentsUpcomingFirst(
+        withMovedAppointment(current, id, dateKey, slot, options.minutes),
+      ),
+    );
     void load();
     return { ok: true as const };
   };
@@ -302,8 +302,8 @@ export function PendingReservationsPage({
                       <button
                         type="button"
                         onClick={() => setRescheduleId(item.id)}
-                        aria-label={`Pomeri i potvrdi: ${item.clientName}`}
-                        title="Pomeri i potvrdi"
+                        aria-label={`Pomeri: ${item.clientName}`}
+                        title="Pomeri"
                         className={iconButtonClass}
                       >
                         <RescheduleIcon />
@@ -324,7 +324,10 @@ export function PendingReservationsPage({
       {rescheduleItem ? (
         <RescheduleModal
           appointmentId={rescheduleItem.id}
-          initialDate={toDateKey(new Date(rescheduleItem.startTime))}
+          current={{
+            date: toDateKey(new Date(rescheduleItem.startTime)),
+            slot: formatTime(new Date(rescheduleItem.startTime)),
+          }}
           duration={{
             current: appointmentDurationMinutes(
               rescheduleItem.startTime,
@@ -332,18 +335,9 @@ export function PendingReservationsPage({
             ),
             service: serviceDurationFor(services, rescheduleItem),
           }}
-          staffOptions={
-            rescheduleItem.staffId
-              ? undefined
-              : offeringByAppointment.get(rescheduleItem.id)
-          }
-          initialStaffId={
-            rescheduleItem.staffId ? "" : (staffChoice[rescheduleItem.id] ?? "")
-          }
-          confirms
           onLoadSlots={getRescheduleSlots}
           onConfirm={(dateKey, slot, options) =>
-            handleMoveAndConfirm(rescheduleItem.id, dateKey, slot, options)
+            handleMove(rescheduleItem.id, dateKey, slot, options)
           }
           onClose={() => setRescheduleId(null)}
         />

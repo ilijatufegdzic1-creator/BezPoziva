@@ -127,18 +127,6 @@ describe("slotsForAppointment", () => {
     note: "",
     status: "pending",
   };
-  const busyMorning: SchedulingCatalog = {
-    ...catalog,
-    appointments: [
-      {
-        id: "b1",
-        staffId: "e1",
-        startTime: "2027-03-16T09:00:00+01:00",
-        endTime: "2027-03-16T12:00:00+01:00",
-        status: "confirmed",
-      },
-    ],
-  };
 
   it("offers slots for the new length when one is given", () => {
     const usual = slotsForAppointment(pending, day, catalog);
@@ -148,20 +136,22 @@ describe("slotsForAppointment", () => {
     ]);
   });
 
-  it("narrows an unassigned reservation to the chosen employee", () => {
-    expect(slotsForAppointment(pending, day, busyMorning)).toContain("09:00");
-    const forAna = slotsForAppointment(pending, day, busyMorning, {
-      staffId: "e1",
-    });
-    expect(forAna).not.toContain("09:00");
-    expect(forAna[0]).toBe("12:00");
-  });
-
-  it("keeps an employee already on the appointment", () => {
-    const assigned = { ...pending, staffId: "e1" };
-    const slots = slotsForAppointment(assigned, day, busyMorning, {
-      staffId: "e2",
-    });
-    expect(slots).not.toContain("09:00");
+  it("keeps the appointment's own time free, so only the length can change", () => {
+    const own: Appointment = { ...pending, id: "own", staffId: "e1" };
+    const withOwn: SchedulingCatalog = {
+      ...catalog,
+      appointments: [
+        {
+          id: "own",
+          staffId: "e1",
+          startTime: own.startTime,
+          endTime: own.endTime,
+          status: "pending",
+        },
+      ],
+    };
+    expect(slotsForAppointment(own, day, withOwn, { minutes: 90 })).toContain(
+      "09:00",
+    );
   });
 });

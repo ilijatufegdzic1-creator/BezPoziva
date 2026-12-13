@@ -165,16 +165,12 @@ export const appointmentDuration = (
     : combinedDuration(selectedServices(appointment, catalog));
 };
 
-/**
- * Free start times for moving an appointment. `minutes` replaces its current
- * length; `staffId` narrows an appointment that has no employee yet to the
- * one the admin is about to assign.
- */
+/** Free start times for moving an appointment; `minutes` replaces its length. */
 export const slotsForAppointment = (
   appointment: Appointment,
   dateKey: string,
   catalog: SchedulingCatalog,
-  options: { minutes?: number; staffId?: string | null } = {},
+  options: { minutes?: number } = {},
 ) => {
   const primary = selectedServices(appointment, catalog)[0];
   if (!primary) return [] as string[];
@@ -186,7 +182,7 @@ export const slotsForAppointment = (
     date: dateKey,
     employees: catalog.employees,
     appointments: busyExcept(catalog, appointment.id),
-    staffId: appointment.staffId ?? options.staffId ?? null,
+    staffId: appointment.staffId,
     closedDays: catalog.closedDays,
     requiredServiceIds: appointmentServiceIds(appointment),
   });

@@ -9,6 +9,7 @@ import {
   appointmentDurationMinutes,
   MONTH_FULL,
   earliestCalendarMonthStart,
+  formatTime,
   isMonthBefore,
   monthPartsFromDateKey,
   serviceDurationFor,
@@ -377,7 +378,10 @@ export function AdminReservationsCalendar({
       {rescheduleAppointment ? (
         <RescheduleModal
           appointmentId={rescheduleAppointment.id}
-          initialDate={toDateKey(new Date(rescheduleAppointment.startTime))}
+          current={{
+            date: toDateKey(new Date(rescheduleAppointment.startTime)),
+            slot: formatTime(new Date(rescheduleAppointment.startTime)),
+          }}
           duration={{
             current: appointmentDurationMinutes(
               rescheduleAppointment.startTime,
