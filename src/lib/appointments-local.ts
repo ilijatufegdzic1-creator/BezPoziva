@@ -13,11 +13,14 @@ export const withMovedAppointment = (
   id: string,
   dateKey: string,
   slot: string,
+  minutes?: number,
 ) =>
   list.map((item) => {
     if (item.id !== id) return item;
     const length =
-      new Date(item.endTime).getTime() - new Date(item.startTime).getTime();
+      minutes !== undefined
+        ? minutes * 60 * 1000
+        : new Date(item.endTime).getTime() - new Date(item.startTime).getTime();
     const start = toDateTime(dateKey, slot);
     return {
       ...item,

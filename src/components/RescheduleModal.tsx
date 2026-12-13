@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
+import type { RescheduleOptions } from "@/app/admin/actions/appointments";
 import {
+  MAX_APPOINTMENT_DURATION,
+  MIN_APPOINTMENT_DURATION,
   MONTH_FULL,
   formatClosedDateLabel,
   isMonthBefore,
@@ -14,11 +17,44 @@ type SlotResult =
   | { ok: true; slots: string[] }
   | { ok: false; error: string };
 
+type StaffOption = { id: string; name: string };
+
 type RescheduleModalProps = {
   appointmentId: string;
-  onLoadSlots: (appointmentId: string, dateKey: string) => Promise<SlotResult>;
-  onConfirm: (dateKey: string, slot: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Day the calendar opens on; today when it is missing or already past. */
+  initialDate?: string;
+  /** Shows a length field; slots are then offered for the length entered. */
+  duration?: { current: number; service: number };
+  /**
+   * Employees to choose from, for a reservation that has none yet. The
+   * choice narrows the slots and is assigned when the move is saved.
+   */
+  staffOptions?: StaffOption[];
+  initialStaffId?: string;
+  /** Moving a pending reservation also confirms it. */
+  confirms?: boolean;
+  onLoadSlots: (
+    appointmentId: string,
+    dateKey: string,
+    options?: RescheduleOptions,
+  ) => Promise<SlotResult>;
+  onConfirm: (
+    dateKey: string,
+    slot: string,
+    options: RescheduleOptions,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onClose: () => void;
+};
+
+const parseMinutes = (raw: string) => {
+  const value = Number.parseInt(raw, 10);
+  return Number.isInteger(value) &&
+    String(value) === raw.trim() &&
+    value >= MIN_APPOINTMENT_DURATION &&
+    value <= MAX_APPOINTMENT_DURATION &&
+    value % 5 === 0
+    ? value
+    : null;
 };
 
 const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
@@ -50,45 +86,77 @@ const monthCells = (year: number, month: number) => {
 
 export function RescheduleModal({
   appointmentId,
+  initialDate,
+  duration,
+  staffOptions,
+  initialStaffId = "",
+  confirms = false,
   onLoadSlots,
   onConfirm,
   onClose,
 }: RescheduleModalProps) {
   const today = todayInSalon();
+  const startDate = initialDate && initialDate >= today ? initialDate : today;
   const [{ year, month }, setView] = useState(() => {
-    const [y, m] = today.split("-").map(Number);
+    const [y, m] = startDate.split("-").map(Number);
     return { year: y, month: m - 1 };
   });
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [selectedDate, setSelectedDate] = useState(startDate);
+  const [minutesText, setMinutesText] = useState(
+    duration ? String(duration.current || duration.service) : "",
+  );
+  const [staffId, setStaffId] = useState(initialStaffId);
   const [slots, setSlots] = useState<string[]>([]);
-  const [slotsForDate, setSlotsForDate] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const loading = slotsForDate !== selectedDate;
+
+  // While the length field holds something invalid, keep the last valid value
+  // so the slot list does not flicker away mid-typing.
+  const typedMinutes = duration ? parseMinutes(minutesText) : null;
+  const [minutes, setMinutes] = useState<number | undefined>(
+    duration ? duration.current || duration.service : undefined,
+  );
+  if (typedMinutes !== null && typedMinutes !== minutes) {
+    setMinutes(typedMinutes);
+  }
+  const minutesInvalid = Boolean(duration) && typedMinutes === null;
+  const needsStaff = Boolean(staffOptions && staffOptions.length > 1) && !staffId;
+
+  const requestKey = `${selectedDate}|${minutes ?? ""}|${staffId}`;
+  const loading = loadedKey !== requestKey;
 
   const cells = useMemo(() => monthCells(year, month), [year, month]);
   const atCurrentMonth = `${year}-${pad(month + 1)}` === today.slice(0, 7);
 
   useEffect(() => {
     let cancelled = false;
-    void onLoadSlots(appointmentId, selectedDate)
+    const key = `${selectedDate}|${minutes ?? ""}|${staffId}`;
+    void onLoadSlots(appointmentId, selectedDate, {
+      minutes,
+      staffId: staffId || undefined,
+    })
       .then((result) => {
         if (cancelled) return;
         if (!result.ok) {
           setSlots([]);
-          setSlotsForDate(selectedDate);
+          setLoadedKey(key);
           setMessage(result.error);
           return;
         }
         setSlots(result.slots);
-        setSlotsForDate(selectedDate);
+        // A new length or employee can take the picked time away.
+        setPickedSlot((current) =>
+          current && result.slots.includes(current) ? current : null,
+        );
+        setLoadedKey(key);
         setMessage("");
       })
       .catch((error) => {
         if (cancelled) return;
         setSlots([]);
-        setSlotsForDate(selectedDate);
+        setLoadedKey(key);
         setMessage(
           error instanceof Error ? error.message : "Greška pri učitavanju termina.",
         );
@@ -96,7 +164,7 @@ export function RescheduleModal({
     return () => {
       cancelled = true;
     };
-  }, [appointmentId, onLoadSlots, selectedDate]);
+  }, [appointmentId, onLoadSlots, selectedDate, minutes, staffId]);
 
   const shiftMonth = (delta: number) => {
     setView((current) => {
@@ -114,11 +182,16 @@ export function RescheduleModal({
     });
   };
 
+  const canSave = Boolean(pickedSlot) && !minutesInvalid && !needsStaff && !loading;
+
   const handleConfirm = async () => {
-    if (!pickedSlot || saving) return;
+    if (!pickedSlot || !canSave || saving) return;
     setSaving(true);
     setMessage("");
-    const result = await onConfirm(selectedDate, pickedSlot);
+    const result = await onConfirm(selectedDate, pickedSlot, {
+      minutes,
+      staffId: staffId || undefined,
+    });
     if (!result.ok) {
       setSaving(false);
       setMessage(result.error);
@@ -137,11 +210,84 @@ export function RescheduleModal({
     >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-4">
         <h3 id="reschedule-title" className="text-xl font-semibold">
-          Pomeri termin
+          {confirms ? "Pomeri i potvrdi" : "Pomeri termin"}
         </h3>
         <p className="mt-2 text-sm text-muted">
-          Izaberite novi datum i sat. Zaposleni i usluge ostaju isti.
+          {confirms
+            ? "Izaberite novi datum i sat. Termin se potvrđuje, a klijent dobija potvrdu sa novim vremenom."
+            : "Izaberite novi datum i sat. Usluge ostaju iste."}
         </p>
+
+        {duration ? (
+          <div className="mt-4">
+            <label
+              htmlFor="reschedule-minutes"
+              className="mb-1.5 block text-sm text-muted"
+            >
+              Trajanje (min)
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="reschedule-minutes"
+                type="number"
+                inputMode="numeric"
+                min={MIN_APPOINTMENT_DURATION}
+                max={MAX_APPOINTMENT_DURATION}
+                step={5}
+                value={minutesText}
+                onChange={(event) => setMinutesText(event.target.value)}
+                className="w-24 rounded-lg border border-accent-muted/40 bg-background px-3 py-1.5 text-sm"
+              />
+              {duration.service > 0 && minutes !== duration.service ? (
+                <button
+                  type="button"
+                  onClick={() => setMinutesText(String(duration.service))}
+                  className="text-xs text-muted transition hover:text-accent-text"
+                >
+                  Usluga: {duration.service} min — vrati
+                </button>
+              ) : null}
+            </div>
+            {minutesInvalid ? (
+              <p className="mt-1.5 text-xs text-red-300">
+                Od 15 do 480 minuta, u koracima od 5.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {staffOptions && staffOptions.length > 1 ? (
+          <div className="mt-4">
+            <p className="mb-1.5 text-sm text-muted">Zaposleni</p>
+            <div className="flex flex-wrap gap-2">
+              {staffOptions.map((employee) => (
+                <button
+                  key={employee.id}
+                  type="button"
+                  aria-pressed={staffId === employee.id}
+                  onClick={() =>
+                    setStaffId((current) =>
+                      current === employee.id ? "" : employee.id,
+                    )
+                  }
+                  className={`rounded-lg border px-3 py-1 text-sm transition ${
+                    staffId === employee.id
+                      ? "border-accent bg-accent-muted/20 text-foreground"
+                      : "border-accent-muted/30 text-muted hover:border-accent"
+                  }`}
+                >
+                  {employee.name}
+                </button>
+              ))}
+            </div>
+            {needsStaff ? (
+              <p className="mt-1.5 text-xs text-muted">
+                Izaberite zaposlenog pre potvrde. Do tada su prikazani svi
+                slobodni termini.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="mt-4 mb-3 flex items-center justify-between gap-3">
           <button
@@ -249,12 +395,14 @@ export function RescheduleModal({
           </button>
           <button
             type="button"
-            disabled={!pickedSlot || saving}
+            disabled={!canSave || saving}
             onClick={() => void handleConfirm()}
             className="rounded-full bg-accent px-4 py-3 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? (
               <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : confirms ? (
+              "Pomeri i potvrdi"
             ) : (
               "Pomeri"
             )}

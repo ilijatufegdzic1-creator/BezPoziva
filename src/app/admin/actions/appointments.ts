@@ -293,6 +293,7 @@ const appointmentForReschedule = async (
   supabase: ReturnType<typeof createAdminClient>,
   workspaceId: string,
   id: string,
+  allowPending = false,
 ) => {
   const { data: row, error } = await supabase
     .from("appointments")
@@ -306,49 +307,93 @@ const appointmentForReschedule = async (
   const appointments = await withAppointmentServices(supabase, [mapped]);
   const appointment = appointments[0];
   if (!appointment) return { ok: false as const, error: "Termin nije pronađen." };
-  if (appointment.status !== "confirmed") {
+  const movable =
+    appointment.status === "confirmed" ||
+    (allowPending && appointment.status === "pending");
+  if (!movable) {
     return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
   }
   return { ok: true as const, appointment };
 };
 
-export const getRescheduleSlots = async (appointmentId: string, date: string) => {
+/** Optional changes made together with a move, from the reschedule dialog. */
+export type RescheduleOptions = {
+  /** New length in minutes; the current length is kept when left out. */
+  minutes?: number;
+  /** Employee to assign to a pending reservation that has none yet. */
+  staffId?: string;
+};
+
+const DURATION_ERROR = "Unesite trajanje od 15 do 480 minuta, u koracima od 5.";
+
+const isValidDuration = (minutes: number) =>
+  Number.isInteger(minutes) &&
+  minutes >= MIN_APPOINTMENT_DURATION &&
+  minutes <= MAX_APPOINTMENT_DURATION &&
+  minutes % 5 === 0;
+
+export const getRescheduleSlots = async (
+  appointmentId: string,
+  date: string,
+  options: RescheduleOptions = {},
+) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
+    return { ok: false as const, error: DURATION_ERROR };
+  }
   const scope = await adminScope();
-  const { supabase, workspaceId } = scope;
+  const { supabase, workspaceId, remapEmployee } = scope;
   const loaded = await appointmentForReschedule(
     supabase,
     workspaceId,
     await resolveAppointmentId(scope, appointmentId),
+    true,
   );
   if (!loaded.ok) return loaded;
   const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
   return {
     ok: true as const,
-    slots: slotsForAppointment(loaded.appointment, dateKey, catalog),
+    slots: slotsForAppointment(loaded.appointment, dateKey, catalog, {
+      minutes: options.minutes,
+      staffId: options.staffId ? remapEmployee(options.staffId) : null,
+    }),
   };
 };
 
+/**
+ * Moves an appointment to a new date and time, optionally with a new length.
+ * A reservation still waiting for confirmation is confirmed in the same step
+ * (with the employee given in `options` when it has none), and the client
+ * gets the usual confirmation email with the new time.
+ */
 export const rescheduleAppointment = async (
   appointmentId: string,
   date: string,
   slot: string,
+  options: RescheduleOptions = {},
 ) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
+    return { ok: false as const, error: DURATION_ERROR };
+  }
   const scope = await adminWriteScope({ publicData: false });
-  const { supabase, workspaceId } = scope;
+  const { supabase, workspaceId, remapEmployee } = scope;
   const nextAppointmentId = await resolveAppointmentId(scope, appointmentId);
   const loaded = await appointmentForReschedule(
     supabase,
     workspaceId,
     nextAppointmentId,
+    true,
   );
   if (!loaded.ok) return loaded;
   await expireUnconfirmedAppointments(workspaceId, supabase);
   const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
-  const available = slotsForAppointment(loaded.appointment, dateKey, catalog);
+  const available = slotsForAppointment(loaded.appointment, dateKey, catalog, {
+    minutes: options.minutes,
+    staffId: options.staffId ? remapEmployee(options.staffId) : null,
+  });
   if (!available.includes(slot)) {
     return { ok: false as const, error: "Termin više nije slobodan." };
   }
@@ -356,9 +401,17 @@ export const rescheduleAppointment = async (
   if (Number.isNaN(start.getTime())) {
     return { ok: false as const, error: "Izaberite termin." };
   }
-  const end = new Date(
-    start.getTime() + appointmentDuration(loaded.appointment, catalog) * 60 * 1000,
-  );
+  const minutes =
+    options.minutes ?? appointmentDuration(loaded.appointment, catalog);
+  const end = new Date(start.getTime() + minutes * 60 * 1000);
+
+  if (loaded.appointment.status === "pending") {
+    return confirmInScope(scope, nextAppointmentId, options.staffId, {
+      start,
+      end,
+    });
+  }
+
   const outcome = await moveAppointment(supabase, {
     id: nextAppointmentId,
     workspaceId,
@@ -386,16 +439,8 @@ export const updateAppointmentDuration = async (
   appointmentId: string,
   minutes: number,
 ) => {
-  if (
-    !Number.isInteger(minutes) ||
-    minutes < MIN_APPOINTMENT_DURATION ||
-    minutes > MAX_APPOINTMENT_DURATION ||
-    minutes % 5 !== 0
-  ) {
-    return {
-      ok: false as const,
-      error: "Unesite trajanje od 15 do 480 minuta, u koracima od 5.",
-    };
+  if (!isValidDuration(minutes)) {
+    return { ok: false as const, error: DURATION_ERROR };
   }
   const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId } = scope;
@@ -482,8 +527,21 @@ const guestEmailLoyalty = async (
 
 export const confirmReservation = async (id: string, staffId?: string) => {
   const scope = await adminWriteScope({ publicData: false });
+  return confirmInScope(scope, await resolveAppointmentId(scope, id), staffId);
+};
+
+/**
+ * Confirms a pending reservation. With `move`, the new start and end are
+ * written in the same update, so a reservation moved from the pending list
+ * is never left half done; the email then names the new time.
+ */
+const confirmInScope = async (
+  scope: Awaited<ReturnType<typeof adminWriteScope>>,
+  appointmentId: string,
+  staffId?: string,
+  move?: { start: Date; end: Date },
+) => {
   const { supabase, workspaceId, isOwner, remapEmployee } = scope;
-  const appointmentId = await resolveAppointmentId(scope, id);
   const { data: row, error: loadError } = await supabase
     .from("appointments")
     .select(APPOINTMENT_COLUMNS)
@@ -503,6 +561,9 @@ export const confirmReservation = async (id: string, staffId?: string) => {
       error: "Termin je već počeo, rezervacija je otkazana.",
     };
   }
+
+  const startTime = move ? move.start.toISOString() : (row.start_time as string);
+  const endTime = move ? move.end.toISOString() : (row.end_time as string);
 
   let serviceIds: string[];
   let offeringIds: string[];
@@ -560,8 +621,8 @@ export const confirmReservation = async (id: string, staffId?: string) => {
     .eq("staff_id", assignedStaffId)
     .not("status", "in", "(cancelled,no_show)")
     .neq("id", appointmentId)
-    .lt("start_time", row.end_time)
-    .gt("end_time", row.start_time)
+    .lt("start_time", endTime)
+    .gt("end_time", startTime)
     .limit(1);
 
   if (conflictError) return { ok: false as const, error: conflictError.message };
@@ -580,6 +641,8 @@ export const confirmReservation = async (id: string, staffId?: string) => {
     staff_id?: string;
     manage_token: string;
     client_reschedule_requested: boolean;
+    start_time?: string;
+    end_time?: string;
   } = {
     status: "confirmed",
     manage_token: manageToken,
@@ -588,13 +651,22 @@ export const confirmReservation = async (id: string, staffId?: string) => {
   if (assignedStaffId !== row.staff_id) {
     patch.staff_id = assignedStaffId;
   }
+  if (move) {
+    patch.start_time = startTime;
+    patch.end_time = endTime;
+  }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("appointments")
     .update(patch)
     .eq("id", appointmentId)
-    .eq("workspace_id", workspaceId);
+    .eq("workspace_id", workspaceId)
+    .eq("status", "pending")
+    .select("id");
   if (error) return { ok: false as const, error: error.message };
+  if (!updated?.length) {
+    return { ok: false as const, error: "Rezervacija više nije na čekanju." };
+  }
 
   if (isOwner) {
     try {
@@ -619,7 +691,7 @@ export const confirmReservation = async (id: string, staffId?: string) => {
           phone: row.phone as string,
           email: (row.email as string | null) ?? "",
           serviceName,
-          startTime: row.start_time as string,
+          startTime,
           note: (row.note as string | null) ?? "",
           staffName: (employee?.name as string | undefined) ?? undefined,
           manageUrl,

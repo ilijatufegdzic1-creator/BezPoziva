@@ -4,19 +4,25 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   confirmReservation,
   getPendingReservations,
+  getRescheduleSlots,
+  rescheduleAppointment,
   updateAppointmentStatus,
   type PendingReservationsData,
+  type RescheduleOptions,
 } from "@/app/admin/actions/appointments";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
+import { RescheduleModal } from "@/components/RescheduleModal";
 import {
   type Appointment,
   type Service,
+  appointmentDurationMinutes,
   appointmentServiceIds,
   appointmentServiceLabel,
   formatClosedDateLabel,
   formatTime,
+  serviceDurationFor,
   sortAppointmentsUpcomingFirst,
   toDateKey,
 } from "@/lib/booking";
@@ -26,6 +32,31 @@ type EmployeeService = { employeeId: string; serviceId: string };
 
 const staffName = (employees: EmployeeRef[], staffId: string | null) =>
   employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
+
+/** Digits and a leading +, so the phone app gets a number it can dial. */
+const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+const iconButtonClass =
+  "inline-flex size-8 items-center justify-center rounded-lg border border-accent-muted/40 text-foreground transition hover:bg-accent-muted/20";
+
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z" />
+    </svg>
+  );
+}
+
+function RescheduleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 11V6.5A1.5 1.5 0 0 0 18.5 5h-13A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20H11" />
+      <path d="M8 3v4M16 3v4M4 10h16" />
+      <circle cx="17.5" cy="17.5" r="3.5" />
+      <path d="M17.5 16v1.5l1 1" />
+    </svg>
+  );
+}
 
 export function PendingReservationsPage({
   initial = null,
@@ -50,6 +81,10 @@ export function PendingReservationsPage({
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const rescheduleItem = rescheduleId
+    ? (appointments.find((entry) => entry.id === rescheduleId) ?? null)
+    : null;
 
   const loadSeq = useRef(0);
 
@@ -120,6 +155,25 @@ export function PendingReservationsPage({
       setConfirmingId(null);
       setConfirmedId(null);
     }
+  };
+
+  const handleMoveAndConfirm = async (
+    id: string,
+    dateKey: string,
+    slot: string,
+    options: RescheduleOptions,
+  ) => {
+    const result = await rescheduleAppointment(id, dateKey, slot, options);
+    if (!result.ok) return result;
+    setMessage("Termin je pomeren i potvrđen.");
+    setStaffChoice((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    setAppointments((current) => current.filter((entry) => entry.id !== id));
+    void load();
+    return { ok: true as const };
   };
 
   const handleCancel = async (id: string) => {
@@ -236,6 +290,25 @@ export function PendingReservationsPage({
                     >
                       Otkaži
                     </button>
+                    <div className="ml-auto flex gap-2">
+                      <a
+                        href={telHref(item.phone)}
+                        aria-label={`Pozovi: ${item.clientName}`}
+                        title="Pozovi"
+                        className={iconButtonClass}
+                      >
+                        <PhoneIcon />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setRescheduleId(item.id)}
+                        aria-label={`Pomeri i potvrdi: ${item.clientName}`}
+                        title="Pomeri i potvrdi"
+                        className={iconButtonClass}
+                      >
+                        <RescheduleIcon />
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -248,6 +321,33 @@ export function PendingReservationsPage({
             {message}
           </p>
         ) : null}
+      {rescheduleItem ? (
+        <RescheduleModal
+          appointmentId={rescheduleItem.id}
+          initialDate={toDateKey(new Date(rescheduleItem.startTime))}
+          duration={{
+            current: appointmentDurationMinutes(
+              rescheduleItem.startTime,
+              rescheduleItem.endTime,
+            ),
+            service: serviceDurationFor(services, rescheduleItem),
+          }}
+          staffOptions={
+            rescheduleItem.staffId
+              ? undefined
+              : offeringByAppointment.get(rescheduleItem.id)
+          }
+          initialStaffId={
+            rescheduleItem.staffId ? "" : (staffChoice[rescheduleItem.id] ?? "")
+          }
+          confirms
+          onLoadSlots={getRescheduleSlots}
+          onConfirm={(dateKey, slot, options) =>
+            handleMoveAndConfirm(rescheduleItem.id, dateKey, slot, options)
+          }
+          onClose={() => setRescheduleId(null)}
+        />
+      ) : null}
       {cancelId ? (
         <ConfirmCancelModal
           onClose={() => setCancelId(null)}

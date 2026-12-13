@@ -1,14 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { RescheduleOptions } from "@/app/admin/actions/appointments";
 import {
   type Appointment,
   type Service,
   DAY_FULL,
+  appointmentDurationMinutes,
   MONTH_FULL,
   earliestCalendarMonthStart,
   isMonthBefore,
   monthPartsFromDateKey,
+  serviceDurationFor,
   toDateKey,
   toDateTime,
   todayInSalon,
@@ -38,11 +41,16 @@ type AdminReservationsCalendarProps = {
   focusEmployeeId?: string | null;
   onCancel: (id: string) => void;
   onNoShow: (id: string) => void;
-  onLoadSlots: (appointmentId: string, dateKey: string) => Promise<SlotResult>;
+  onLoadSlots: (
+    appointmentId: string,
+    dateKey: string,
+    options?: RescheduleOptions,
+  ) => Promise<SlotResult>;
   onReschedule: (
     appointmentId: string,
     dateKey: string,
     slot: string,
+    options: RescheduleOptions,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onUpdateDuration: (
     appointmentId: string,
@@ -110,6 +118,9 @@ export function AdminReservationsCalendar({
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [noShowId, setNoShowId] = useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const rescheduleAppointment = rescheduleId
+    ? (appointments.find((item) => item.id === rescheduleId) ?? null)
+    : null;
 
   const showStaffFilter = employees.length > 1 && !focusEmployeeId;
   const shownEmployeeId = focusEmployeeId ?? staffFilterId;
@@ -363,11 +374,21 @@ export function AdminReservationsCalendar({
           }}
         />
       ) : null}
-      {rescheduleId ? (
+      {rescheduleAppointment ? (
         <RescheduleModal
-          appointmentId={rescheduleId}
+          appointmentId={rescheduleAppointment.id}
+          initialDate={toDateKey(new Date(rescheduleAppointment.startTime))}
+          duration={{
+            current: appointmentDurationMinutes(
+              rescheduleAppointment.startTime,
+              rescheduleAppointment.endTime,
+            ),
+            service: serviceDurationFor(services, rescheduleAppointment),
+          }}
           onLoadSlots={onLoadSlots}
-          onConfirm={(dateKey, slot) => onReschedule(rescheduleId, dateKey, slot)}
+          onConfirm={(dateKey, slot, options) =>
+            onReschedule(rescheduleAppointment.id, dateKey, slot, options)
+          }
           onClose={() => setRescheduleId(null)}
         />
       ) : null}

@@ -594,6 +594,14 @@ export const servicesInCategory = (services: Service[], key: string) =>
 export const combinedDuration = (services: Service[]) =>
   services.reduce((sum, item) => sum + item.duration, 0);
 
+/** How long an appointment's services take together, from the price list. */
+export const serviceDurationFor = (services: Service[], appointment: Appointment) =>
+  combinedDuration(
+    appointmentServiceIds(appointment)
+      .map((id) => services.find((item) => item.id === id))
+      .filter((item): item is Service => Boolean(item)),
+  );
+
 export const MIN_APPOINTMENT_DURATION = 15;
 export const MAX_APPOINTMENT_DURATION = 480;
 

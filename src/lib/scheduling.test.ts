@@ -3,6 +3,7 @@ import {
   appointmentDuration,
   busyExcept,
   candidateIdsFor,
+  slotsForAppointment,
   type SchedulingCatalog,
 } from "@/lib/scheduling";
 import { INITIAL_HOURS, type Appointment, type Employee } from "@/lib/booking";
@@ -108,5 +109,59 @@ describe("scheduling helpers", () => {
     expect(candidateIdsFor(employees, "2026-03-16", start, end)).toEqual([
       "e1",
     ]);
+  });
+});
+
+describe("slotsForAppointment", () => {
+  // Tuesday 2027-03-16: both employees work 09:00–17:00 salon time.
+  const day = "2027-03-16";
+  const pending: Appointment = {
+    id: "p1",
+    clientName: "Test",
+    phone: "060",
+    email: "",
+    serviceId: "svc-1",
+    staffId: null,
+    startTime: "2027-03-16T09:00:00+01:00",
+    endTime: "2027-03-16T10:00:00+01:00",
+    note: "",
+    status: "pending",
+  };
+  const busyMorning: SchedulingCatalog = {
+    ...catalog,
+    appointments: [
+      {
+        id: "b1",
+        staffId: "e1",
+        startTime: "2027-03-16T09:00:00+01:00",
+        endTime: "2027-03-16T12:00:00+01:00",
+        status: "confirmed",
+      },
+    ],
+  };
+
+  it("offers slots for the new length when one is given", () => {
+    const usual = slotsForAppointment(pending, day, catalog);
+    expect(usual.at(-1)).toBe("16:00");
+    expect(slotsForAppointment(pending, day, catalog, { minutes: 480 })).toEqual([
+      "09:00",
+    ]);
+  });
+
+  it("narrows an unassigned reservation to the chosen employee", () => {
+    expect(slotsForAppointment(pending, day, busyMorning)).toContain("09:00");
+    const forAna = slotsForAppointment(pending, day, busyMorning, {
+      staffId: "e1",
+    });
+    expect(forAna).not.toContain("09:00");
+    expect(forAna[0]).toBe("12:00");
+  });
+
+  it("keeps an employee already on the appointment", () => {
+    const assigned = { ...pending, staffId: "e1" };
+    const slots = slotsForAppointment(assigned, day, busyMorning, {
+      staffId: "e2",
+    });
+    expect(slots).not.toContain("09:00");
   });
 });

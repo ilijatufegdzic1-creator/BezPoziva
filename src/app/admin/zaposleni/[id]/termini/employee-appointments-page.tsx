@@ -5,6 +5,7 @@ import {
   getEmployeeAppointments,
   getRescheduleSlots,
   rescheduleAppointment,
+  type RescheduleOptions,
   updateAppointmentDuration,
   updateAppointmentStatus,
   type EmployeeAppointmentsData,
@@ -220,12 +221,13 @@ export function EmployeeAppointmentsPage({
     id: string,
     dateKey: string,
     slot: string,
+    options: RescheduleOptions,
   ) => {
-    const result = await rescheduleAppointment(id, dateKey, slot);
+    const result = await rescheduleAppointment(id, dateKey, slot, options);
     if (!result.ok) return result;
     setMessage("");
     setAppointments((current) =>
-      withMovedAppointment(current, id, dateKey, slot),
+      withMovedAppointment(current, id, dateKey, slot, options.minutes),
     );
     void load();
     return { ok: true as const };

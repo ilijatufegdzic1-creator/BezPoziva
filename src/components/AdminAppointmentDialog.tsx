@@ -5,28 +5,17 @@ import {
   type Appointment,
   type Service,
   appointmentDurationMinutes,
-  appointmentServiceIds,
   appointmentServiceLabel,
   canMarkNoShow,
-  combinedDuration,
   formatTime,
   MAX_APPOINTMENT_DURATION,
   MIN_APPOINTMENT_DURATION,
+  serviceDurationFor,
 } from "@/lib/booking";
 import { Dialog } from "@/components/Dialog";
 import { SaveButton } from "@/components/SaveButton";
 
 type SaveResult = Promise<{ ok: true } | { ok: false; error: string }>;
-
-const defaultDurationMinutes = (
-  services: Service[],
-  appointment: Appointment,
-) =>
-  combinedDuration(
-    appointmentServiceIds(appointment)
-      .map((id) => services.find((item) => item.id === id))
-      .filter((item): item is Service => Boolean(item)),
-  );
 
 function AppointmentDurationEditor({
   appointment,
@@ -185,7 +174,7 @@ export function AdminAppointmentDialog({
           <AppointmentDurationEditor
             key={`${appointment.id}-${appointment.endTime}`}
             appointment={appointment}
-            defaultMinutes={defaultDurationMinutes(services, appointment)}
+            defaultMinutes={serviceDurationFor(services, appointment)}
             onSave={onUpdateDuration}
           />
         ) : null}
