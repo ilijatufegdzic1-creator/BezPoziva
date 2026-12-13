@@ -31,6 +31,14 @@ const cookieOptions = {
 export const isCanonicalWorkspace = (workspaceId: string) =>
   workspaceId === CANONICAL_WORKSPACE_ID;
 
+/**
+ * File name that is new on every upload. Public image URLs then change only
+ * when the image itself changes, so browsers and the image optimizer can
+ * cache each one for a long time.
+ */
+export const versionedAssetName = (base: string, extension: string) =>
+  `${base}-${Date.now().toString(36)}.${extension}`;
+
 export const workspaceAssetPath = (workspaceId: string, fileName: string) =>
   workspaceId === HAIR_CANONICAL_WORKSPACE_ID
     ? fileName

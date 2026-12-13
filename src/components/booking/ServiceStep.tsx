@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   type PromoDeal,
   type Service,
@@ -87,10 +88,15 @@ export function ServiceStep({
         {hasPromo ? (
           <section className="overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface">
             {promoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Image
                 src={promoUrl}
                 alt="Promocija"
+                width={768}
+                height={768}
+                sizes="(max-width: 32rem) 100vw, 32rem"
+                unoptimized={
+                  promoUrl.startsWith("data:") || /\.svg(?:$|\?)/i.test(promoUrl)
+                }
                 className="mx-auto block h-auto w-auto max-h-[min(52dvh,24rem)] max-w-full object-contain"
               />
             ) : null}

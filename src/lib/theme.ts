@@ -191,26 +191,26 @@ export const applyThemeToDocument = (theme: ThemeColors) => {
   applyCssVars(themeCssVars(theme));
 };
 
+/**
+ * Uploads get a new file name each time (versionedAssetName), so the path
+ * alone identifies the image and needs no cache-busting query string.
+ */
 export const siteAssetUrl = (
   assetPath: string | null | undefined,
   supabaseUrl: string,
-  cacheKey?: string | null,
 ) => {
   if (!assetPath) return null;
-  const base = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${SITE_ASSETS_BUCKET}/${assetPath}`;
-  return cacheKey ? `${base}?v=${encodeURIComponent(cacheKey)}` : base;
+  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${SITE_ASSETS_BUCKET}/${assetPath}`;
 };
 
 export const heroPublicUrl = (
   heroPath: string | null | undefined,
   supabaseUrl: string,
-  cacheKey?: string | null,
-) => siteAssetUrl(heroPath, supabaseUrl, cacheKey) ?? DEFAULT_HERO_SRC;
+) => siteAssetUrl(heroPath, supabaseUrl) ?? DEFAULT_HERO_SRC;
 
 export const promoPublicUrl = (
   promoPath: string | null | undefined,
   supabaseUrl: string,
-  cacheKey?: string | null,
-) => siteAssetUrl(promoPath, supabaseUrl, cacheKey);
+) => siteAssetUrl(promoPath, supabaseUrl);
 
 export const defaultTheme = deriveTheme();

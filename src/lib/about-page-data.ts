@@ -25,12 +25,11 @@ const emptyAbout = (): AboutPageData => ({
 const mapAboutImage = (
   row: { id: string; path: string; sort_order: number },
   supabaseUrl: string,
-  cacheKey?: string | null,
 ): AboutImage => ({
   id: row.id,
   path: row.path,
   sortOrder: row.sort_order,
-  url: siteAssetUrl(row.path, supabaseUrl, cacheKey) ?? "",
+  url: siteAssetUrl(row.path, supabaseUrl) ?? "",
 });
 
 const mapAboutEmployee = (
@@ -41,7 +40,6 @@ const mapAboutEmployee = (
     photo_path?: string | null;
   },
   supabaseUrl: string,
-  cacheKey?: string | null,
 ): AboutEmployee => {
   const photoPath = row.photo_path ?? null;
   return {
@@ -49,7 +47,7 @@ const mapAboutEmployee = (
     name: row.name,
     aboutBio: (row.about_bio ?? "").trim(),
     photoPath,
-    photoUrl: siteAssetUrl(photoPath, supabaseUrl, cacheKey),
+    photoUrl: siteAssetUrl(photoPath, supabaseUrl),
   };
 };
 
@@ -88,7 +86,6 @@ const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
       ]);
       const failed = settingsError ?? imagesError ?? employeesError ?? hoursError;
       if (failed) throw new Error(failed.message);
-      const cacheKey = settings?.updated_at ?? null;
       return {
         salonName: (settings?.salon_name as string | null)?.trim() ?? "",
         aboutText: (settings?.about_text as string | null)?.trim() ?? "",
@@ -105,7 +102,6 @@ const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
               sort_order: row.sort_order as number,
             },
             supabaseUrl,
-            cacheKey,
           ),
         ),
         employees: (employees ?? []).map((row) =>
@@ -117,7 +113,6 @@ const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
               photo_path: row.photo_path as string | null,
             },
             supabaseUrl,
-            cacheKey,
           ),
         ),
       };

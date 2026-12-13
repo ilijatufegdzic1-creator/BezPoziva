@@ -7,11 +7,35 @@ import {
   getBookingSnapshot,
   type BookingSnapshot,
 } from "@/app/booking-actions";
-import { recordPublicVisit } from "@/app/visit-actions";
+import dynamic from "next/dynamic";
 import { AnimatedView } from "@/components/AnimatedView";
-import { BookingFlow } from "@/components/BookingFlow";
 import { LandingView } from "@/components/LandingView";
-import { OfferModal } from "@/components/OfferModal";
+
+// The booking flow and the offer modal are not needed for the first paint, so
+// they load in their own chunks. The flow is prefetched once the page is idle
+// (see below), so tapping "Rezerviši" does not wait for the download.
+const loadBookingFlow = () =>
+  import("@/components/BookingFlow").then((mod) => mod.BookingFlow);
+const BookingFlow = dynamic(loadBookingFlow, {
+  loading: () => <div className="h-dvh bg-background" />,
+});
+const OfferModal = dynamic(() =>
+  import("@/components/OfferModal").then((mod) => mod.OfferModal),
+);
+
+const recordVisit = () => {
+  try {
+    // A plain request, not a Server Action: actions from one page run one at
+    // a time, so a slow visit write would hold up the first slot refresh.
+    void fetch("/api/visit", {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+    }).catch(() => {});
+  } catch {
+    // Visit tracking must never break the page.
+  }
+};
 import { type Appointment } from "@/lib/booking";
 import { lockPageScroll, unlockPageScroll } from "@/lib/page-scroll-lock";
 
@@ -80,7 +104,14 @@ export function HomeClient({
 
   useEffect(() => {
     freshAt.current = Date.now();
-    void recordPublicVisit();
+    recordVisit();
+    const prefetch = () => void loadBookingFlow().catch(() => {});
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(prefetch, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(prefetch, 1500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {

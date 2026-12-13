@@ -17,7 +17,7 @@ import {
   MAX_HERO_BYTES,
   SITE_ASSETS_BUCKET,
 } from "@/lib/theme";
-import { workspaceAssetPath } from "@/lib/workspace";
+import { versionedAssetName, workspaceAssetPath } from "@/lib/workspace";
 
 export const getAboutPageAdmin = async () => {
   const { workspaceId } = await adminScope();
@@ -229,17 +229,15 @@ export const uploadEmployeeAboutPhoto = async (
     .maybeSingle();
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
-  const path = workspaceAssetPath(workspaceId, `employee-${id}.${extension}`);
+  const path = workspaceAssetPath(
+    workspaceId,
+    versionedAssetName(`employee-${id}`, extension),
+  );
   const bytes = Buffer.from(await file.arrayBuffer());
   const { error: uploadError } = await supabase.storage
     .from(SITE_ASSETS_BUCKET)
     .upload(path, bytes, { upsert: true, contentType: file.type });
   if (uploadError) return { ok: false as const, error: uploadError.message };
-
-  const previous = (employee.photo_path as string | null) ?? null;
-  if (previous && previous !== path) {
-    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([previous]);
-  }
 
   const { error } = await supabase
     .from("employees")
@@ -247,6 +245,11 @@ export const uploadEmployeeAboutPhoto = async (
     .eq("id", id)
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
+
+  const previous = (employee.photo_path as string | null) ?? null;
+  if (previous && previous !== path) {
+    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([previous]);
+  }
 
   await supabase
     .from("site_settings")

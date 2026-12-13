@@ -22,6 +22,7 @@ import {
 } from "@/lib/admin/catalog";
 import {
   resetGuestWorkspace as resetGuestWorkspaceData,
+  versionedAssetName,
   workspaceAssetPath,
 } from "@/lib/workspace";
 import {
@@ -61,6 +62,7 @@ export const updateSiteTheme = async (input: {
   }
 
   let heroPath: string | undefined;
+  let staleHeroPath: string | null = null;
   if (input.heroPresetId) {
     const preset = appearancePresetById(input.heroPresetId);
     if (!preset) {
@@ -79,7 +81,7 @@ export const updateSiteTheme = async (input: {
     }
 
     const current = await readSiteAppearance(workspaceId);
-    heroPath = workspaceAssetPath(workspaceId, "hero.jpg");
+    heroPath = workspaceAssetPath(workspaceId, versionedAssetName("hero", "jpg"));
     const { error: uploadError } = await supabase.storage
       .from(SITE_ASSETS_BUCKET)
       .upload(heroPath, bytes, {
@@ -88,7 +90,7 @@ export const updateSiteTheme = async (input: {
       });
     if (uploadError) return { ok: false as const, error: uploadError.message };
     if (current.heroPath && current.heroPath !== heroPath) {
-      await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.heroPath]);
+      staleHeroPath = current.heroPath;
     }
   }
 
@@ -105,6 +107,10 @@ export const updateSiteTheme = async (input: {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
+  // Remove the old file only once nothing points at it.
+  if (staleHeroPath) {
+    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([staleHeroPath]);
+  }
   revalidateIfCanonical(isOwner);
   const appearance = await readSiteAppearance(workspaceId);
   return {
@@ -134,7 +140,7 @@ export const uploadHeroImage = async (formData: FormData) => {
   }
 
   const current = await readSiteAppearance(workspaceId);
-  const path = workspaceAssetPath(workspaceId, `hero.${extension}`);
+  const path = workspaceAssetPath(workspaceId, versionedAssetName("hero", extension));
   const bytes = Buffer.from(await file.arrayBuffer());
 
   const { error: uploadError } = await supabase.storage
@@ -146,10 +152,6 @@ export const uploadHeroImage = async (formData: FormData) => {
 
   if (uploadError) return { ok: false as const, error: uploadError.message };
 
-  if (current.heroPath && current.heroPath !== path) {
-    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.heroPath]);
-  }
-
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -159,6 +161,9 @@ export const uploadHeroImage = async (formData: FormData) => {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
+  if (current.heroPath && current.heroPath !== path) {
+    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.heroPath]);
+  }
   revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
@@ -296,7 +301,7 @@ export const uploadPromoImage = async (formData: FormData) => {
   }
 
   const current = await readSiteAppearance(workspaceId);
-  const path = workspaceAssetPath(workspaceId, `promo.${extension}`);
+  const path = workspaceAssetPath(workspaceId, versionedAssetName("promo", extension));
   const bytes = Buffer.from(await file.arrayBuffer());
 
   const { error: uploadError } = await supabase.storage
@@ -308,10 +313,6 @@ export const uploadPromoImage = async (formData: FormData) => {
 
   if (uploadError) return { ok: false as const, error: uploadError.message };
 
-  if (current.promoPath && current.promoPath !== path) {
-    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.promoPath]);
-  }
-
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -321,6 +322,9 @@ export const uploadPromoImage = async (formData: FormData) => {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
+  if (current.promoPath && current.promoPath !== path) {
+    await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.promoPath]);
+  }
   revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };

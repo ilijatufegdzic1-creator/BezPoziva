@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [...supabaseImagePattern()],
     qualities: [70, 75, 90],
+    // AVIF is about 20% smaller than WebP; browsers without it get WebP.
+    formats: ["image/avif", "image/webp"],
+    // Uploaded images get a new file name on every change, so a URL never
+    // points at different content and optimized copies can live for 30 days.
+    minimumCacheTTL: 60 * 60 * 24 * 30,
   },
 };
 
