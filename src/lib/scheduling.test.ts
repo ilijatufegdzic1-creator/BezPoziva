@@ -3,6 +3,7 @@ import {
   appointmentDuration,
   busyExcept,
   candidateIdsFor,
+  placementProblem,
   slotsForAppointment,
   type SchedulingCatalog,
 } from "@/lib/scheduling";
@@ -109,6 +110,63 @@ describe("scheduling helpers", () => {
     expect(candidateIdsFor(employees, "2026-03-16", start, end)).toEqual([
       "e1",
     ]);
+  });
+});
+
+describe("placementProblem", () => {
+  // Tuesday 2027-03-16: both employees work 09:00–17:00 salon time.
+  const day = "2027-03-16";
+  const at = (time: string) => new Date(`${day}T${time}:00+01:00`);
+  const busyDay: SchedulingCatalog = {
+    ...catalog,
+    appointments: [
+      {
+        id: "busy",
+        staffId: "e1",
+        startTime: at("10:00").toISOString(),
+        endTime: at("11:00").toISOString(),
+        status: "confirmed",
+      },
+    ],
+  };
+  const moved = (staffId: string | null): Appointment => ({
+    id: "moved",
+    clientName: "Test",
+    phone: "060",
+    email: "",
+    serviceId: "svc-1",
+    staffId,
+    startTime: at("14:00").toISOString(),
+    endTime: at("14:30").toISOString(),
+    note: "",
+    status: "pending",
+  });
+
+  it("fits at any free minute, not only on the half hour", () => {
+    expect(
+      placementProblem(moved("e1"), busyDay, day, at("11:00"), at("11:20")),
+    ).toBeNull();
+    expect(
+      placementProblem(moved("e1"), busyDay, day, at("09:35"), at("10:00")),
+    ).toBeNull();
+  });
+
+  it("reports a clash with that person's other appointment", () => {
+    expect(
+      placementProblem(moved("e1"), busyDay, day, at("10:50"), at("11:20")),
+    ).toBe("busy");
+  });
+
+  it("reports time outside working hours", () => {
+    expect(
+      placementProblem(moved("e1"), busyDay, day, at("16:45"), at("17:15")),
+    ).toBe("off_hours");
+  });
+
+  it("fits while anyone who could take it is free", () => {
+    expect(
+      placementProblem(moved(null), busyDay, day, at("10:30"), at("11:00")),
+    ).toBeNull();
   });
 });
 

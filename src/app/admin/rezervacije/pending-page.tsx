@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   confirmReservation,
   getPendingReservations,
-  getRescheduleSlots,
+  getRescheduleDay,
   rescheduleAppointment,
   updateAppointmentStatus,
   type PendingReservationsData,
@@ -18,12 +18,10 @@ import { withMovedAppointment } from "@/lib/appointments-local";
 import {
   type Appointment,
   type Service,
-  appointmentDurationMinutes,
   appointmentServiceIds,
   appointmentServiceLabel,
   formatClosedDateLabel,
   formatTime,
-  serviceDurationFor,
   sortAppointmentsUpcomingFirst,
   toDateKey,
 } from "@/lib/booking";
@@ -83,6 +81,11 @@ export function PendingReservationsPage({
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  // A reservation that overlaps another appointment: confirmed only after
+  // the owner has seen with whom and said yes.
+  const [overlap, setOverlap] = useState<{ item: Appointment; text: string } | null>(
+    null,
+  );
   const rescheduleItem = rescheduleId
     ? (appointments.find((entry) => entry.id === rescheduleId) ?? null)
     : null;
@@ -124,13 +127,18 @@ export function PendingReservationsPage({
     return next;
   }, [appointments, employeeServices, employees]);
 
-  const handleConfirm = async (item: Appointment) => {
+  const handleConfirm = async (item: Appointment, allowOverlap = false) => {
     if (confirmingId || confirmedId) return;
     const staffId = item.staffId ?? staffChoice[item.id];
     setConfirmingId(item.id);
     try {
-      const result = await confirmReservation(item.id, staffId);
+      const result = await confirmReservation(item.id, staffId, { allowOverlap });
       if (!result.ok) {
+        if ("conflict" in result && result.conflict && !allowOverlap) {
+          setMessage("");
+          setOverlap({ item, text: result.error });
+          return;
+        }
         setMessage(result.error);
         return;
       }
@@ -323,23 +331,27 @@ export function PendingReservationsPage({
         ) : null}
       {rescheduleItem ? (
         <RescheduleModal
-          appointmentId={rescheduleItem.id}
-          current={{
-            date: toDateKey(new Date(rescheduleItem.startTime)),
-            slot: formatTime(new Date(rescheduleItem.startTime)),
-          }}
-          duration={{
-            current: appointmentDurationMinutes(
-              rescheduleItem.startTime,
-              rescheduleItem.endTime,
-            ),
-            service: serviceDurationFor(services, rescheduleItem),
-          }}
-          onLoadSlots={getRescheduleSlots}
+          appointment={rescheduleItem}
+          services={services}
+          allowForce
+          onLoadDay={getRescheduleDay}
           onConfirm={(dateKey, slot, options) =>
             handleMove(rescheduleItem.id, dateKey, slot, options)
           }
           onClose={() => setRescheduleId(null)}
+        />
+      ) : null}
+      {overlap ? (
+        <ConfirmCancelModal
+          title="Termini se preklapaju"
+          message={`${overlap.text} Potvrditi ${overlap.item.clientName} svejedno?`}
+          confirmLabel="Potvrdi"
+          onClose={() => setOverlap(null)}
+          onConfirm={() => {
+            const { item } = overlap;
+            setOverlap(null);
+            void handleConfirm(item, true);
+          }}
         />
       ) : null}
       {cancelId ? (

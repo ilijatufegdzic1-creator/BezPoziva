@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getEmployeeAppointments,
-  getRescheduleSlots,
+  getRescheduleDay,
   rescheduleAppointment,
   type RescheduleOptions,
   updateAppointmentDuration,
@@ -281,7 +281,7 @@ export function EmployeeAppointmentsPage({
             focusEmployeeId={focusId}
             onCancel={(id) => void handleCancel(id)}
             onNoShow={(id) => void handleNoShow(id)}
-            onLoadSlots={getRescheduleSlots}
+            onLoadDay={getRescheduleDay}
             onReschedule={handleReschedule}
             onUpdateDuration={handleDuration}
           />

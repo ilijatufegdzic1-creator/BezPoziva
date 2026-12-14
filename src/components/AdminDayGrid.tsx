@@ -5,28 +5,44 @@ import { type Appointment, type Service, appointmentServiceLabel } from "@/lib/b
 import {
   type DayGrid,
   type GridColumn,
+  type MinuteRange,
   formatGap,
   minutesToTime,
 } from "@/lib/day-grid";
 import { type StaffColorFor, appointmentTint } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 
-/** Vertical scale: one hour is 72px, a quarter hour 18px. */
+/** Default vertical scale: one hour is 72px, a quarter hour 18px. */
 const PX_PER_MINUTE = 1.2;
 const TIME_COLUMN = "3.25rem";
 const MIN_COLUMN_REM = 8.5;
 /** Shorter free stretches are left unlabelled to keep the grid calm. */
 const MIN_GAP_LABEL = 60;
 
-const px = (minutes: number) => minutes * PX_PER_MINUTE;
-
 /** A line on every hour and a fainter one on the half hour. */
-const gridLines: CSSProperties = {
+const gridLines = (scale: number): CSSProperties => ({
   backgroundImage: [
     "linear-gradient(to bottom, color-mix(in srgb, var(--accent-muted) 30%, transparent) 1px, transparent 1px)",
     "linear-gradient(to bottom, color-mix(in srgb, var(--accent-muted) 10%, transparent) 1px, transparent 1px)",
   ].join(", "),
-  backgroundSize: `100% ${px(60)}px, 100% ${px(30)}px`,
+  backgroundSize: `100% ${60 * scale}px, 100% ${30 * scale}px`,
+});
+
+/**
+ * Turns the grid into a time picker: a tap on a column asks for that minute,
+ * and `range` is drawn across the columns as the appointment being placed.
+ */
+export type GridPick = {
+  range: MinuteRange;
+  /** free: it fits; warn: it fits only if forced; blocked: it cannot go there. */
+  tone: "free" | "warn" | "blocked";
+  onPick: (minutes: number, column: GridColumn) => void;
+};
+
+const PICK_COLOR: Record<GridPick["tone"], string> = {
+  free: "var(--accent)",
+  warn: "#e0a23a",
+  blocked: "#f87171",
 };
 
 /** Opaque, so the hour lines stop where the working day does. */
@@ -42,6 +58,9 @@ function ColumnBody({
   services,
   color,
   nowMinutes,
+  scale,
+  pick,
+  pickLabel,
   onOpen,
 }: {
   column: GridColumn;
@@ -49,9 +68,15 @@ function ColumnBody({
   services: Service[];
   color: string;
   nowMinutes: number | null;
-  onOpen: (appointment: Appointment) => void;
+  scale: number;
+  pick?: GridPick;
+  /** The placed appointment's time, written on it in the first column only. */
+  pickLabel: boolean;
+  onOpen?: (appointment: Appointment) => void;
 }) {
+  const px = (minutes: number) => minutes * scale;
   const height = px(grid.end - grid.start);
+  const Block = onOpen ? "button" : "div";
   const shade = (from: number, to: number, key: string) =>
     to > from ? (
       <div
@@ -64,8 +89,16 @@ function ColumnBody({
 
   return (
     <div
-      className="relative border-l border-accent-muted/20"
-      style={{ ...gridLines, height }}
+      className={`relative border-l border-accent-muted/20 ${pick ? "cursor-pointer" : ""}`}
+      style={{ ...gridLines(scale), height }}
+      onClick={
+        pick
+          ? (event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              pick.onPick(grid.start + (event.clientY - box.top) / scale, column);
+            }
+          : undefined
+      }
     >
       {column.working
         ? [
@@ -96,12 +129,17 @@ function ColumnBody({
         const service = appointmentServiceLabel(services, appointment);
         const done = appointment.status === "completed";
         return (
-          <button
+          <Block
             key={appointment.id}
-            type="button"
-            onClick={() => onOpen(appointment)}
+            {...(onOpen
+              ? { type: "button" as const, onClick: () => onOpen(appointment) }
+              : {})}
             title={`${time} · ${appointment.clientName} · ${service}`}
-            className={`absolute z-[1] overflow-hidden border border-l-[3px] px-2 text-left transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`absolute z-[1] overflow-hidden border border-l-[3px] px-2 text-left ${
+              onOpen
+                ? "transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent"
+                : ""
+            } ${
               blockHeight < 24
                 ? "rounded-md py-0 text-[11px] leading-3"
                 : "rounded-lg py-0.5 text-xs leading-4"
@@ -132,9 +170,30 @@ function ColumnBody({
                 ) : null}
               </>
             )}
-          </button>
+          </Block>
         );
       })}
+
+      {pick ? (
+        <div
+          aria-hidden
+          data-pick-ghost={pickLabel ? "" : undefined}
+          className="pointer-events-none absolute inset-x-0.5 z-[3] scroll-mt-20 scroll-mb-6 overflow-hidden rounded-lg border-2 px-1.5 text-xs font-semibold leading-4 tabular-nums text-foreground"
+          style={{
+            top: px(pick.range.start - grid.start),
+            height: Math.max(px(pick.range.end - pick.range.start), 10),
+            borderColor: PICK_COLOR[pick.tone],
+            backgroundColor: `color-mix(in srgb, ${PICK_COLOR[pick.tone]} 24%, transparent)`,
+          }}
+        >
+          {pickLabel && px(pick.range.end - pick.range.start) >= 20 ? (
+            // On its own patch, so it stays readable over what lies beneath.
+            <span className="-ml-1 inline-block rounded bg-surface px-1">
+              {minutesToTime(pick.range.start)}–{minutesToTime(pick.range.end)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {nowMinutes !== null ? (
         <div
@@ -151,7 +210,8 @@ function ColumnBody({
  * Day view with hours down the left and one column per employee. Appointments
  * are blocks as tall as they last; time outside working hours is dimmed. The
  * page scrolls it vertically (the names stay stuck to the top); only a grid
- * wider than its box scrolls sideways, inside the box.
+ * wider than its box scrolls sideways, inside the box. Without `onOpen` the
+ * appointments are plain blocks; with `pick` the grid picks a time instead.
  */
 export function AdminDayGrid({
   dateKey,
@@ -159,6 +219,8 @@ export function AdminDayGrid({
   services,
   colorFor,
   showStaffColors,
+  scale = PX_PER_MINUTE,
+  pick,
   onOpen,
 }: {
   dateKey: string;
@@ -167,8 +229,12 @@ export function AdminDayGrid({
   colorFor: StaffColorFor;
   /** A colour dot beside each name (several employees). */
   showStaffColors: boolean;
-  onOpen: (appointment: Appointment) => void;
+  /** Pixels per minute. */
+  scale?: number;
+  pick?: GridPick;
+  onOpen?: (appointment: Appointment) => void;
 }) {
+  const px = (minutes: number) => minutes * scale;
   const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const now = useSalonNow();
@@ -269,7 +335,7 @@ export function AdminDayGrid({
             ) : null}
           </div>
 
-          {grid.columns.map((column) => (
+          {grid.columns.map((column, index) => (
             <ColumnBody
               key={column.id}
               column={column}
@@ -277,6 +343,9 @@ export function AdminDayGrid({
               services={services}
               color={colorFor(column.id)}
               nowMinutes={nowMinutes}
+              scale={scale}
+              pick={pick}
+              pickLabel={index === 0}
               onOpen={onOpen}
             />
           ))}

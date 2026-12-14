@@ -4,6 +4,8 @@ import {
   buildDayAgenda,
   buildDayGrid,
   formatGap,
+  placeInGrid,
+  snapPick,
   type StaffSchedule,
   summarizeDay,
   termsLabel,
@@ -233,6 +235,121 @@ describe("summarizeDay", () => {
       { id: "ana", appointments: 2, freeMinutes: 5 * 60 },
     ]);
     expect(summary.freeMinutes).toBe(13 * 60);
+  });
+});
+
+describe("placeInGrid", () => {
+  const markoDay = (extra: Appointment[] = []) =>
+    buildDayGrid({
+      dateKey: DAY,
+      appointments: [
+        appointment("a", "marko", "10:00", "11:00"),
+        appointment("b", "marko", "12:00", "12:30"),
+        ...extra,
+      ],
+      employees: [employees[0]],
+      schedule: schedule(),
+    })!;
+
+  it("fits in a free stretch and says how much room is left after it", () => {
+    const placed = placeInGrid(markoDay(), { start: 660, end: 690 });
+    expect(placed.overlaps).toEqual([]);
+    expect(placed.offHours).toBe(false);
+    expect(placed.roomAfter).toBe(30);
+  });
+
+  it("names the appointment it runs into and by how many minutes", () => {
+    const placed = placeInGrid(markoDay(), { start: 650, end: 680 });
+    expect(placed.overlaps.map((item) => [item.appointment.id, item.minutes])).toEqual([
+      ["a", 10],
+    ]);
+    expect(placed.roomAfter).toBeNull();
+    expect(placed.sameStart).toBe(false);
+  });
+
+  it("flags time outside working hours", () => {
+    const placed = placeInGrid(markoDay(), { start: 1070, end: 1100 });
+    expect(placed.offHours).toBe(true);
+    expect(placed.working).toEqual({ start: 540, end: 1080 });
+    expect(placed.overlaps).toEqual([]);
+  });
+
+  it("flags a start shared with another appointment of the same person", () => {
+    expect(placeInGrid(markoDay(), { start: 600, end: 615 }).sameStart).toBe(true);
+    expect(placeInGrid(markoDay(), { start: 605, end: 620 }).sameStart).toBe(false);
+  });
+
+  it("with several people, fits while any of them is free", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [appointment("a", "marko", "13:00", "14:00")],
+      employees,
+      schedule: schedule(),
+    })!;
+    // Marko is busy 13:00–14:00, Ana (12:00–20:00) is free.
+    const placed = placeInGrid(grid, { start: 780, end: 810 });
+    expect(placed.overlaps).toEqual([]);
+    expect(placed.offHours).toBe(false);
+    expect(placed.free).toEqual(["Ana"]);
+    // Before noon only Marko works, and he is free at 11:00.
+    expect(placeInGrid(grid, { start: 660, end: 690 }).overlaps).toEqual([]);
+  });
+
+  it("counts appointments tied to nobody against the free people", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [
+        appointment("a", "marko", "13:00", "14:00"),
+        appointment("float", null, "13:00", "14:00"),
+      ],
+      employees,
+      schedule: schedule(),
+    })!;
+    const placed = placeInGrid(grid, { start: 780, end: 810 });
+    expect(placed.overlaps.map((item) => item.appointment.id)).toEqual(["float"]);
+    expect(placed.columnName).toBeNull();
+    expect(placed.free).toEqual([]);
+    expect(placed.roomAfter).toBeNull();
+  });
+});
+
+describe("snapPick", () => {
+  const column = buildDayGrid({
+    dateKey: DAY,
+    appointments: [
+      appointment("a", "marko", "10:00", "10:50"),
+      appointment("b", "marko", "12:00", "12:30"),
+    ],
+    employees: [employees[0]],
+    schedule: schedule(),
+  })!.columns[0];
+
+  it("lands right after a neighbour when the tap is near its end", () => {
+    expect(snapPick(655, column, 30)).toBe(650);
+  });
+
+  it("lands so it ends right when the next one starts", () => {
+    expect(snapPick(695, column, 30)).toBe(690);
+  });
+
+  it("otherwise lands on the nearest quarter hour", () => {
+    expect(snapPick(787, column, 30)).toBe(780);
+    expect(snapPick(794, column, 30)).toBe(795);
+  });
+
+  it("keeps it inside the free stretch that was tapped, when it fits there", () => {
+    // Free 10:50–12:00; a tap at 11:40 with 45 minutes would run into "b".
+    expect(snapPick(700, column, 45)).toBe(675);
+    // Too long for that stretch: it goes where it was tapped.
+    expect(snapPick(705, column, 90)).toBe(705);
+  });
+
+  it("goes where it was tapped on top of another appointment", () => {
+    expect(snapPick(620, column, 30)).toBe(615);
+  });
+
+  it("stays inside the day", () => {
+    expect(snapPick(1439, { ...column, working: null, blocks: [] }, 60)).toBe(1380);
   });
 });
 

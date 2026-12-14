@@ -1,36 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Dialog } from "@/components/Dialog";
-import type { RescheduleOptions } from "@/app/admin/actions/appointments";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type {
+  RescheduleDayResult,
+  RescheduleOptions,
+} from "@/app/admin/actions/appointments";
 import {
+  type Appointment,
+  type Service,
   MAX_APPOINTMENT_DURATION,
   MIN_APPOINTMENT_DURATION,
-  MONTH_FULL,
-  formatClosedDateLabel,
-  isMonthBefore,
-  toDateTime,
-  todayInSalon,
+  appointmentDurationMinutes,
+  appointmentServiceLabel,
+  formatTime,
+  serviceDurationFor,
+  toDateKey,
 } from "@/lib/booking";
+import {
+  type GridColumn,
+  UNASSIGNED_COLUMN_ID,
+  buildDayGrid,
+  formatGap,
+  minutesToTime,
+  placeInGrid,
+  snapPick,
+  timeToMinutes,
+} from "@/lib/day-grid";
+import { staffColorResolver } from "@/lib/staff-colors";
+import { useSalonNow } from "@/lib/use-salon-now";
+import { AdminCalendarPicker, dayTitle } from "@/components/AdminCalendarPicker";
+import { AdminDayGrid, type GridPick } from "@/components/AdminDayGrid";
+import { Dialog } from "@/components/Dialog";
 
-type SlotResult =
-  | { ok: true; slots: string[] }
-  | { ok: false; error: string };
+type DayData = Extract<RescheduleDayResult, { ok: true }>["day"];
 
 type RescheduleModalProps = {
-  appointmentId: string;
+  appointment: Appointment;
+  services: Service[];
   /**
-   * Where the appointment is now. The calendar opens on that day with that
-   * time already picked, so changing only the length can be saved at once.
+   * The appointment may be put over another one or outside working hours,
+   * after a warning. Only reservations still waiting for confirmation.
    */
-  current?: { date: string; slot: string };
-  /** Shows a length field; slots are then offered for the length entered. */
-  duration?: { current: number; service: number };
-  onLoadSlots: (
-    appointmentId: string,
-    dateKey: string,
-    options?: RescheduleOptions,
-  ) => Promise<SlotResult>;
+  allowForce?: boolean;
+  onLoadDay: (appointmentId: string, dateKey: string) => Promise<RescheduleDayResult>;
   onConfirm: (
     dateKey: string,
     slot: string,
@@ -38,6 +50,10 @@ type RescheduleModalProps = {
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onClose: () => void;
 };
+
+const DAY_MINUTES = 24 * 60;
+/** Taller than on the appointments page: a tap has to land within minutes. */
+const PICKER_SCALE = 1.5;
 
 const parseMinutes = (raw: string) => {
   const value = Number.parseInt(raw, 10);
@@ -50,363 +66,483 @@ const parseMinutes = (raw: string) => {
     : null;
 };
 
-const stepButtonClass =
-  "inline-flex h-8 min-w-10 items-center justify-center rounded-lg border border-accent-muted/40 px-2 text-sm tabular-nums transition hover:bg-accent-muted/20 disabled:cursor-not-allowed disabled:opacity-40";
+const clampStart = (minutes: number) =>
+  Math.max(0, Math.min(DAY_MINUTES - 5, Math.round(minutes / 5) * 5));
 
-const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
+const STEP_BUTTON =
+  "inline-flex h-10 min-w-9 items-center justify-center rounded-lg border border-accent-muted/40 px-2 text-sm tabular-nums transition hover:bg-accent-muted/20 disabled:cursor-not-allowed disabled:opacity-40";
+const FIELD =
+  "h-10 rounded-lg border border-accent-muted/40 bg-background text-center text-sm tabular-nums";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
-const monthTitle = (month: number) => {
-  const name = MONTH_FULL[month] ?? "";
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+const TONE_COLOR: Record<GridPick["tone"], string> = {
+  free: "var(--accent)",
+  warn: "#e0a23a",
+  blocked: "#f87171",
 };
 
-const monthCells = (year: number, month: number) => {
-  const firstKey = `${year}-${pad(month + 1)}-01`;
-  const weekday = toDateTime(firstKey, "12:00").getUTCDay();
-  const mondayOffset = (weekday + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const cells: Array<string | null> = Array.from(
-    { length: mondayOffset },
-    () => null,
-  );
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    cells.push(`${year}-${pad(month + 1)}-${pad(day)}`);
-  }
-  while (cells.length % 7 !== 0) {
-    cells.push(null);
-  }
-  return cells;
-};
-
+/**
+ * Moves an appointment: pick the day, then tap the day's schedule where it
+ * should start (or nudge it by five minutes). The schedule shows everything
+ * else booked with the people who could take it, so it is plain how far it
+ * can go and what it would run into.
+ */
 export function RescheduleModal({
-  appointmentId,
-  current,
-  duration,
-  onLoadSlots,
+  appointment,
+  services,
+  allowForce = false,
+  onLoadDay,
   onConfirm,
   onClose,
 }: RescheduleModalProps) {
-  const today = todayInSalon();
-  const startDate = current && current.date >= today ? current.date : today;
-  const currentDate = current?.date ?? "";
-  const currentSlot = current?.slot ?? "";
-  const currentSlotOn = (dateKey: string) =>
-    currentSlot && currentDate === dateKey ? currentSlot : null;
-  const initialMinutes = duration ? duration.current || duration.service : undefined;
-  const [{ year, month }, setView] = useState(() => {
-    const [y, m] = startDate.split("-").map(Number);
-    return { year: y, month: m - 1 };
-  });
-  const [selectedDate, setSelectedDate] = useState(startDate);
-  const [minutesText, setMinutesText] = useState(
-    duration ? String(duration.current || duration.service) : "",
+  const now = useSalonNow();
+  const original = useMemo(() => {
+    const startDate = new Date(appointment.startTime);
+    return {
+      date: toDateKey(startDate),
+      start: timeToMinutes(formatTime(startDate)),
+      minutes: appointmentDurationMinutes(appointment.startTime, appointment.endTime),
+    };
+  }, [appointment.startTime, appointment.endTime]);
+  const serviceMinutes = serviceDurationFor(services, appointment);
+  const initialMinutes = original.minutes || serviceMinutes || MIN_APPOINTMENT_DURATION;
+
+  const [today] = useState(now.dateKey);
+  const [selectedDate, setSelectedDate] = useState(
+    original.date >= today ? original.date : today,
   );
-  const [slots, setSlots] = useState<string[]>([]);
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [pickedSlot, setPickedSlot] = useState<string | null>(() =>
-    currentSlotOn(startDate),
+  const [start, setStart] = useState(clampStart(original.start));
+  const [minutesText, setMinutesText] = useState(String(initialMinutes));
+  const [days, setDays] = useState<Record<string, DayData>>({});
+  const [loadError, setLoadError] = useState<{ date: string; text: string } | null>(
+    null,
   );
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   // While the length field holds something invalid, keep the last valid value
-  // so the slot list does not flicker away mid-typing.
-  const typedMinutes = duration ? parseMinutes(minutesText) : null;
-  const [minutes, setMinutes] = useState<number | undefined>(initialMinutes);
-  if (typedMinutes !== null && typedMinutes !== minutes) {
-    setMinutes(typedMinutes);
-  }
-  const minutesInvalid = Boolean(duration) && typedMinutes === null;
+  // so the block on the schedule does not jump about mid-typing.
+  const typedMinutes = parseMinutes(minutesText);
+  const [minutes, setMinutes] = useState(initialMinutes);
+  if (typedMinutes !== null && typedMinutes !== minutes) setMinutes(typedMinutes);
+  const minutesInvalid = typedMinutes === null;
 
-  // Steps start from what is typed, or the last valid length while the field
-  // holds something else, and land on the 5-minute grid.
-  const stepBase = typedMinutes ?? minutes ?? MIN_APPOINTMENT_DURATION;
   const stepMinutes = (delta: number) => {
     const next =
-      delta > 0
-        ? Math.floor(stepBase / 5) * 5 + delta
-        : Math.ceil(stepBase / 5) * 5 + delta;
+      delta > 0 ? Math.floor(minutes / 5) * 5 + delta : Math.ceil(minutes / 5) * 5 + delta;
     setMinutesText(
-      String(
-        Math.min(MAX_APPOINTMENT_DURATION, Math.max(MIN_APPOINTMENT_DURATION, next)),
-      ),
+      String(Math.min(MAX_APPOINTMENT_DURATION, Math.max(MIN_APPOINTMENT_DURATION, next))),
     );
+    setSaveError("");
   };
 
-  const requestKey = `${selectedDate}|${minutes ?? ""}`;
-  const loading = loadedKey !== requestKey;
-
-  const cells = useMemo(() => monthCells(year, month), [year, month]);
-  const atCurrentMonth = `${year}-${pad(month + 1)}` === today.slice(0, 7);
+  const day = days[selectedDate];
+  const failed = loadError?.date === selectedDate ? loadError.text : "";
+  const appointmentId = appointment.id;
 
   useEffect(() => {
+    if (day) return;
     let cancelled = false;
-    const key = `${selectedDate}|${minutes ?? ""}`;
-    const ownSlot =
-      currentSlot && currentDate === selectedDate ? currentSlot : null;
-    void onLoadSlots(appointmentId, selectedDate, { minutes })
+    void onLoadDay(appointmentId, selectedDate)
       .then((result) => {
         if (cancelled) return;
         if (!result.ok) {
-          setSlots([]);
-          setLoadedKey(key);
-          setMessage(result.error);
+          setLoadError({ date: selectedDate, text: result.error });
           return;
         }
-        setSlots(result.slots);
-        // A new length can take the picked time away; on the appointment's
-        // own day, fall back to its current time while that still fits.
-        setPickedSlot((picked) =>
-          picked && result.slots.includes(picked)
-            ? picked
-            : ownSlot && result.slots.includes(ownSlot)
-              ? ownSlot
-              : null,
-        );
-        setLoadedKey(key);
-        setMessage("");
+        setLoadError(null);
+        setDays((current) => ({ ...current, [selectedDate]: result.day }));
       })
       .catch((error) => {
         if (cancelled) return;
-        setSlots([]);
-        setLoadedKey(key);
-        setMessage(
-          error instanceof Error ? error.message : "Greška pri učitavanju termina.",
-        );
+        setLoadError({
+          date: selectedDate,
+          text: error instanceof Error ? error.message : "Greška pri učitavanju dana.",
+        });
       });
     return () => {
       cancelled = true;
     };
-  }, [appointmentId, currentDate, currentSlot, onLoadSlots, selectedDate, minutes]);
+  }, [appointmentId, day, onLoadDay, selectedDate]);
 
-  const shiftMonth = (delta: number) => {
-    setView((current) => {
-      const next = new Date(Date.UTC(current.year, current.month + delta, 1));
-      const nextYear = next.getUTCFullYear();
-      const nextMonth = next.getUTCMonth();
-      const [todayYear, todayMonth] = today.split("-").map(Number);
-      if (
-        delta < 0 &&
-        isMonthBefore(nextYear, nextMonth, todayYear, todayMonth - 1)
-      ) {
-        return current;
-      }
-      return { year: nextYear, month: nextMonth };
-    });
+  const end = start + minutes;
+  const closed = Boolean(day?.schedule.closedDays.includes(selectedDate));
+  const grid = useMemo(
+    () =>
+      day && !closed
+        ? buildDayGrid({
+            dateKey: selectedDate,
+            appointments: day.appointments,
+            employees: day.employees,
+            schedule: day.schedule,
+            pad: 60,
+            cover: { start, end: Math.min(DAY_MINUTES, end) },
+          })
+        : null,
+    [closed, day, end, selectedDate, start],
+  );
+  const colorFor = useMemo(
+    () => staffColorResolver((day?.staffOrder ?? []).map((id) => ({ id }))),
+    [day],
+  );
+  const people = grid?.columns.filter((item) => item.id !== UNASSIGNED_COLUMN_ID) ?? [];
+
+  const past =
+    selectedDate < now.dateKey ||
+    (selectedDate === now.dateKey && start <= now.minutes);
+  const unchanged =
+    selectedDate === original.date &&
+    start === original.start &&
+    minutes === original.minutes;
+
+  const placement = useMemo(
+    () => (grid ? placeInGrid(grid, { start, end }) : null),
+    [grid, start, end],
+  );
+
+  let tone: GridPick["tone"] = "free";
+  let status = "";
+  if (failed) {
+    tone = "blocked";
+    status = failed;
+  } else if (!day) {
+    status = "Učitavanje dana…";
+  } else if (closed) {
+    tone = "blocked";
+    status = "Salon ne radi ovog dana.";
+  } else if (!grid || !placement || people.length === 0) {
+    tone = "blocked";
+    status = "Niko od zaposlenih ne radi ovu uslugu.";
+  } else if (past) {
+    tone = "blocked";
+    status = "To vreme je već prošlo.";
+  } else if (end > DAY_MINUTES) {
+    tone = "blocked";
+    status = "Termin mora da se završi istog dana.";
+  } else if (placement.sameStart) {
+    tone = "blocked";
+    status = "Već postoji termin sa istim početkom. Pomerite početak za 5 minuta.";
+  } else if (placement.overlaps.length > 0 || placement.offHours) {
+    // With several people shown, the warning is about the one it suits best.
+    const several = people.length > 1;
+    const clashes = placement.overlaps
+      .map((item) => `${item.appointment.clientName} (${item.minutes} min)`)
+      .join(", ");
+    const parts: string[] = [];
+    if (placement.offHours) {
+      parts.push(
+        several
+          ? "Niko ne radi u to vreme."
+          : placement.working
+            ? `Van radnog vremena (${minutesToTime(placement.working.start)}–${minutesToTime(placement.working.end)}).`
+            : "Ne radi ovog dana.",
+      );
+    }
+    if (clashes && !(several && placement.offHours)) {
+      parts.push(
+        !several
+          ? `Preklapa se sa: ${clashes}.`
+          : placement.columnName
+            ? `Niko nije slobodan. Najmanje preklapanje ima ${placement.columnName}: ${clashes}.`
+            : `Niko nije slobodan. Preklapa se sa: ${clashes}.`,
+      );
+    }
+    if (!allowForce) parts.push("Potvrđen termin može samo na slobodno mesto.");
+    tone = allowForce ? "warn" : "blocked";
+    status = parts.join(" ");
+  } else {
+    status =
+      people.length > 1
+        ? `Slobodno: ${placement.free.join(", ")}.`
+        : placement.roomAfter && placement.roomAfter > 0
+          ? `Slobodno. Posle ostaje još ${formatGap(placement.roomAfter)}.`
+          : "Slobodno, bez pauze posle.";
+  }
+
+  const ready = Boolean(day) && !failed;
+  const canSave = ready && tone !== "blocked" && !minutesInvalid && !unchanged && !saving;
+
+  // Bring the placed appointment into view: centred when a day opens, and
+  // just far enough when it is moved past the edge of what is showing.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const centredFor = useRef<string | null>(null);
+  const hasGrid = Boolean(grid);
+  useEffect(() => {
+    if (!hasGrid) return;
+    const ghost = scrollerRef.current?.querySelector("[data-pick-ghost]");
+    if (!ghost) return;
+    const first = centredFor.current !== selectedDate;
+    centredFor.current = selectedDate;
+    ghost.scrollIntoView({ block: first ? "center" : "nearest" });
+  }, [hasGrid, selectedDate, start, minutes]);
+
+  const moveTo = (next: number) => {
+    setStart(clampStart(next));
+    setSaveError("");
   };
 
-  const unchanged =
-    pickedSlot === currentSlotOn(selectedDate) && minutes === initialMinutes;
-  const canSave = Boolean(pickedSlot) && !minutesInvalid && !loading && !unchanged;
+  const pickDay = (dateKey: string) => {
+    setSelectedDate(dateKey);
+    setSaveError("");
+    // A day that failed to load gets another try when it is picked again.
+    setLoadError((current) => (current?.date === dateKey ? null : current));
+  };
+
+  const handlePick = (at: number, column: GridColumn) =>
+    moveTo(snapPick(at, column, minutes));
 
   const handleConfirm = async () => {
-    if (!pickedSlot || !canSave || saving) return;
+    if (!canSave) return;
     setSaving(true);
-    setMessage("");
-    const result = await onConfirm(selectedDate, pickedSlot, { minutes });
+    setSaveError("");
+    const result = await onConfirm(selectedDate, minutesToTime(start), {
+      minutes,
+      force: tone === "warn",
+    });
     if (!result.ok) {
       setSaving(false);
-      setMessage(result.error);
+      setSaveError(result.error);
+      // What is on screen may be out of date: load the day again.
+      setDays((current) => {
+        const next = { ...current };
+        delete next[selectedDate];
+        return next;
+      });
       return;
     }
     onClose();
   };
+
+  const pick: GridPick = {
+    range: { start, end: Math.min(DAY_MINUTES, end) },
+    tone,
+    onPick: handlePick,
+  };
+  const shownStatus = saveError || status;
+  const shownTone = saveError ? "blocked" : tone;
 
   return (
     <Dialog
       onClose={onClose}
       labelledBy="reschedule-title"
       allowEscape={!saving}
-      backdropClassName="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4"
-      className="animate-modal-panel flex h-full max-h-[46rem] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
+      backdropClassName="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-2 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4"
+      className="animate-modal-panel @container/cal flex h-full max-h-[52rem] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
     >
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-4">
-        <h3 id="reschedule-title" className="text-xl font-semibold">
-          Pomeri termin
-        </h3>
-        <p className="mt-2 text-sm text-muted">
-          Izaberite novi datum i sat ili samo promenite trajanje. Usluge
-          ostaju iste.
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-accent-muted/20 px-4 py-2.5">
+        <div className="min-w-0">
+          <h3 id="reschedule-title" className="text-lg font-semibold leading-tight">
+            Pomeri termin
+          </h3>
+          <p className="mt-0.5 truncate text-sm text-muted">
+            {appointment.clientName}, {appointmentServiceLabel(services, appointment)}
+          </p>
+          <p className="truncate text-xs text-muted">
+            Sada: {dayTitle(original.date)} u {minutesToTime(original.start)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={saving}
+          aria-label="Zatvori"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-accent-muted/40 text-muted transition hover:bg-accent-muted/20 hover:text-foreground disabled:opacity-40"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="size-4"
+          >
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col @4xl/cal:grid @4xl/cal:grid-cols-[19rem_minmax(0,1fr)]">
+        <div className="shrink-0 border-b border-accent-muted/20 px-4 py-3 @4xl/cal:overflow-y-auto @4xl/cal:border-b-0 @4xl/cal:border-r">
+          <AdminCalendarPicker
+            today={today}
+            selectedDate={selectedDate}
+            minDate={today}
+            onSelect={pickDay}
+          />
+        </div>
+
+        <div
+          ref={scrollerRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3"
+        >
+          <p
+            role="heading"
+            aria-level={4}
+            className="px-1 pb-2 pt-3 text-sm font-medium"
+          >
+            {dayTitle(selectedDate)}
+          </p>
+          {!appointment.staffId && people.length > 1 ? (
+            <p className="px-1 pb-2 text-xs text-muted">
+              Prikazani su svi koji rade ovu uslugu. Zaposlenog birate pri potvrdi.
+            </p>
+          ) : null}
+          {grid ? (
+            <AdminDayGrid
+              dateKey={selectedDate}
+              grid={grid}
+              services={services}
+              colorFor={colorFor}
+              showStaffColors={people.length > 1}
+              scale={PICKER_SCALE}
+              pick={pick}
+            />
+          ) : (
+            <p className="rounded-xl border border-dashed border-accent-muted/30 px-4 py-6 text-center text-sm text-muted">
+              {ready ? status : failed || "Učitavanje dana…"}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <footer className="shrink-0 border-t border-accent-muted/20 px-4 py-3">
+        <p role="status" className="flex min-h-10 items-start gap-2 text-sm leading-5">
+          <span
+            aria-hidden
+            className="mt-1.5 size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: TONE_COLOR[shownTone] }}
+          />
+          <span>{shownStatus}</span>
         </p>
 
-        {duration ? (
-          <div className="mt-4">
-            <label
-              htmlFor="reschedule-minutes"
-              className="mb-1.5 block text-sm text-muted"
-            >
+        <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-3 @2xl/cal:gap-x-5">
+          <div role="group" aria-labelledby="reschedule-start-label">
+            <p id="reschedule-start-label" className="mb-1 text-xs text-muted">
+              Početak
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => moveTo(start - 5)}
+                disabled={start <= 0}
+                aria-label="Pomeri početak 5 minuta ranije"
+                className={STEP_BUTTON}
+              >
+                −5
+              </button>
+              <output
+                aria-live="polite"
+                className={`${FIELD} inline-flex w-14 items-center justify-center font-medium`}
+              >
+                {minutesToTime(start)}
+              </output>
+              <button
+                type="button"
+                onClick={() => moveTo(start + 5)}
+                disabled={start >= DAY_MINUTES - 5}
+                aria-label="Pomeri početak 5 minuta kasnije"
+                className={STEP_BUTTON}
+              >
+                +5
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="reschedule-minutes" className="mb-1 block text-xs text-muted">
               Trajanje (min)
             </label>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => stepMinutes(-5)}
-                  disabled={stepBase <= MIN_APPOINTMENT_DURATION}
-                  aria-label="Smanji trajanje za 5 minuta"
-                  className={stepButtonClass}
-                >
-                  −5
-                </button>
-                <input
-                  id="reschedule-minutes"
-                  type="number"
-                  inputMode="numeric"
-                  min={MIN_APPOINTMENT_DURATION}
-                  max={MAX_APPOINTMENT_DURATION}
-                  step={5}
-                  value={minutesText}
-                  onChange={(event) => setMinutesText(event.target.value)}
-                  className="w-16 [appearance:textfield] rounded-lg border border-accent-muted/40 bg-background px-2 py-1.5 text-center text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => stepMinutes(5)}
-                  disabled={stepBase >= MAX_APPOINTMENT_DURATION}
-                  aria-label="Produži trajanje za 5 minuta"
-                  className={stepButtonClass}
-                >
-                  +5
-                </button>
-              </div>
-              {duration.service > 0 && minutes !== duration.service ? (
-                <button
-                  type="button"
-                  onClick={() => setMinutesText(String(duration.service))}
-                  className="text-xs text-muted transition hover:text-accent-text"
-                >
-                  Usluga: {duration.service} min — vrati
-                </button>
-              ) : null}
-            </div>
-            {minutesInvalid ? (
-              <p className="mt-1.5 text-xs text-red-300">
-                Od 15 do 480 minuta, u koracima od 5.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-
-        <div className="mt-4 mb-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => shiftMonth(-1)}
-            disabled={atCurrentMonth}
-            className={`rounded-lg border border-accent-muted/40 px-3 py-1 text-sm transition ${
-              atCurrentMonth
-                ? "cursor-not-allowed opacity-40"
-                : "hover:bg-accent-muted/20"
-            }`}
-          >
-            Nazad
-          </button>
-          <h4 className="text-center text-sm font-medium">{monthTitle(month)}</h4>
-          <button
-            type="button"
-            onClick={() => shiftMonth(1)}
-            className="rounded-lg border border-accent-muted/40 px-3 py-1 text-sm transition hover:bg-accent-muted/20"
-          >
-            Dalje
-          </button>
-        </div>
-
-        <div className="grid min-w-0 grid-cols-7 gap-1 text-center text-[11px] text-muted sm:text-xs">
-          {WEEKDAYS.map((label) => (
-            <div key={label} className="py-1">
-              {label}
-            </div>
-          ))}
-          {cells.map((dateKey, index) => {
-            if (!dateKey) {
-              return <div key={`empty-${index}`} className="min-h-10" />;
-            }
-            const isPast = dateKey < today;
-            const isToday = dateKey === today;
-            const isSelected = dateKey === selectedDate;
-            const dayNumber = Number(dateKey.slice(8, 10));
-            return (
+            <div className="flex items-center gap-1">
               <button
-                key={dateKey}
                 type="button"
-                disabled={isPast}
-                onClick={() => {
-                  setSelectedDate(dateKey);
-                  setPickedSlot(currentSlotOn(dateKey));
-                  setMessage("");
+                onClick={() => stepMinutes(-5)}
+                disabled={minutes <= MIN_APPOINTMENT_DURATION}
+                aria-label="Smanji trajanje za 5 minuta"
+                className={STEP_BUTTON}
+              >
+                −5
+              </button>
+              <input
+                id="reschedule-minutes"
+                type="number"
+                inputMode="numeric"
+                min={MIN_APPOINTMENT_DURATION}
+                max={MAX_APPOINTMENT_DURATION}
+                step={5}
+                value={minutesText}
+                onChange={(event) => {
+                  setMinutesText(event.target.value);
+                  setSaveError("");
                 }}
-                className={`flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 py-1 transition ${
-                  isPast
-                    ? "cursor-not-allowed border-transparent text-muted/40"
-                    : isSelected
-                      ? "border-accent bg-accent-muted/20 text-foreground"
-                      : isToday
-                        ? "border-accent-muted/60 text-foreground hover:bg-accent-muted/10"
-                        : "border-transparent text-foreground hover:border-accent-muted/30 hover:bg-accent-muted/10"
-                }`}
-              >
-                <span className="text-sm">{dayNumber}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="mt-4 text-sm font-medium">
-          {formatClosedDateLabel(selectedDate)}
-        </p>
-        {loading ? (
-          <p className="mt-2 text-sm text-muted">Učitavanje...</p>
-        ) : slots.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">
-            Nema slobodnih termina za ovaj dan.
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {slots.map((slot) => (
+                aria-invalid={minutesInvalid}
+                className={`${FIELD} w-12 [appearance:textfield] px-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+              />
               <button
                 type="button"
-                key={slot}
-                onClick={() => setPickedSlot(slot)}
-                className={`rounded-lg border px-3 py-3 text-sm transition ${
-                  pickedSlot === slot
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-accent-muted/30 bg-surface hover:border-accent"
-                }`}
+                onClick={() => stepMinutes(5)}
+                disabled={minutes >= MAX_APPOINTMENT_DURATION}
+                aria-label="Produži trajanje za 5 minuta"
+                className={STEP_BUTTON}
               >
-                {slot}
+                +5
               </button>
-            ))}
+            </div>
           </div>
-        )}
 
-        {message ? (
-          <p className="mt-3 text-sm text-muted">{message}</p>
+          <div className="grid w-full grid-cols-2 gap-2 @2xl/cal:ml-auto @2xl/cal:w-auto @2xl/cal:min-w-[20rem]">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="h-11 rounded-full border border-accent-muted/30 px-4 text-sm transition hover:border-accent disabled:opacity-40"
+            >
+              Odustani
+            </button>
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={() => void handleConfirm()}
+              className={`h-11 rounded-full px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                tone === "warn"
+                  ? "border-2 text-foreground hover:brightness-110"
+                  : "bg-accent text-on-accent hover:bg-accent-hover"
+              }`}
+              style={
+                tone === "warn"
+                  ? {
+                      borderColor: TONE_COLOR.warn,
+                      backgroundColor: `color-mix(in srgb, ${TONE_COLOR.warn} 22%, transparent)`,
+                    }
+                  : undefined
+              }
+            >
+              {saving ? (
+                <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : tone === "warn" ? (
+                "Pomeri svejedno"
+              ) : (
+                "Pomeri"
+              )}
+            </button>
+          </div>
+        </div>
+        {minutesInvalid ? (
+          <p className="mt-1.5 text-xs text-red-300">
+            Trajanje: od 15 do 480 minuta, u koracima od 5.
+          </p>
+        ) : serviceMinutes > 0 && minutes !== serviceMinutes ? (
+          <button
+            type="button"
+            onClick={() => {
+              setMinutesText(String(serviceMinutes));
+              setSaveError("");
+            }}
+            className="mt-1.5 text-xs text-muted transition hover:text-accent-text"
+          >
+            Usluga traje {serviceMinutes} min. Vrati na to
+          </button>
         ) : null}
-        </div>
-
-        <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-accent-muted/20 bg-surface px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-accent-muted/30 px-4 py-3 text-sm transition hover:border-accent"
-          >
-            Odustani
-          </button>
-          <button
-            type="button"
-            disabled={!canSave || saving}
-            onClick={() => void handleConfirm()}
-            className="rounded-full bg-accent px-4 py-3 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {saving ? (
-              <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : (
-              "Pomeri"
-            )}
-          </button>
-        </div>
+      </footer>
     </Dialog>
   );
 }

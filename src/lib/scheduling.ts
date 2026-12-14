@@ -13,6 +13,7 @@ import {
   employeeCanTake,
   employeesOfferingAll,
   getAvailableSlots,
+  hasCapacity,
   hoursForEmployee,
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
@@ -186,6 +187,41 @@ export const slotsForAppointment = (
     closedDays: catalog.closedDays,
     requiredServiceIds: appointmentServiceIds(appointment),
   });
+};
+
+/**
+ * Why an appointment cannot simply sit at start–end: nobody who could take it
+ * works then ("off_hours"), or everyone who could is booked ("busy"). Null
+ * when it fits. Any start time counts, not only the half hours offered to
+ * clients.
+ */
+export const placementProblem = (
+  appointment: Appointment,
+  catalog: SchedulingCatalog,
+  dateKey: string,
+  start: Date,
+  end: Date,
+): "off_hours" | "busy" | null => {
+  const offering = employeesOfferingAll(
+    catalog.employees,
+    appointmentServiceIds(appointment),
+  );
+  const pool = appointment.staffId
+    ? offering.filter((item) => item.id === appointment.staffId)
+    : offering;
+  if (!pool.some((item) => employeeCanTake(item, dateKey, start, end))) {
+    return "off_hours";
+  }
+  return hasCapacity({
+    employees: offering,
+    appointments: busyExcept(catalog, appointment.id),
+    staffId: appointment.staffId,
+    date: dateKey,
+    start,
+    end,
+  })
+    ? null
+    : "busy";
 };
 
 export const candidateIdsFor = (

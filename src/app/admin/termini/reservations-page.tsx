@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import {
   getReservationsCalendar,
-  getRescheduleSlots,
+  getRescheduleDay,
   rescheduleAppointment,
   type RescheduleOptions,
   updateAppointmentDuration,
@@ -132,7 +132,7 @@ export function ReservationsPage({
           schedule={schedule}
           onCancel={(id) => void handleCancel(id)}
           onNoShow={(id) => void handleNoShow(id)}
-          onLoadSlots={getRescheduleSlots}
+          onLoadDay={getRescheduleDay}
           onReschedule={handleReschedule}
           onUpdateDuration={handleDuration}
         />

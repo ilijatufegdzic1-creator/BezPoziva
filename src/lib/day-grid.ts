@@ -154,7 +154,9 @@ const freeGaps = (working: MinuteRange | null, blocks: MinuteRange[]) => {
 /**
  * One column per employee (or only `onlyEmployeeId`), plus a column for
  * appointments whose employee is unknown. The hour range covers everyone's
- * working hours and every appointment, rounded out to whole hours.
+ * working hours and every appointment, rounded out to whole hours; `pad`
+ * widens it by that many minutes each way, and `cover` is a stretch that has
+ * to be inside it too (an appointment being placed).
  */
 export const buildDayGrid = ({
   dateKey,
@@ -162,12 +164,16 @@ export const buildDayGrid = ({
   employees,
   schedule,
   onlyEmployeeId = null,
+  pad = 0,
+  cover = null,
 }: {
   dateKey: string;
   appointments: Appointment[];
   employees: Array<{ id: string; name: string }>;
   schedule: StaffSchedule;
   onlyEmployeeId?: string | null;
+  pad?: number;
+  cover?: MinuteRange | null;
 }): DayGrid | null => {
   const weekday = weekdayInSalon(dateKey);
   const closed = schedule.closedDays.includes(dateKey);
@@ -222,15 +228,20 @@ export const buildDayGrid = ({
     // Nobody works and nothing is booked: fall back to the salon's hours so
     // an open day still shows an empty grid to plan around.
     const salon = closed ? null : workingRange(schedule.salonHours, weekday);
-    if (!salon || columns.length === 0) return null;
-    edges.push(salon);
+    if (columns.length === 0 || (!salon && !cover)) return null;
+    if (salon) edges.push(salon);
   }
 
-  const start = Math.floor(Math.min(...edges.map((item) => item.start)) / 60) * 60;
-  const end = Math.min(
-    DAY_MINUTES,
-    Math.ceil(Math.max(...edges.map((item) => item.end)) / 60) * 60,
+  const from = Math.min(
+    ...edges.map((item) => item.start - pad),
+    ...(cover ? [cover.start] : []),
   );
+  const to = Math.max(
+    ...edges.map((item) => item.end + pad),
+    ...(cover ? [cover.end] : []),
+  );
+  const start = Math.max(0, Math.floor(from / 60) * 60);
+  const end = Math.min(DAY_MINUTES, Math.ceil(to / 60) * 60);
 
   return { start, end: Math.max(end, start + 60), closed, columns };
 };
@@ -292,4 +303,157 @@ export const termsLabel = (count: number) => {
   const last = count % 10;
   if (last === 1 && lastTwo !== 11) return `${count} termin`;
   return `${count} termina`;
+};
+
+export type PlacementOverlap = {
+  appointment: Appointment;
+  /** Minutes the two share. */
+  minutes: number;
+};
+
+export type Placement = {
+  /** Appointments it would run into, in the column that suits it best. */
+  overlaps: PlacementOverlap[];
+  /** Outside that person's working hours, or they do not work that day. */
+  offHours: boolean;
+  /** That person's working hours, to name them in the warning. */
+  working: MinuteRange | null;
+  /** Whose column the overlaps are in; null when they are tied to nobody. */
+  columnName: string | null;
+  /** Names of the people it fits with; empty when it does not fit. */
+  free: string[];
+  /**
+   * Starts at the very minute another appointment of the only person shown
+   * starts. The database keeps one start time per person, so this cannot be
+   * saved even when overlapping is allowed.
+   */
+  sameStart: boolean;
+  /** Free minutes after it, until the next appointment or closing; null unless it fits. */
+  roomAfter: number | null;
+};
+
+const sharedMinutes = (a: MinuteRange, b: MinuteRange) =>
+  Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+
+/**
+ * How an appointment would sit at `range` among the day's other appointments.
+ * With several people shown (it is not tied to one of them yet) the person
+ * with the most room counts, less one for every overlapping appointment that
+ * is not tied to anyone either.
+ */
+export const placeInGrid = (grid: DayGrid, range: MinuteRange): Placement => {
+  const overlapsIn = (column: GridColumn): PlacementOverlap[] =>
+    column.blocks
+      .map((block) => ({
+        appointment: block.appointment,
+        minutes: sharedMinutes(block, range),
+      }))
+      .filter((item) => item.minutes > 0);
+
+  const people = grid.columns.filter((item) => item.id !== UNASSIGNED_COLUMN_ID);
+  const unassigned = grid.columns.find((item) => item.id === UNASSIGNED_COLUMN_ID);
+  const floating = unassigned ? overlapsIn(unassigned) : [];
+
+  const rated = people.map((column) => {
+    const overlaps = overlapsIn(column);
+    const offHours =
+      !column.working ||
+      range.start < column.working.start ||
+      range.end > column.working.end;
+    return {
+      column,
+      overlaps,
+      offHours,
+      fits: overlaps.length === 0 && !offHours,
+      shared: overlaps.reduce((sum, item) => sum + item.minutes, 0),
+    };
+  });
+
+  const best = [...rated].sort(
+    (a, b) =>
+      Number(a.offHours) - Number(b.offHours) ||
+      a.shared - b.shared ||
+      a.overlaps.length - b.overlaps.length,
+  )[0];
+  if (!best) {
+    return {
+      overlaps: floating,
+      offHours: true,
+      working: null,
+      columnName: null,
+      free: [],
+      sameStart: false,
+      roomAfter: null,
+    };
+  }
+
+  const free = rated.filter((item) => item.fits);
+  const taken = best.fits && free.length - floating.length <= 0;
+  const overlaps = taken ? floating : best.overlaps;
+  const fits = best.fits && !taken;
+  const { column } = best;
+
+  let roomAfter: number | null = null;
+  if (fits && column.working) {
+    const next = column.blocks
+      .map((block) => block.start)
+      .filter((start) => start >= range.end)
+      .sort((a, b) => a - b)[0];
+    roomAfter = Math.min(next ?? column.working.end, column.working.end) - range.end;
+  }
+
+  return {
+    overlaps,
+    offHours: best.offHours,
+    working: column.working,
+    columnName: taken ? null : column.name,
+    free: fits ? free.map((item) => item.column.name) : [],
+    sameStart:
+      people.length === 1 &&
+      column.blocks.some((block) => block.start === range.start),
+    roomAfter,
+  };
+};
+
+/** A tap this close (in minutes) to a tidy spot lands on it. */
+const SNAP_REACH = 10;
+
+/**
+ * Where a tap at `minutes` puts an appointment `duration` long: right after
+ * or right before a neighbouring appointment (or the edge of working hours)
+ * when the tap is near one, otherwise on the nearest quarter hour.
+ */
+export const snapPick = (minutes: number, column: GridColumn, duration: number) => {
+  const tidy = [
+    ...(column.working ? [column.working.start, column.working.end - duration] : []),
+    ...column.blocks.flatMap((block) => [block.end, block.start - duration]),
+  ].map((value) => Math.round(value / 5) * 5);
+  const near = tidy
+    .filter((value) => Math.abs(value - minutes) <= SNAP_REACH)
+    .sort((a, b) => Math.abs(a - minutes) - Math.abs(b - minutes))[0];
+  let snapped = near ?? Math.round(minutes / 15) * 15;
+
+  // A tap into a free stretch that is long enough keeps the appointment
+  // inside it, so it never runs into a neighbour by accident.
+  const inside = column.blocks.some(
+    (block) => block.start < minutes && minutes < block.end,
+  );
+  const from = Math.max(
+    column.working?.start ?? 0,
+    ...column.blocks.filter((block) => block.end <= minutes).map((block) => block.end),
+  );
+  const to = Math.min(
+    column.working?.end ?? DAY_MINUTES,
+    ...column.blocks
+      .filter((block) => block.start >= minutes)
+      .map((block) => block.start),
+  );
+  if (!inside && from <= minutes && minutes <= to) {
+    const earliest = Math.ceil(from / 5) * 5;
+    const latest = Math.floor((to - duration) / 5) * 5;
+    if (earliest <= latest) {
+      snapped = Math.max(earliest, Math.min(latest, snapped));
+    }
+  }
+  return Math.max(0, Math.min(DAY_MINUTES - duration, snapped));
 };

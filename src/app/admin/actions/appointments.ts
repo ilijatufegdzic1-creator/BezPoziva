@@ -2,11 +2,14 @@
 
 import {
   type AppointmentStatus,
+  addCalendarDays,
+  appointmentServiceIds,
   canMarkNoShow,
   combinedServiceName,
   earliestCalendarMonthStartIso,
   employeeCanTake,
   hasCapacity,
+  isClosedDay,
   MAX_APPOINTMENT_DURATION,
   MIN_APPOINTMENT_DURATION,
   normalizeDateKey,
@@ -47,7 +50,7 @@ import {
   loadSchedulingCatalog,
   moveAppointment,
   offeringCandidateIds,
-  slotsForAppointment,
+  placementProblem,
 } from "@/lib/scheduling";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
@@ -320,7 +323,17 @@ const appointmentForReschedule = async (
 export type RescheduleOptions = {
   /** New length in minutes; the current length is kept when left out. */
   minutes?: number;
+  /**
+   * Move it even where it overlaps another appointment or leaves working
+   * hours. Only a reservation still waiting for confirmation can be forced.
+   */
+  force?: boolean;
 };
+
+const SAME_START_ERROR =
+  "Dva termina kod istog zaposlenog ne mogu da počnu u isto vreme. Pomerite početak za 5 minuta.";
+
+const SLOT_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const DURATION_ERROR = "Unesite trajanje od 15 do 480 minuta, u koracima od 5.";
 
@@ -330,38 +343,81 @@ const isValidDuration = (minutes: number) =>
   minutes <= MAX_APPOINTMENT_DURATION &&
   minutes % 5 === 0;
 
-export const getRescheduleSlots = async (
-  appointmentId: string,
-  date: string,
-  options: RescheduleOptions = {},
-) => {
+/**
+ * What the reschedule dialog shows for one day: the people who could take the
+ * appointment, their working hours, and everything else booked with them.
+ */
+export const getRescheduleDay = async (appointmentId: string, date: string) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-  if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
-    return { ok: false as const, error: DURATION_ERROR };
-  }
   const scope = await adminScope();
   const { supabase, workspaceId } = scope;
-  const loaded = await appointmentForReschedule(
-    supabase,
-    workspaceId,
-    await resolveAppointmentId(scope, appointmentId),
-    true,
-  );
+  const id = await resolveAppointmentId(scope, appointmentId);
+  const loaded = await appointmentForReschedule(supabase, workspaceId, id, true);
   if (!loaded.ok) return loaded;
-  const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
-  return {
-    ok: true as const,
-    slots: slotsForAppointment(loaded.appointment, dateKey, catalog, {
-      minutes: options.minutes,
-    }),
-  };
+  const { appointment } = loaded;
+  const from = toDateTime(dateKey, "00:00").toISOString();
+  const to = toDateTime(addCalendarDays(dateKey, 1), "00:00").toISOString();
+  try {
+    const [employees, schedule, offeringIds, rows] = await Promise.all([
+      getEmployees(workspaceId),
+      readStaffSchedule(workspaceId),
+      employeeIdsOfferingAll(supabase, appointmentServiceIds(appointment)),
+      supabase
+        .from("appointments")
+        .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
+        .eq("workspace_id", workspaceId)
+        .in("status", ["pending", "confirmed", "completed"])
+        .neq("id", id)
+        .gt("end_time", from)
+        .lt("start_time", to)
+        .order("start_time", { ascending: true }),
+    ]);
+    if (rows.error) throw new Error(rows.error.message);
+
+    const candidates = employees
+      .filter((item) =>
+        appointment.staffId
+          ? item.id === appointment.staffId
+          : offeringIds.includes(item.id),
+      )
+      .map((item) => ({ id: item.id, name: item.name }));
+    const candidateIds = new Set(candidates.map((item) => item.id));
+    // With one person to choose from, bookings not tied to anyone are theirs
+    // in practice, so they are shown in that person's column.
+    const only = candidates.length === 1 ? candidates[0].id : null;
+    const appointments = (
+      (rows.data ?? []) as Parameters<typeof mapAppointmentWithServices>[0][]
+    )
+      .map(mapAppointmentWithServices)
+      .map((item) => (item.staffId || !only ? item : { ...item, staffId: only }))
+      .filter((item) => !item.staffId || candidateIds.has(item.staffId));
+
+    return {
+      ok: true as const,
+      day: {
+        employees: candidates,
+        // Everyone in the salon, in order: keeps each person the same colour
+        // as on the appointments page.
+        staffOrder: employees.map((item) => item.id),
+        appointments,
+        schedule,
+      },
+    };
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: error instanceof Error ? error.message : "Greška pri učitavanju.",
+    };
+  }
 };
+export type RescheduleDayResult = Awaited<ReturnType<typeof getRescheduleDay>>;
 
 /**
  * Moves an appointment to a new date and time, optionally with a new length.
- * A reservation still waiting for confirmation can be moved too; it stays
- * pending.
+ * Any five-minute start is accepted as long as it fits. A reservation still
+ * waiting for confirmation can be moved too (it stays pending), and with
+ * `force` even onto another appointment or outside working hours.
  */
 export const rescheduleAppointment = async (
   appointmentId: string,
@@ -373,6 +429,12 @@ export const rescheduleAppointment = async (
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
   if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
     return { ok: false as const, error: DURATION_ERROR };
+  }
+  if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
+    return {
+      ok: false as const,
+      error: "Izaberite vreme u koracima od 5 minuta.",
+    };
   }
   const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId } = scope;
@@ -386,12 +448,6 @@ export const rescheduleAppointment = async (
   if (!loaded.ok) return loaded;
   await expireUnconfirmedAppointments(workspaceId, supabase);
   const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
-  const available = slotsForAppointment(loaded.appointment, dateKey, catalog, {
-    minutes: options.minutes,
-  });
-  if (!available.includes(slot)) {
-    return { ok: false as const, error: "Termin više nije slobodan." };
-  }
   const start = toDateTime(dateKey, slot);
   if (Number.isNaN(start.getTime())) {
     return { ok: false as const, error: "Izaberite termin." };
@@ -399,6 +455,28 @@ export const rescheduleAppointment = async (
   const minutes =
     options.minutes ?? appointmentDuration(loaded.appointment, catalog);
   const end = new Date(start.getTime() + minutes * 60 * 1000);
+  if (start.getTime() <= Date.now()) {
+    return { ok: false as const, error: "To vreme je već prošlo." };
+  }
+  if (toDateKey(new Date(end.getTime() - 1)) !== dateKey) {
+    return { ok: false as const, error: "Termin mora da se završi istog dana." };
+  }
+  if (isClosedDay(dateKey, catalog.closedDays)) {
+    return { ok: false as const, error: "Salon ne radi tog dana." };
+  }
+  const pending = loaded.appointment.status === "pending";
+  const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
+  if (problem && !(options.force && pending)) {
+    // `conflict` lets the dialog offer the move anyway where that is allowed.
+    return {
+      ok: false as const,
+      conflict: true as const,
+      error:
+        problem === "off_hours"
+          ? "Van radnog vremena."
+          : "Termin se preklapa sa drugim.",
+    };
+  }
 
   if (loaded.appointment.status === "pending") {
     // A reservation waiting for confirmation only gets a new time; it stays
@@ -410,7 +488,12 @@ export const rescheduleAppointment = async (
       .eq("workspace_id", workspaceId)
       .eq("status", "pending")
       .select("id");
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      return {
+        ok: false as const,
+        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+      };
+    }
     if (!moved?.length) {
       return { ok: false as const, error: "Rezervacija više nije na čekanju." };
     }
@@ -530,7 +613,16 @@ const guestEmailLoyalty = async (
   }
 };
 
-export const confirmReservation = async (id: string, staffId?: string) => {
+/**
+ * Confirms a waiting reservation. When it overlaps another appointment of the
+ * same employee the answer carries `conflict`, and the caller may confirm it
+ * anyway with `allowOverlap`.
+ */
+export const confirmReservation = async (
+  id: string,
+  staffId?: string,
+  options: { allowOverlap?: boolean } = {},
+) => {
   const scope = await adminWriteScope({ publicData: false });
   const { supabase, workspaceId, isOwner, remapEmployee } = scope;
   const appointmentId = await resolveAppointmentId(scope, id);
@@ -605,18 +697,39 @@ export const confirmReservation = async (id: string, staffId?: string) => {
 
   const { data: conflicts, error: conflictError } = await supabase
     .from("appointments")
-    .select("id")
+    .select("id, client_name, start_time, end_time")
     .eq("workspace_id", workspaceId)
     .eq("staff_id", assignedStaffId)
     .not("status", "in", "(cancelled,no_show)")
     .neq("id", appointmentId)
     .lt("start_time", row.end_time)
     .gt("end_time", row.start_time)
-    .limit(1);
+    .order("start_time")
+    .limit(5);
 
   if (conflictError) return { ok: false as const, error: conflictError.message };
   if (conflicts && conflicts.length > 0) {
-    return { ok: false as const, error: "Zaposleni je zauzet u tom terminu." };
+    const ownStart = new Date(row.start_time as string).getTime();
+    const ownEnd = new Date(row.end_time as string).getTime();
+    if (
+      conflicts.some(
+        (item) => new Date(item.start_time as string).getTime() === ownStart,
+      )
+    ) {
+      return { ok: false as const, error: SAME_START_ERROR };
+    }
+    if (!options.allowOverlap) {
+      const shared = conflicts.map((item) => {
+        const from = Math.max(ownStart, new Date(item.start_time as string).getTime());
+        const to = Math.min(ownEnd, new Date(item.end_time as string).getTime());
+        return `${item.client_name as string} (${Math.round((to - from) / 60000)} min)`;
+      });
+      return {
+        ok: false as const,
+        conflict: true as const,
+        error: `Preklapa se sa: ${shared.join(", ")}.`,
+      };
+    }
   }
 
   const existingToken =
@@ -646,7 +759,12 @@ export const confirmReservation = async (id: string, staffId?: string) => {
     .eq("workspace_id", workspaceId)
     .eq("status", "pending")
     .select("id");
-  if (error) return { ok: false as const, error: error.message };
+  if (error) {
+    return {
+      ok: false as const,
+      error: error.code === "23505" ? SAME_START_ERROR : error.message,
+    };
+  }
   if (!updated?.length) {
     return { ok: false as const, error: "Rezervacija više nije na čekanju." };
   }
