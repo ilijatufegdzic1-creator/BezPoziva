@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   RescheduleDayResult,
   RescheduleOptions,
@@ -37,11 +37,6 @@ type DayData = Extract<RescheduleDayResult, { ok: true }>["day"];
 type RescheduleModalProps = {
   appointment: Appointment;
   services: Service[];
-  /**
-   * The appointment may be put over another one or outside working hours,
-   * after a warning. Only reservations still waiting for confirmation.
-   */
-  allowForce?: boolean;
   onLoadDay: (appointmentId: string, dateKey: string) => Promise<RescheduleDayResult>;
   onConfirm: (
     dateKey: string,
@@ -81,15 +76,15 @@ const TONE_COLOR: Record<GridPick["tone"], string> = {
 };
 
 /**
- * Moves an appointment: pick the day, then tap the day's schedule where it
- * should start (or nudge it by five minutes). The schedule shows everything
- * else booked with the people who could take it, so it is plain how far it
- * can go and what it would run into.
+ * Moves an appointment: pick the day, then drag it along the day's schedule,
+ * tap where it should start, or nudge it by five minutes. The schedule shows
+ * everything else booked with the people who could take it, so it is plain
+ * how far it can go and what it would run into. Putting it over another
+ * appointment or outside working hours is allowed, after a warning.
  */
 export function RescheduleModal({
   appointment,
   services,
-  allowForce = false,
   onLoadDay,
   onConfirm,
   onClose,
@@ -246,8 +241,7 @@ export function RescheduleModal({
             : `Niko nije slobodan. Preklapa se sa: ${clashes}.`,
       );
     }
-    if (!allowForce) parts.push("Potvrđen termin može samo na slobodno mesto.");
-    tone = allowForce ? "warn" : "blocked";
+    tone = "warn";
     status = parts.join(" ");
   } else {
     status =
@@ -261,13 +255,36 @@ export function RescheduleModal({
   const ready = Boolean(day) && !failed;
   const canSave = ready && tone !== "blocked" && !minutesInvalid && !unchanged && !saving;
 
-  // Bring the placed appointment into view: centred when a day opens, and
-  // just far enough when it is moved past the edge of what is showing.
   const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // The schedule grows by whole hours when the appointment is taken past its
+  // edge. Hours added or dropped above would push everything on screen away
+  // from the finger, so the scroll position moves with them.
+  const gridStart = grid?.start ?? null;
+  const shownStart = useRef<{ date: string; start: number } | null>(null);
+  useLayoutEffect(() => {
+    const previous = shownStart.current;
+    shownStart.current =
+      gridStart === null ? null : { date: selectedDate, start: gridStart };
+    if (
+      previous &&
+      gridStart !== null &&
+      previous.date === selectedDate &&
+      previous.start !== gridStart &&
+      scrollerRef.current
+    ) {
+      scrollerRef.current.scrollTop += (previous.start - gridStart) * PICKER_SCALE;
+    }
+  }, [gridStart, selectedDate]);
+
+  // Bring the placed appointment into view: centred when a day opens, and
+  // just far enough when it is moved past the edge of what is showing. A drag
+  // scrolls the schedule itself.
+  const dragging = useRef(false);
   const centredFor = useRef<string | null>(null);
   const hasGrid = Boolean(grid);
   useEffect(() => {
-    if (!hasGrid) return;
+    if (!hasGrid || dragging.current) return;
     const ghost = scrollerRef.current?.querySelector("[data-pick-ghost]");
     if (!ghost) return;
     const first = centredFor.current !== selectedDate;
@@ -316,6 +333,10 @@ export function RescheduleModal({
     range: { start, end: Math.min(DAY_MINUTES, end) },
     tone,
     onPick: handlePick,
+    onDrag: moveTo,
+    onDragging: (active) => {
+      dragging.current = active;
+    },
   };
   const shownStatus = saveError || status;
   const shownTone = saveError ? "blocked" : tone;
@@ -378,10 +399,15 @@ export function RescheduleModal({
           <p
             role="heading"
             aria-level={4}
-            className="px-1 pb-2 pt-3 text-sm font-medium"
+            className="px-1 pb-1 pt-3 text-sm font-medium"
           >
             {dayTitle(selectedDate)}
           </p>
+          {grid ? (
+            <p className="px-1 pb-2 text-xs text-muted">
+              Prevucite termin ili dodirnite raspored tamo gde treba da počne.
+            </p>
+          ) : null}
           {!appointment.staffId && people.length > 1 ? (
             <p className="px-1 pb-2 text-xs text-muted">
               Prikazani su svi koji rade ovu uslugu. Zaposlenog birate pri potvrdi.

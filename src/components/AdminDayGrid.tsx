@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import { type Appointment, type Service, appointmentServiceLabel } from "@/lib/booking";
 import {
   type DayGrid,
@@ -31,12 +31,16 @@ const gridLines = (scale: number): CSSProperties => ({
 /**
  * Turns the grid into a time picker: a tap on a column asks for that minute,
  * and `range` is drawn across the columns as the appointment being placed.
+ * With `onDrag` that block can be dragged up and down as well.
  */
 export type GridPick = {
   range: MinuteRange;
   /** free: it fits; warn: it fits only if forced; blocked: it cannot go there. */
   tone: "free" | "warn" | "blocked";
   onPick: (minutes: number, column: GridColumn) => void;
+  /** The start the block is dragged to, on the five-minute grid. */
+  onDrag?: (start: number) => void;
+  onDragging?: (active: boolean) => void;
 };
 
 const PICK_COLOR: Record<GridPick["tone"], string> = {
@@ -51,6 +55,187 @@ const offHours: CSSProperties = {
   backgroundImage:
     "repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 7%, transparent) 0 1px, transparent 1px 9px)",
 };
+
+/** A drag this close (px) to the edge of the scrolling box scrolls it. */
+const DRAG_EDGE = 44;
+/** The names stuck to the top of the box cover about this much of it. */
+const DRAG_HEAD = 56;
+/** Scrolling speed in px per second: at the start of that zone, and at most. */
+const DRAG_SCROLL_MIN = 90;
+const DRAG_SCROLL_MAX = 300;
+
+const scrollingParent = (element: HTMLElement | null) => {
+  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
+    const { overflowY } = window.getComputedStyle(node);
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return node;
+    }
+  }
+  return null;
+};
+
+/**
+ * The appointment being placed. It can be dragged by mouse or finger; near
+ * the top or bottom of the scrolling box the box scrolls along.
+ */
+function PickGhost({
+  pick,
+  gridStart,
+  gridEnd,
+  scale,
+  label,
+}: {
+  pick: GridPick;
+  gridStart: number;
+  gridEnd: number;
+  scale: number;
+  /** Writes the time on it and marks it as the one to scroll into view. */
+  label: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    /** Minutes from the block's start to where it was grabbed. */
+    grab: number;
+    y: number;
+    frame: number;
+    /** When the scrolling loop last ran, and the part of a pixel left over. */
+    at: number;
+    carry: number;
+    scroller: HTMLElement | null;
+  } | null>(null);
+
+  const minuteAt = (clientY: number) => {
+    const column = ref.current?.parentElement;
+    return column
+      ? gridStart + (clientY - column.getBoundingClientRect().top) / scale
+      : null;
+  };
+  const place = (clientY: number) => {
+    const minute = minuteAt(clientY);
+    if (minute === null || !drag.current) return;
+    // A drag stays within the hours shown; the buttons go further.
+    const latest = gridEnd - (pick.range.end - pick.range.start);
+    const start = Math.round((minute - drag.current.grab) / 5) * 5;
+    pick.onDrag?.(Math.max(gridStart, Math.min(latest, start)));
+  };
+  // The scrolling loop outlives the render it started in.
+  const placeRef = useRef(place);
+  useEffect(() => {
+    placeRef.current = place;
+  });
+
+  const stop = () => {
+    if (!drag.current) return;
+    cancelAnimationFrame(drag.current.frame);
+    drag.current = null;
+    pick.onDragging?.(false);
+  };
+  const stopRef = useRef(stop);
+  useEffect(() => {
+    stopRef.current = stop;
+  });
+  useEffect(() => () => stopRef.current(), []);
+
+  const handleDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pick.onDrag || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const minute = minuteAt(event.clientY);
+    if (minute === null) return;
+    try {
+      // Keeps the drag alive when the pointer leaves the block.
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // No capture for this pointer: the drag still works over the block.
+    }
+    const state = {
+      grab: minute - pick.range.start,
+      y: event.clientY,
+      frame: 0,
+      at: performance.now(),
+      carry: 0,
+      scroller: scrollingParent(event.currentTarget),
+    };
+    // By the clock, not per frame, so it is as fast on any screen.
+    const scrollAlong = (time: number) => {
+      const seconds = Math.min(0.05, Math.max(0, (time - state.at) / 1000));
+      state.at = time;
+      const box = state.scroller?.getBoundingClientRect();
+      if (state.scroller && box) {
+        const below = state.y - (box.bottom - DRAG_EDGE);
+        const above = box.top + DRAG_HEAD + DRAG_EDGE - state.y;
+        const depth = Math.max(below, above);
+        if (depth > 0) {
+          const speed = Math.min(DRAG_SCROLL_MAX, DRAG_SCROLL_MIN + depth * 6);
+          state.carry += (below > 0 ? speed : -speed) * seconds;
+          const step = Math.trunc(state.carry);
+          if (step !== 0) {
+            state.carry -= step;
+            const before = state.scroller.scrollTop;
+            state.scroller.scrollTop = before + step;
+            if (state.scroller.scrollTop !== before) placeRef.current(state.y);
+          }
+        } else {
+          state.carry = 0;
+        }
+      }
+      state.frame = requestAnimationFrame(scrollAlong);
+    };
+    state.frame = requestAnimationFrame(scrollAlong);
+    drag.current = state;
+    pick.onDragging?.(true);
+  };
+
+  const height = (pick.range.end - pick.range.start) * scale;
+  const color = PICK_COLOR[pick.tone];
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      data-pick-ghost={label ? "" : undefined}
+      onPointerDown={handleDown}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        drag.current.y = event.clientY;
+        place(event.clientY);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onLostPointerCapture={stop}
+      // The click that ends a drag must not count as a tap on the column.
+      onClick={(event) => event.stopPropagation()}
+      className={`absolute inset-x-0.5 z-[3] scroll-mt-20 scroll-mb-6 overflow-hidden rounded-lg border-2 px-1.5 text-xs font-semibold leading-4 tabular-nums text-foreground ${
+        pick.onDrag
+          ? "cursor-grab touch-none select-none active:cursor-grabbing"
+          : "pointer-events-none"
+      }`}
+      style={{
+        top: (pick.range.start - gridStart) * scale,
+        height: Math.max(height, 10),
+        borderColor: color,
+        backgroundColor: `color-mix(in srgb, ${color} 24%, transparent)`,
+      }}
+    >
+      {label && height >= 20 ? (
+        // On its own patch, so it stays readable over what lies beneath.
+        <span className="-ml-1 inline-block rounded bg-surface px-1">
+          {minutesToTime(pick.range.start)}–{minutesToTime(pick.range.end)}
+        </span>
+      ) : null}
+      {pick.onDrag && height >= 20 ? (
+        // Grip: says the block can be dragged.
+        <span
+          className="absolute right-1.5 top-1/2 flex -translate-y-1/2 flex-col gap-[3px]"
+          style={{ color }}
+        >
+          <span className="block h-0.5 w-4 rounded-full bg-current" />
+          <span className="block h-0.5 w-4 rounded-full bg-current" />
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 function ColumnBody({
   column,
@@ -175,24 +360,13 @@ function ColumnBody({
       })}
 
       {pick ? (
-        <div
-          aria-hidden
-          data-pick-ghost={pickLabel ? "" : undefined}
-          className="pointer-events-none absolute inset-x-0.5 z-[3] scroll-mt-20 scroll-mb-6 overflow-hidden rounded-lg border-2 px-1.5 text-xs font-semibold leading-4 tabular-nums text-foreground"
-          style={{
-            top: px(pick.range.start - grid.start),
-            height: Math.max(px(pick.range.end - pick.range.start), 10),
-            borderColor: PICK_COLOR[pick.tone],
-            backgroundColor: `color-mix(in srgb, ${PICK_COLOR[pick.tone]} 24%, transparent)`,
-          }}
-        >
-          {pickLabel && px(pick.range.end - pick.range.start) >= 20 ? (
-            // On its own patch, so it stays readable over what lies beneath.
-            <span className="-ml-1 inline-block rounded bg-surface px-1">
-              {minutesToTime(pick.range.start)}–{minutesToTime(pick.range.end)}
-            </span>
-          ) : null}
-        </div>
+        <PickGhost
+          pick={pick}
+          gridStart={grid.start}
+          gridEnd={grid.end}
+          scale={scale}
+          label={pickLabel}
+        />
       ) : null}
 
       {nowMinutes !== null ? (

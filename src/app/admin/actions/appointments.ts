@@ -325,7 +325,7 @@ export type RescheduleOptions = {
   minutes?: number;
   /**
    * Move it even where it overlaps another appointment or leaves working
-   * hours. Only a reservation still waiting for confirmation can be forced.
+   * hours: the owner saw the warning and chose to.
    */
   force?: boolean;
 };
@@ -415,9 +415,9 @@ export type RescheduleDayResult = Awaited<ReturnType<typeof getRescheduleDay>>;
 
 /**
  * Moves an appointment to a new date and time, optionally with a new length.
- * Any five-minute start is accepted as long as it fits. A reservation still
- * waiting for confirmation can be moved too (it stays pending), and with
- * `force` even onto another appointment or outside working hours.
+ * Any five-minute start is accepted as long as it fits, and with `force`
+ * even onto another appointment or outside working hours. A reservation
+ * still waiting for confirmation can be moved too; it stays pending.
  */
 export const rescheduleAppointment = async (
   appointmentId: string,
@@ -466,8 +466,8 @@ export const rescheduleAppointment = async (
   }
   const pending = loaded.appointment.status === "pending";
   const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
-  if (problem && !(options.force && pending)) {
-    // `conflict` lets the dialog offer the move anyway where that is allowed.
+  if (problem && !options.force) {
+    // `conflict` lets the dialog offer the move anyway.
     return {
       ok: false as const,
       conflict: true as const,
@@ -478,15 +478,17 @@ export const rescheduleAppointment = async (
     };
   }
 
-  if (loaded.appointment.status === "pending") {
+  if (pending || problem) {
     // A reservation waiting for confirmation only gets a new time; it stays
-    // pending and is confirmed from its card as usual.
+    // pending and is confirmed from its card as usual. A confirmed one comes
+    // this way only when forced: the checked move below would refuse it.
+    const status = pending ? "pending" : "confirmed";
     const { data: moved, error } = await supabase
       .from("appointments")
       .update({ start_time: start.toISOString(), end_time: end.toISOString() })
       .eq("id", nextAppointmentId)
       .eq("workspace_id", workspaceId)
-      .eq("status", "pending")
+      .eq("status", status)
       .select("id");
     if (error) {
       return {
@@ -495,7 +497,12 @@ export const rescheduleAppointment = async (
       };
     }
     if (!moved?.length) {
-      return { ok: false as const, error: "Rezervacija više nije na čekanju." };
+      return {
+        ok: false as const,
+        error: pending
+          ? "Rezervacija više nije na čekanju."
+          : "Samo potvrđen termin može da se pomeri.",
+      };
     }
     return { ok: true as const };
   }
@@ -515,7 +522,11 @@ export const rescheduleAppointment = async (
     clientRequest: false,
   });
   if (outcome === "slot_taken") {
-    return { ok: false as const, error: "Termin više nije slobodan." };
+    return {
+      ok: false as const,
+      conflict: true as const,
+      error: "Termin više nije slobodan.",
+    };
   }
   if (outcome === "not_confirmed") {
     return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };

@@ -333,7 +333,6 @@ export function PendingReservationsPage({
         <RescheduleModal
           appointment={rescheduleItem}
           services={services}
-          allowForce
           onLoadDay={getRescheduleDay}
           onConfirm={(dateKey, slot, options) =>
             handleMove(rescheduleItem.id, dateKey, slot, options)
