@@ -28,6 +28,18 @@ export const isMarketingHost = (hostHeader: string) => {
 };
 export const MARKETING_CONTACT_URL = `${MARKETING_SITE_URL.replace(/\/$/, "")}/kontakt`;
 
+/**
+ * The share image served by app/opengraph-image.tsx. A page that sets its own
+ * openGraph or twitter object replaces the inherited one whole, image
+ * included, so the marketing pages list it again.
+ */
+export const MARKETING_SHARE_IMAGE = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "BezPoziva: sajt za salon sa online zakazivanjem",
+};
+
 export const HAIR_DEMO_URL =
   process.env.NEXT_PUBLIC_HAIR_DEMO_URL?.trim() ||
   "https://frizer-demo.bezpoziva.rs";

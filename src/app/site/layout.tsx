@@ -4,7 +4,12 @@ import { marketingBody, marketingHeading } from "@/app/site/marketing-fonts";
 import { SiteAnalytics } from "@/components/site/SiteAnalytics";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteNav } from "@/components/site/SiteNav";
-import { BRAND_NAME, MARKETING_SITE_URL, marketingTheme } from "@/lib/marketing";
+import {
+  BRAND_NAME,
+  MARKETING_SHARE_IMAGE,
+  MARKETING_SITE_URL,
+  marketingTheme,
+} from "@/lib/marketing";
 import { themeCssVars } from "@/lib/theme";
 
 const siteDescription =
@@ -26,11 +31,13 @@ export const metadata: Metadata = {
     locale: "sr_RS",
     url: "/",
     siteName: BRAND_NAME,
+    images: [MARKETING_SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: shareHeadline,
     description: siteDescription,
+    images: [MARKETING_SHARE_IMAGE],
   },
 };
 

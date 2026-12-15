@@ -4,7 +4,12 @@ import { SITE_CONTAINER } from "@/components/site/Section";
 import { Wave } from "@/components/site/Wave";
 import { QuickContact } from "@/components/site/QuickContact";
 import { SiteContactForm } from "@/components/site/SiteContactForm";
-import { BRAND_NAME, MARKETING_CONTACT, MARKETING_HERO } from "@/lib/marketing";
+import {
+  BRAND_NAME,
+  MARKETING_CONTACT,
+  MARKETING_HERO,
+  MARKETING_SHARE_IMAGE,
+} from "@/lib/marketing";
 
 const title = `Kontakt | ${BRAND_NAME}`;
 const description =
@@ -21,6 +26,7 @@ export const metadata: Metadata = {
     locale: "sr_RS",
     url: "/kontakt",
     siteName: BRAND_NAME,
+    images: [MARKETING_SHARE_IMAGE],
   },
 };
 
