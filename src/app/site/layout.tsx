@@ -7,7 +7,7 @@ import { BRAND_NAME, MARKETING_SITE_URL, marketingTheme } from "@/lib/marketing"
 import { themeCssVars } from "@/lib/theme";
 
 const siteDescription =
-  "Napravimo Vam sajt za 1–2 dana. Klijenti sami biraju uslugu i slobodan termin, a Vi sve potvrđujete sa telefona. Za frizerske, kozmetičke i druge salone.";
+  "Napravimo Vam sajt za 48h. Klijenti sami biraju uslugu i slobodan termin, a Vi sve potvrđujete sa telefona. Za frizerske, kozmetičke i druge salone.";
 
 const shareHeadline =
   "BezPoziva | Sajt za Vaš salon sa online zakazivanjem";

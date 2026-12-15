@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { SITE_CONTAINER } from "@/components/site/Section";
+import { Wave } from "@/components/site/Wave";
 import { SiteContactForm } from "@/components/site/SiteContactForm";
 import { BRAND_NAME, MARKETING_CONTACT, MARKETING_HERO } from "@/lib/marketing";
 
@@ -77,6 +78,9 @@ export default function KontaktPage() {
             </p>
           ) : null}
         </div>
+      </div>
+      <div className="site-tone-plum">
+        <Wave />
       </div>
     </main>
   );

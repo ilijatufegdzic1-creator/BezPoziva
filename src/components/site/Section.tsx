@@ -1,16 +1,20 @@
 import type { ReactNode } from "react";
+import { Wave } from "@/components/site/Wave";
 
 type Tone = "cream" | "plum" | "glow";
 
 const TONES: Record<Tone, string> = {
   cream: "",
-  plum: "site-on-dark bg-surface text-background",
-  glow: "bg-glow/55",
+  plum: "site-tone-plum site-on-dark text-background",
+  glow: "site-tone-glow",
 };
 
 export const SITE_CONTAINER = "mx-auto w-full max-w-6xl px-5 sm:px-6 lg:px-8";
 
-/** A full-width band of the page with the shared container and vertical rhythm. */
+/**
+ * A full-width band of the page with the shared container and vertical rhythm.
+ * A coloured band gets a wavy edge where it meets the cream page.
+ */
 export function Section({
   id,
   tone = "cream",
@@ -24,9 +28,13 @@ export function Section({
 }) {
   return (
     <section id={id} className={`scroll-mt-20 ${TONES[tone]}`}>
-      <div className={`${SITE_CONTAINER} py-16 md:py-24 lg:py-28 ${className ?? ""}`}>
-        {children}
+      {tone === "cream" ? null : <Wave />}
+      <div className={tone === "cream" ? undefined : "site-band"}>
+        <div className={`${SITE_CONTAINER} py-16 md:py-24 lg:py-28 ${className ?? ""}`}>
+          {children}
+        </div>
       </div>
+      {tone === "cream" ? null : <Wave flip />}
     </section>
   );
 }

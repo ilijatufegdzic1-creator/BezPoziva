@@ -55,12 +55,11 @@ export const LEAD_FIELD_LIMITS = {
 
 export const MARKETING_HERO = {
   eyebrow: "Za salone koji rade po terminima",
-  titleStart: "Sajt za Vaš salon na kome klijenti",
-  titleMark: "sami zakazuju",
-  lead: "Napravimo Vam sajt za 1–2 dana. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
+  title: "Sajt za Vaš salon na kome klijenti sami zakazuju",
+  lead: "Napravimo Vam sajt za 48h. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
   primaryCta: "Zatraži sajt",
   secondaryCta: "Pogledajte demo",
-  assurances: ["Gotovo za 1–2 dana", "Bez ugovora", "Povraćaj novca 30 dana"],
+  assurances: ["Gotovo za 48h", "Bez ugovora", "Povraćaj novca 30 dana"],
 } as const;
 
 /** The messages shown next to the screenshots; same wording as the real ones. */
@@ -255,7 +254,7 @@ export const MARKETING_EXTRAS: readonly {
 
 export const MARKETING_STEPS = {
   eyebrow: "Kako do sajta",
-  title: "Od poruke do gotovog sajta za 1–2 dana",
+  title: "Od poruke do gotovog sajta za 48h",
   lead: "Ne morate ništa da znate o sajtovima. Vi nam kažete šta radite, mi sve podesimo.",
   items: [
     {
@@ -264,7 +263,7 @@ export const MARKETING_STEPS = {
     },
     {
       title: "Mi napravimo sajt",
-      body: "Za 1–2 dana sve je podešeno: usluge, zaposleni, izgled i obaveštenja na Vašem telefonu.",
+      body: "Za 48h sve je podešeno: usluge, zaposleni, izgled i obaveštenja na Vašem telefonu.",
     },
     {
       title: "Podelite link",
@@ -342,7 +341,7 @@ export const MARKETING_FAQ = [
   },
   {
     q: "Koliko brzo mogu da krenem?",
-    a: "Obično za 1–2 dana od trenutka kad nam pošaljete usluge, cene i radno vreme.",
+    a: "Sajt je gotov za 48h od trenutka kad nam pošaljete usluge, cene i radno vreme.",
   },
   {
     q: "Kako klijenti zakazuju?",
@@ -376,7 +375,7 @@ export const MARKETING_FAQ = [
 
 export const MARKETING_FINAL_CTA = {
   title: "Spremni da Vaši klijenti zakazuju sami?",
-  lead: "Javite se, sajt je gotov za 1–2 dana. Ako Vam se ne svidi, u prvih 30 dana vraćamo novac.",
+  lead: "Javite se, sajt je gotov za 48h. Ako Vam se ne svidi, u prvih 30 dana vraćamo novac.",
 } as const;
 
 
@@ -388,7 +387,7 @@ export const MARKETING_CONTACT = {
   steps: [
     "Javljamo Vam se telefonom ili porukom u najkraćem roku.",
     "Pošaljete nam usluge, cene i radno vreme.",
-    "Za 1–2 dana sajt je gotov i možete da podelite link.",
+    "Za 48h sajt je gotov i možete da podelite link.",
   ],
   sent: "Stiglo je. Javljamo se uskoro.",
 } as const;

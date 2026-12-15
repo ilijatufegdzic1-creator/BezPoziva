@@ -18,8 +18,7 @@ export function HeroSection() {
         <div>
           <p className="site-eyebrow text-muted">{MARKETING_HERO.eyebrow}</p>
           <h1 className="site-h1 mt-4">
-            {MARKETING_HERO.titleStart}{" "}
-            <span className="site-mark">{MARKETING_HERO.titleMark}</span>
+            {MARKETING_HERO.title}
           </h1>
           <p className="site-lead mt-5 max-w-xl text-foreground/85">{MARKETING_HERO.lead}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
