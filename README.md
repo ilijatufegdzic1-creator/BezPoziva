@@ -22,10 +22,10 @@ Next.js aplikacija za online zakazivanje termina, admin panel, promo i marketing
 
 ## Struktura
 
-- `src/app` — App Router (javni sajt, `/admin`, `/teren`, `/termin`, API cron)
+- `src/app` — App Router (javni sajt, `/admin`, `/teren`, `/termin`, API cron i Telegram webhook)
 - `src/app/admin/actions/` — server akcije po domenu (session, appointments, services, …)
 - `src/components` — UI (booking koraci, admin, Dialog)
-- `src/lib` — booking/scheduling logika, sesije, Supabase klijenti
+- `src/lib` — booking/scheduling logika, sesije, Supabase klijenti; `tenant.ts` određuje salon po domenu
 - `supabase/migrations` — SQL migracije (primeniti redom na projekat)
 
 ## Supabase
@@ -34,10 +34,30 @@ Koristi **publishable** i **secret** ključeve (ne legacy `anon` / `service_role
 
 ## Cron
 
-`GET`/`POST` `/api/cron/daily-review` sa headerom `Authorization: Bearer <CRON_SECRET>` šalje dnevni Telegram pregled za kanonski salon.
+`GET`/`POST` `/api/cron/daily-review` sa headerom `Authorization: Bearer <CRON_SECRET>` šalje večernji Telegram pregled svakom aktivnom salonu, a nama spisak pretplata koje ističu u narednih 7 dana ili kasne.
 
-## Domeni
+## Jedan projekat, više salona
 
-- **Salon** — rezervacije i admin na demo/produkcijskom hostu.
-- **Marketing** — `NEXT_PUBLIC_MARKETING_URL` (npr. bezpoziva.rs); lokalno `MARKETING_HOST=1` može da forsira marketing ponašanje van produkcije.
-- Demo linkovi: `NEXT_PUBLIC_HAIR_DEMO_URL`, `NEXT_PUBLIC_BEAUTY_DEMO_URL`.
+Svi saloni rade iz jednog Vercel projekta i jedne baze. Salon se određuje po domenu zahteva: tabela `workspace_hosts` vezuje host za salon, a `salon_accounts` čuva sve što je po salonu (lozinka, Telegram, pretplata, agent).
+
+- **Demo** (`frizer-demo.bezpoziva.rs`, `kozmeticki-demo.bezpoziva.rs`): gost sa demo lozinkom dobija svoju privremenu kopiju.
+- **Klijent**: salon vrste `client`, sa svojom lozinkom, bez gost uloge i bez prodajnih elemenata.
+- Host koji nije u tabeli (preview adrese, `localhost`) prikazuje demo iz `CANONICAL_WORKSPACE_ID`.
+- Lokalno `ime.localhost:3000` znači isto što i `ime.bezpoziva.rs`, pa se svaki salon otvara pod svojim hostom: `frizer-demo.localhost:3000`, `luna.localhost:3000`.
+- **Marketing**: `NEXT_PUBLIC_MARKETING_URL` (bezpoziva.rs). `/site` i `/teren` postoje samo tamo; lokalno `MARKETING_HOST=1` forsira marketing ponašanje.
+
+## Novi klijent
+
+1. `/teren` → **Saloni** → **Novi salon**: ime, adresa, šablon (frizerski, kozmetički ili prazan), plan i cena, agent i provizija.
+2. Posle čuvanja stranica prikazuje sajt (`ime.bezpoziva.rs`), admin, lozinku (samo tada) i Telegram link, uz gotovu poruku za klijenta.
+3. U adminu salona (ulaz i sa `OWNER_PASSWORD`) uneti usluge, cene, zaposlene, radno vreme i slike.
+4. Vlasnik otvori Telegram link i pritisne Start; od tada mu stižu nove rezervacije i večernji pregled.
+
+**Sopstveni domen.** Na kartici salona upisati domen, zatim ga dodati u Vercel projekat (Settings → Domains, sa „www” i bez) i kod registra uneti DNS zapise koje Vercel prikaže. `ime.bezpoziva.rs` ostaje kao rezervna adresa.
+
+**Uplate.** „Evidentiraj uplatu” na kartici salona pomera „plaćeno do”. Kad pretplata ističe ili kasni, salon se pojavljuje u pregledu i u večernjoj Telegram poruci; pauzira se ručno. Pauziran salon prikazuje sajt, ali ne prima rezervacije.
+
+### Jednokratno podešavanje
+
+- Vercel: domen `*.bezpoziva.rs` na projektu (bezpoziva.rs je na Vercel nameserverima).
+- Telegram: `TELEGRAM_WEBHOOK_SECRET` u env, pa jednom `setWebhook` na `https://www.bezpoziva.rs/api/telegram/webhook` sa istim `secret_token`.

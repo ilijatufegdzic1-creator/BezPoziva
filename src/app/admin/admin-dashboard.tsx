@@ -5,7 +5,12 @@ import { useState } from "react";
 import { loginAdmin } from "@/app/admin/actions/session";
 
 type AdminDashboardProps = {
-  initialSession: { authenticated: boolean; isOwner: boolean };
+  initialSession: {
+    authenticated: boolean;
+    isOwner: boolean;
+    isDemo: boolean;
+    demoPassword: string;
+  };
   loadError?: string;
 };
 
@@ -73,7 +78,7 @@ export function AdminDashboard({
               autoComplete="current-password"
               autoFocus
               onChange={(event) => setAdminPass(event.target.value)}
-              placeholder="admin123"
+              placeholder={initialSession.demoPassword}
               disabled={loggingIn}
               className="w-full rounded-xl border border-accent-muted/30 bg-background px-3 py-3 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-accent disabled:opacity-60"
             />
@@ -96,11 +101,11 @@ export function AdminDashboard({
           <p className="mt-4 text-center text-sm text-accent-text">
             Učitavanje… Povlače se podaci.
           </p>
-        ) : (
+        ) : initialSession.isDemo ? (
           <p className="mt-4 text-center text-base font-semibold text-foreground">
-            Demo lozinka: admin123
+            Demo lozinka: {initialSession.demoPassword}
           </p>
-        )}
+        ) : null}
 
         {message ? (
           <p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3 py-3 text-sm text-danger">

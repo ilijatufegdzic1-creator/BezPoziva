@@ -12,8 +12,8 @@ import {
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import {
   formatTelegramBooking,
-  notifyAdminTelegram,
 } from "@/lib/notify";
+import { notifySalonTelegram } from "@/lib/salon-notify";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import {
   appointmentDuration,
@@ -23,7 +23,6 @@ import {
   slotsForAppointment,
 } from "@/lib/scheduling";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isCanonicalWorkspace } from "@/lib/workspace";
 
 const MANAGE_COLUMNS =
   "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
@@ -185,8 +184,9 @@ const notifyOwner = (
     staffName?: string;
   },
 ) => {
-  if (!isCanonicalWorkspace(workspaceId)) return;
-  after(() => notifyAdminTelegram(formatTelegramBooking(title, input)));
+  after(() =>
+    notifySalonTelegram(workspaceId, formatTelegramBooking(title, input)),
+  );
 };
 
 export const getManagedAppointment = async (token: string) => {

@@ -34,8 +34,10 @@ import {
   fetchPublicSiteAppearance,
   fetchPublicSiteRows,
 } from "@/lib/site-appearance";
-import { getPublicWorkspaceId, isCanonicalWorkspace } from "@/lib/workspace";
-import { formatTelegramBooking, notifyAdminTelegram } from "@/lib/notify";
+import { getPublicWorkspaceId } from "@/lib/workspace";
+import { formatTelegramBooking } from "@/lib/notify";
+import { notifySalonTelegram } from "@/lib/salon-notify";
+import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
 const APPOINTMENT_ID_RE =
@@ -163,9 +165,14 @@ export const getBookingAvailability = async () => {
   return { appointments, closedDays };
 };
 
+/** Shown instead of the booking steps while a salon's booking is paused. */
+const BOOKING_PAUSED_MESSAGE =
+  "Online zakazivanje trenutno nije dostupno. Pozovite salon da zakažete termin.";
+
 export const getBookingSnapshot = async () => {
   const workspaceId = await getPublicWorkspaceId();
-  const [catalog, appearance, siteRows] = await Promise.all([
+  const [site, catalog, appearance, siteRows] = await Promise.all([
+    getSiteWorkspace(),
     loadBookingCatalog(workspaceId, { cached: true }),
     fetchPublicSiteAppearance(),
     // Same cached row the appearance comes from, so loyalty costs no query.
@@ -193,6 +200,10 @@ export const getBookingSnapshot = async () => {
     heroUrl: appearance.heroUrl,
     aboutVisible: appearance.aboutVisible,
     loyalty,
+    /** One of our demos: it carries the "want a site like this?" offer. */
+    isDemo: site.kind === "canonical",
+    /** Set while the salon's subscription is paused; nothing can be booked. */
+    bookingPausedMessage: site.status === "active" ? "" : BOOKING_PAUSED_MESSAGE,
   };
 };
 
@@ -230,6 +241,9 @@ export const createAppointment = async (input: {
   }
   if (!isValidEmail(email)) {
     return { ok: false as const, error: "Unesite ispravan email." };
+  }
+  if ((await getSiteWorkspace()).status !== "active") {
+    return { ok: false as const, error: BOOKING_PAUSED_MESSAGE };
   }
   const start = new Date(input.startTime);
   if (Number.isNaN(start.getTime())) {
@@ -374,9 +388,11 @@ export const createAppointment = async (input: {
 
   const staffName =
     catalog.employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
-  if (workspaceId && isCanonicalWorkspace(workspaceId)) {
+  if (workspaceId) {
+    // A guest's sandbox has nobody to notify; notifySalonTelegram skips it.
     after(() =>
-      notifyAdminTelegram(
+      notifySalonTelegram(
+        workspaceId,
         formatTelegramBooking("Nova rezervacija — čeka potvrdu", {
           clientName,
           phone,

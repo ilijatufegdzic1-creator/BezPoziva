@@ -10,6 +10,17 @@ import {
   adminWriteScope,
   revalidateIfCanonical,
 } from "@/lib/admin/scope";
+import { requireAdmin } from "@/lib/admin-session";
+import {
+  MIN_PASSWORD_LENGTH,
+  hashPassword,
+  verifyPassword,
+} from "@/lib/password";
+import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
+import { safeEqual } from "@/lib/signed-cookie";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { telegramConnectUrl } from "@/lib/telegram-bot";
+import { getSiteWorkspace } from "@/lib/tenant";
 import {
   getEmployees,
   hoursInputError,
@@ -18,9 +29,29 @@ import {
   readSiteAppearance,
 } from "@/lib/admin/catalog";
 
+/** Login and notifications of a client's salon; null on our demos. */
+const readSalonAccess = async () => {
+  const site = await getSiteWorkspace();
+  if (site.kind !== "client") return null;
+  const { data, error } = await createAdminClient()
+    .from("salon_accounts")
+    .select("telegram_chat_ids, telegram_link_code")
+    .eq("workspace_id", site.id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return {
+    telegramChats: Array.isArray(data?.telegram_chat_ids)
+      ? data.telegram_chat_ids.length
+      : 0,
+    telegramUrl: await telegramConnectUrl(
+      (data?.telegram_link_code as string | null) ?? "",
+    ),
+  };
+};
+
 export const getSettingsAdmin = async () => {
   const { supabase, workspaceId } = await adminScope();
-  const [employees, salonHours, closedDays, settings] = await Promise.all([
+  const [employees, salonHours, closedDays, settings, access] = await Promise.all([
     getEmployees(workspaceId),
     readSalonHours(workspaceId),
     readClosedDays(workspaceId),
@@ -29,9 +60,11 @@ export const getSettingsAdmin = async () => {
       .select("salon_name, contact_phone, contact_email, address")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
+    readSalonAccess(),
   ]);
   if (settings.error) throw new Error(settings.error.message);
   return {
+    access,
     employees,
     salonHours,
     closedDays,
@@ -44,6 +77,55 @@ export const getSettingsAdmin = async () => {
   };
 };
 export type SettingsAdminData = Awaited<ReturnType<typeof getSettingsAdmin>>;
+
+export const changeSalonPassword = async (current: string, next: string) => {
+  await requireAdmin();
+  const site = await getSiteWorkspace();
+  if (site.kind !== "client") {
+    return { ok: false as const, error: "Lozinka se menja na sajtu salona." };
+  }
+  if (!(await consumeRateLimit(`admin-password:${site.id}`, 10, 15 * 60))) {
+    return { ok: false as const, error: RATE_LIMITED_MESSAGE };
+  }
+  if (next.length < MIN_PASSWORD_LENGTH || next.length > 200) {
+    return {
+      ok: false as const,
+      error: `Nova lozinka mora imati najmanje ${MIN_PASSWORD_LENGTH} znakova.`,
+    };
+  }
+  if (next !== next.trim()) {
+    return {
+      ok: false as const,
+      error: "Lozinka ne sme da počinje ili da se završava razmakom.",
+    };
+  }
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("salon_accounts")
+    .select("password_hash")
+    .eq("workspace_id", site.id)
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  // Our master password also counts, so we can set one for an owner who is locked out.
+  const master = process.env.OWNER_PASSWORD?.trim() ?? "";
+  const currentOk =
+    (master !== "" && safeEqual(current, master)) ||
+    (await verifyPassword(current, data?.password_hash as string | null));
+  if (!currentOk) {
+    return { ok: false as const, error: "Trenutna lozinka nije tačna." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("salon_accounts")
+    .update({
+      password_hash: await hashPassword(next),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", site.id);
+  if (updateError) return { ok: false as const, error: updateError.message };
+  return { ok: true as const };
+};
 export const updateSalonHours = async (hours: BusinessHours[]) => {
   const hoursError = hoursInputError(hours);
   if (hoursError) return { ok: false as const, error: hoursError };

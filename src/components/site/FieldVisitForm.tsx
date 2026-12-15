@@ -7,7 +7,7 @@ import {
   addFieldVisit,
   reverseFieldLocation,
   type FieldVisit,
-} from "@/app/teren/actions";
+} from "@/app/teren/actions/visits";
 import { ButtonSpinner } from "@/components/BusyButton";
 import { FieldMap } from "@/components/site/FieldMap";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { FieldVisit } from "@/app/teren/actions";
+import type { FieldVisit } from "@/app/teren/actions/visits";
 import { marketingTheme } from "@/lib/marketing";
 import "leaflet/dist/leaflet.css";
 

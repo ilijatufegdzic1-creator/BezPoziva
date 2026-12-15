@@ -155,7 +155,13 @@ const SHEET_EXIT_MS = 240;
 
 type SheetState = "closed" | "open" | "leaving";
 
-export function AdminMobileNav({ pendingCount = 0 }: { pendingCount?: number }) {
+export function AdminMobileNav({
+  pendingCount = 0,
+  isDemo = false,
+}: {
+  pendingCount?: number;
+  isDemo?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [sheet, setSheet] = useState<SheetState>("closed");
@@ -275,15 +281,17 @@ export function AdminMobileNav({ pendingCount = 0 }: { pendingCount?: number }) 
                 >
                   {ADMIN_CLIENT_VIEW_LINK.label}
                 </PendingLink>
-                <Link
-                  href={MARKETING_CONTACT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={closeMore}
-                  className="rounded-full bg-[#F34E3D] px-3 py-1.5 text-base font-semibold text-[#FFF8EC] transition hover:bg-[#E04232]"
-                >
-                  {ADMIN_WANT_SITE_LABEL}
-                </Link>
+                {isDemo ? (
+                  <Link
+                    href={MARKETING_CONTACT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={closeMore}
+                    className="rounded-full bg-[#F34E3D] px-3 py-1.5 text-base font-semibold text-[#FFF8EC] transition hover:bg-[#E04232]"
+                  >
+                    {ADMIN_WANT_SITE_LABEL}
+                  </Link>
+                ) : null}
               </div>
               <div className="mt-1 border-t border-accent-muted/20 pt-1">
                 <button

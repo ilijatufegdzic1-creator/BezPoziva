@@ -144,12 +144,12 @@ export const formatMarketingLeadTelegram = (input: {
   return rows.join("\n");
 };
 
-export const notifyAdminTelegram = async (text: string) => {
+/** Sends one HTML message to one chat. Never throws. */
+export const sendTelegramMessage = async (chatId: string, text: string) => {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
     const message = text.replaceAll("\\n", "\n").trim();
-    if (!token || !chatId || !message) return false;
+    if (!token || !chatId.trim() || !message) return false;
 
     const response = await fetch(
       `https://api.telegram.org/bot${token}/sendMessage`,
@@ -157,7 +157,7 @@ export const notifyAdminTelegram = async (text: string) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          chat_id: chatId,
+          chat_id: chatId.trim(),
           text: message,
           parse_mode: "HTML",
           disable_web_page_preview: true,
@@ -172,11 +172,29 @@ export const notifyAdminTelegram = async (text: string) => {
   }
 };
 
+/**
+ * Message to us, the people running BezPoziva: site leads, demo bookings,
+ * subscriptions about to expire. Salon owners are reached through
+ * notifySalonTelegram in salon-notify.
+ */
+export const notifyOperatorTelegram = (text: string) =>
+  sendTelegramMessage(process.env.TELEGRAM_CHAT_ID?.trim() ?? "", text);
+
+/** `Name <address>` with the salon's name in front of our sending address. */
+export const emailFromSalon = (from: string, salonName?: string) => {
+  const name = (salonName ?? "").replace(/["<>\r\n]/g, "").trim();
+  if (!name) return from;
+  const address = from.match(/<([^>]+)>/)?.[1] ?? from;
+  return `"${name}" <${address.trim()}>`;
+};
+
 export const notifyGuestEmail = async (input: {
   to: string;
   subject: string;
   text: string;
   replyTo?: string;
+  /** Shown as the sender's name; the address stays ours. */
+  fromName?: string;
 }) => {
   try {
     const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -187,7 +205,7 @@ export const notifyGuestEmail = async (input: {
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();
     await resend.emails.send({
-      from,
+      from: emailFromSalon(from, input.fromName),
       to,
       subject: input.subject,
       text: input.text,

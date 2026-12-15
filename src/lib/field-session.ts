@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { signValue, verifyValue } from "@/lib/signed-cookie";
 
 export const FIELD_COOKIE = "fsdemo_field";
@@ -13,6 +14,11 @@ export const getFieldRole = async (): Promise<FieldRole | null> => {
 export const requireFieldRole = async (role: FieldRole) => {
   const current = await getFieldRole();
   if (current !== role) throw new Error("Unauthorized");
+};
+
+/** For owner-only pages: anyone else lands on the field login. */
+export const requireOwnerPage = async () => {
+  if ((await getFieldRole()) !== "owner") redirect("/teren");
 };
 
 export const setFieldRoleCookie = async (role: FieldRole) => {

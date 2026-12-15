@@ -10,7 +10,8 @@ type StepShellProps = {
   title?: string;
   beforeTitle?: ReactNode;
   onBack: () => void;
-  onOpenOffer: () => void;
+  /** Demo sites only: opens the "want a site like this?" offer. */
+  onOpenOffer?: () => void;
   stepKey: string;
   direction: Direction;
   salonName: string;
@@ -41,7 +42,17 @@ export function StepShell({
           <p className="min-w-0 flex-1 truncate px-2 text-center font-display text-sm tracking-[0.25em] text-accent-text">
             {salonName.trim() || "Demo"}
           </p>
-          <OfferButton onClick={onOpenOffer} variant="public" />
+          {onOpenOffer ? (
+            <OfferButton onClick={onOpenOffer} variant="public" />
+          ) : (
+            // Same width as the back button, so the salon name stays centered.
+            <span
+              aria-hidden="true"
+              className="invisible shrink-0 border px-3 py-1.5 text-sm"
+            >
+              Nazad
+            </span>
+          )}
         </header>
 
         <AnimatedView

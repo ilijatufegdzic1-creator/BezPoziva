@@ -66,7 +66,7 @@ type BookingFlowProps = {
   onRefreshSlots?: () => void | Promise<void>;
   refreshing?: boolean;
   onExit: () => void;
-  onOpenOffer: () => void;
+  onOpenOffer?: () => void;
 };
 
 export function BookingFlow({

@@ -25,6 +25,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
+import { SalonAccessSettings } from "@/components/SalonAccessSettings";
 import { SaveButton } from "@/components/SaveButton";
 
 type PendingDelete =
@@ -516,6 +517,8 @@ export function SettingsPage({
             </div>
           ) : null}
         </div>
+
+        {initial?.access ? <SalonAccessSettings access={initial.access} /> : null}
       </div>
 
       {message ? (

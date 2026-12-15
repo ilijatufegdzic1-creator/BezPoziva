@@ -810,6 +810,7 @@ export const confirmReservation = async (
           loyalty,
         }),
         replyTo: appearance.contactEmail,
+        fromName: appearance.salonName,
       });
     } catch {
       // Reservation is already confirmed.

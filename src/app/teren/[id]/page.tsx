@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getFieldWorkerPage } from "@/app/teren/actions";
+import { getFieldWorkerPage } from "@/app/teren/actions/visits";
 import { FieldVisitForm } from "@/components/site/FieldVisitForm";
 import { getFieldRole } from "@/lib/field-session";
 

@@ -3,23 +3,16 @@ import { cache } from "react";
 import { getAdminRole } from "@/lib/admin-session";
 import { signValue, verifyValue } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  getSiteWorkspace,
+  HAIR_CANONICAL_WORKSPACE_ID,
+  isWorkspaceId,
+} from "@/lib/tenant";
 import { SITE_ASSETS_BUCKET } from "@/lib/theme";
 
-export const HAIR_CANONICAL_WORKSPACE_ID =
-  "00000000-0000-4000-8000-000000000001";
-export const BEAUTY_CANONICAL_WORKSPACE_ID =
-  "00000000-0000-4000-8000-000000000002";
 export const WORKSPACE_COOKIE = "fsdemo_ws";
 export const MAX_SANDBOXES = 20;
 const WORKSPACE_TOKEN_MAX_AGE = 60 * 60 * 24 * 30;
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const fromEnv = process.env.CANONICAL_WORKSPACE_ID?.trim() ?? "";
-export const CANONICAL_WORKSPACE_ID = UUID_RE.test(fromEnv)
-  ? fromEnv
-  : HAIR_CANONICAL_WORKSPACE_ID;
 
 const cookieOptions = {
   httpOnly: true,
@@ -27,9 +20,6 @@ const cookieOptions = {
   path: "/",
   secure: process.env.NODE_ENV === "production",
 };
-
-export const isCanonicalWorkspace = (workspaceId: string) =>
-  workspaceId === CANONICAL_WORKSPACE_ID;
 
 /**
  * File name that is new on every upload. Public image URLs then change only
@@ -43,8 +33,6 @@ export const workspaceAssetPath = (workspaceId: string, fileName: string) =>
   workspaceId === HAIR_CANONICAL_WORKSPACE_ID
     ? fileName
     : `${workspaceId}/${fileName}`;
-
-const isWorkspaceId = (value: string) => UUID_RE.test(value);
 
 const readWorkspaceCookie = async () => {
   const value =
@@ -75,7 +63,8 @@ const sandboxExists = async (workspaceId: string) => {
   return Boolean(data?.id);
 };
 
-const copyClonedAssets = async (destId: string) => {
+/** Copies the hero, promo and gallery files a fresh copy of `srcId` points at. */
+export const copyClonedAssets = async (destId: string, srcId: string) => {
   const supabase = createAdminClient();
   const [
     { data: src },
@@ -86,7 +75,7 @@ const copyClonedAssets = async (destId: string) => {
     supabase
       .from("site_settings")
       .select("hero_path, promo_path")
-      .eq("workspace_id", CANONICAL_WORKSPACE_ID)
+      .eq("workspace_id", srcId)
       .maybeSingle(),
     supabase
       .from("site_settings")
@@ -96,7 +85,7 @@ const copyClonedAssets = async (destId: string) => {
     supabase
       .from("site_about_images")
       .select("path, sort_order")
-      .eq("workspace_id", CANONICAL_WORKSPACE_ID)
+      .eq("workspace_id", srcId)
       .order("sort_order"),
     supabase
       .from("site_about_images")
@@ -206,7 +195,7 @@ const mapByKey = <T extends { id: string }>(
 
 export const buildGuestIdMaps = async (
   destId: string,
-  srcId: string = CANONICAL_WORKSPACE_ID,
+  srcId: string,
 ): Promise<GuestIdMaps> => {
   if (destId === srcId) return emptyGuestIdMaps();
   const supabase = createAdminClient();
@@ -261,8 +250,8 @@ export const buildGuestIdMaps = async (
 export const remapGuestAppointmentId = async (
   destId: string,
   id: string,
+  srcId: string,
   supabase = createAdminClient(),
-  srcId: string = CANONICAL_WORKSPACE_ID,
 ) => {
   if (!id || destId === srcId) return id;
   const { data: owned, error: ownedError } = await supabase
@@ -296,42 +285,54 @@ export const remapGuestAppointmentId = async (
   return (dest?.id as string | undefined) ?? id;
 };
 
-export const cloneCanonicalWorkspace = async () => {
+const cloneDemoWorkspace = async (srcId: string) => {
   await enforceSandboxCap(MAX_SANDBOXES - 1);
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("clone_canonical_workspace", {
-    p_src: CANONICAL_WORKSPACE_ID,
+    p_src: srcId,
   });
   if (error || typeof data !== "string" || !isWorkspaceId(data)) {
     throw new Error(error?.message ?? "Neuspelo kloniranje demo sajta.");
   }
   try {
-    await copyClonedAssets(data);
+    await copyClonedAssets(data, srcId);
   } catch {
     // Missing source images must not block a sandbox.
   }
   return data;
 };
 
+/**
+ * Where a demo guest's edits go: their own sandbox copy of the demo salon.
+ * Only demo hosts have guests; a client salon has no sandbox.
+ */
 export const ensureGuestWriteWorkspace = async () => {
+  const site = await getSiteWorkspace();
+  if (site.kind !== "canonical") throw new Error("Unauthorized");
   const existing = await readWorkspaceCookie();
   if (existing && (await sandboxExists(existing))) {
     return {
       workspaceId: existing,
-      maps: await buildGuestIdMaps(existing),
+      maps: await buildGuestIdMaps(existing, site.id),
     };
   }
-  const workspaceId = await cloneCanonicalWorkspace();
-  const maps = await buildGuestIdMaps(workspaceId);
+  const workspaceId = await cloneDemoWorkspace(site.id);
+  const maps = await buildGuestIdMaps(workspaceId, site.id);
   await setWorkspaceCookie(workspaceId);
   return { workspaceId, maps };
 };
 
+/**
+ * The salon whose data this request reads. A client host is always its own
+ * salon. On a demo host a guest who has made edits sees their sandbox.
+ */
 export const getPublicWorkspaceId = cache(async () => {
-  if ((await getAdminRole()) === "owner") return CANONICAL_WORKSPACE_ID;
+  const site = await getSiteWorkspace();
+  if (site.kind === "client") return site.id;
+  if ((await getAdminRole()) === "owner") return site.id;
   const existing = await readWorkspaceCookie();
   if (existing && (await sandboxExists(existing))) return existing;
-  return CANONICAL_WORKSPACE_ID;
+  return site.id;
 });
 
 /** Same resolution as the public site, so both share one memoized lookup. */
@@ -345,7 +346,7 @@ export const discardCurrentSandbox = async () => {
 
 export const resetGuestWorkspace = async () => {
   await discardCurrentSandbox();
-  return CANONICAL_WORKSPACE_ID;
+  return (await getSiteWorkspace()).id;
 };
 
 export const pruneGuestSandboxes = async () => {

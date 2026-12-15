@@ -1,4 +1,5 @@
-import { sendCanonicalDailyReview } from "@/lib/daily-review";
+import { sendSubscriptionDigest } from "@/lib/business-data";
+import { sendAllDailyReviews } from "@/lib/daily-review";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { pruneRateLimits } from "@/lib/rate-limit";
 import { pruneGuestSandboxes } from "@/lib/workspace";
@@ -34,14 +35,22 @@ export async function GET(request: Request) {
     } catch {
       // Old counters are harmless; they reset on the next window anyway.
     }
-    const result = await sendCanonicalDailyReview();
-    if (!result.ok) {
-      return Response.json({ error: result.error }, { status: 500 });
+    try {
+      await sendSubscriptionDigest();
+    } catch (error) {
+      // Our own reminder must not hold back the salons' reviews.
+      console.error("[cron] subscription digest", error);
     }
-    if (!result.sent && result.reason === "telegram_unavailable") {
-      return Response.json(result, { status: 503 });
-    }
-    return Response.json(result);
+
+    const results = await sendAllDailyReviews();
+    const failed = results.filter(
+      (item) =>
+        !item.ok || (!item.sent && item.reason === "telegram_unavailable"),
+    );
+    return Response.json(
+      { salons: results.length, failed: failed.length, results },
+      { status: results.length > 0 && failed.length === results.length ? 500 : 200 },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Daily review failed";
     return Response.json({ error: message }, { status: 500 });

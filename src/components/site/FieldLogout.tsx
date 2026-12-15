@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { logoutField } from "@/app/teren/actions";
+import { logoutField } from "@/app/teren/actions/visits";
 import { ButtonSpinner } from "@/components/BusyButton";
 
 export function FieldLogout() {

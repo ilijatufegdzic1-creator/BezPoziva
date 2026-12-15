@@ -5,6 +5,7 @@ import {
   requireAdmin,
 } from "@/lib/admin-session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSiteWorkspace } from "@/lib/tenant";
 import {
   getAdminWorkspaceId,
   ensureGuestWriteWorkspace,
@@ -12,8 +13,6 @@ import {
   buildGuestIdMaps,
   remapGuestId,
   remapGuestAppointmentId,
-  isCanonicalWorkspace,
-  CANONICAL_WORKSPACE_ID,
   type GuestIdMaps,
 } from "@/lib/workspace";
 import { revalidatePath, updateTag } from "next/cache";
@@ -30,18 +29,21 @@ export const withGuestRemap = (maps: GuestIdMaps) => ({
 /** Read-only scope, memoized per request: layout and page share one lookup. */
 export const adminScope = cache(async () => {
   await requireAdmin();
-  const [workspaceId, isOwner] = await Promise.all([
+  const [workspaceId, isOwner, site] = await Promise.all([
     getAdminWorkspaceId(),
     isOwnerSession(),
+    getSiteWorkspace(),
   ]);
   const maps =
-    isOwner || isCanonicalWorkspace(workspaceId)
+    isOwner || workspaceId === site.id
       ? emptyGuestIdMaps()
-      : await buildGuestIdMaps(workspaceId);
+      : await buildGuestIdMaps(workspaceId, site.id);
   return {
     supabase: createAdminClient(),
     workspaceId,
     isOwner,
+    /** One of our demos, as opposed to a client's salon. */
+    isDemo: site.kind === "canonical",
     ...withGuestRemap(maps),
   };
 });
@@ -61,12 +63,15 @@ export const adminWriteScope = async ({
   publicData = true,
 }: { publicData?: boolean } = {}) => {
   await requireAdmin();
-  const isOwner = await isOwnerSession();
+  const [isOwner, site] = await Promise.all([
+    isOwnerSession(),
+    getSiteWorkspace(),
+  ]);
   if (isOwner) {
-    if (publicData) updateTag(workspaceCacheTag(CANONICAL_WORKSPACE_ID));
+    if (publicData) updateTag(workspaceCacheTag(site.id));
     return {
       supabase: createAdminClient(),
-      workspaceId: CANONICAL_WORKSPACE_ID,
+      workspaceId: site.id,
       isOwner: true,
       ...withGuestRemap(emptyGuestIdMaps()),
     };
@@ -89,8 +94,15 @@ export const resolveAppointmentId = async (
   },
   id: string,
 ) => {
-  if (scope.isOwner || isCanonicalWorkspace(scope.workspaceId)) return id;
-  return remapGuestAppointmentId(scope.workspaceId, id, scope.supabase);
+  if (scope.isOwner) return id;
+  const site = await getSiteWorkspace();
+  if (scope.workspaceId === site.id) return id;
+  return remapGuestAppointmentId(
+    scope.workspaceId,
+    id,
+    site.id,
+    scope.supabase,
+  );
 };
 
 export const revalidateIfCanonical = (isOwner: boolean) => {

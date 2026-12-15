@@ -59,7 +59,13 @@ function NavGroup({
   );
 }
 
-export function AdminSidebar({ pendingCount = 0 }: { pendingCount?: number }) {
+export function AdminSidebar({
+  pendingCount = 0,
+  isDemo = false,
+}: {
+  pendingCount?: number;
+  isDemo?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [hash, setHash] = useState("");
@@ -109,14 +115,16 @@ export function AdminSidebar({ pendingCount = 0 }: { pendingCount?: number }) {
           >
             {ADMIN_CLIENT_VIEW_LINK.label}
           </PendingLink>
-          <Link
-            href={MARKETING_CONTACT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full bg-[#F34E3D] px-3 py-1.5 text-sm font-semibold text-[#FFF8EC] transition hover:bg-[#E04232]"
-          >
-            {ADMIN_WANT_SITE_LABEL}
-          </Link>
+          {isDemo ? (
+            <Link
+              href={MARKETING_CONTACT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full bg-[#F34E3D] px-3 py-1.5 text-sm font-semibold text-[#FFF8EC] transition hover:bg-[#E04232]"
+            >
+              {ADMIN_WANT_SITE_LABEL}
+            </Link>
+          ) : null}
         </div>
       </nav>
 

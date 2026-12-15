@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { cache } from "react";
 import { ImageResponse } from "next/og";
 import { MARKETING_HERO, marketingTheme } from "@/lib/marketing";
+import type { ThemeColors } from "@/lib/theme";
 
 export const ICON_SIZE = { width: 48, height: 48 };
 export const APPLE_ICON_SIZE = { width: 180, height: 180 };
@@ -130,6 +131,107 @@ export const brandShareImage = async () => {
           >
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
             <img src={phone} width={278} height={603} style={{ borderRadius: 38 }} />
+          </div>
+        </div>
+      </div>
+    ),
+    { ...OG_SIZE, fonts: [font] },
+  );
+};
+
+const salonInitial = (name: string) =>
+  [...name.trim()].find((letter) => /\p{L}|\p{N}/u.test(letter))?.toUpperCase() ??
+  "S";
+
+/** Icon of a client's salon: its first letter on its own accent colour. */
+export const salonIconImage = async (
+  size: number,
+  salonName: string,
+  theme: ThemeColors,
+) => {
+  const font = await loadFraunces();
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: theme.accent,
+          color: theme.onAccent,
+          fontFamily: "Fraunces",
+          fontSize: Math.round(size * 0.62),
+          fontWeight: 800,
+        }}
+      >
+        {salonInitial(salonName)}
+      </div>
+    ),
+    { width: size, height: size, fonts: [font] },
+  );
+};
+
+/** Picture shown when a client's salon link is shared: its name in its colours. */
+export const salonShareImage = async (
+  salonName: string,
+  theme: ThemeColors,
+) => {
+  const font = await loadFraunces();
+  const name = salonName.trim() || "Salon";
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: 80,
+          background: theme.background,
+          fontFamily: "Fraunces",
+          fontWeight: 800,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            width: 96,
+            height: 12,
+            borderRadius: 6,
+            background: theme.accent,
+          }}
+        />
+        <div
+          style={{
+            display: "flex",
+            fontSize: name.length > 22 ? 84 : 112,
+            lineHeight: 1.05,
+            letterSpacing: -3,
+            color: theme.foreground,
+          }}
+        >
+          {name}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            fontSize: 38,
+            color: theme.onAccent,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              padding: "18px 40px",
+              borderRadius: 999,
+              background: theme.accent,
+            }}
+          >
+            Zakažite termin online
           </div>
         </div>
       </div>

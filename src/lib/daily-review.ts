@@ -18,19 +18,20 @@ import {
   mapAppointment,
   withAppointmentServices,
 } from "@/lib/appointments-data";
-import {
-  formatTelegramDailyReview,
-  notifyAdminTelegram,
-} from "@/lib/notify";
+import { formatTelegramDailyReview } from "@/lib/notify";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { notifySalonTelegram } from "@/lib/salon-notify";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CANONICAL_WORKSPACE_ID } from "@/lib/workspace";
 
 const FIRST_AVAILABLE_LABEL = "Prvi slobodni";
 
 export type DailyReviewResult =
   | { ok: true; sent: true }
-  | { ok: true; sent: false; reason: "already_sent" | "telegram_unavailable" }
+  | {
+      ok: true;
+      sent: false;
+      reason: "already_sent" | "telegram_unavailable" | "no_telegram";
+    }
   | { ok: false; error: string };
 
 const staffDisplayName = (
@@ -81,8 +82,13 @@ const staffEarningsLine = (
     .join(" · ");
 };
 
-export const sendCanonicalDailyReview = async (): Promise<DailyReviewResult> => {
-  const workspaceId = CANONICAL_WORKSPACE_ID;
+/**
+ * Evening review for one salon: sends the Telegram summary once per day and
+ * marks today's confirmed appointments as completed.
+ */
+export const sendDailyReview = async (
+  workspaceId: string,
+): Promise<DailyReviewResult> => {
   const today = todayInSalon();
   const tomorrow = addCalendarDays(today, 1);
   const admin = createAdminClient();
@@ -139,11 +145,14 @@ export const sendCanonicalDailyReview = async (): Promise<DailyReviewResult> => 
     throw error;
   }
 
-  if (!(await notifyAdminTelegram(message))) {
+  const delivery = await notifySalonTelegram(workspaceId, message);
+  if (delivery === "failed") {
     await releaseClaim();
     return { ok: true, sent: false, reason: "telegram_unavailable" };
   }
 
+  // A salon that has not connected Telegram still gets its day closed, so
+  // its statistics do not depend on the notification.
   const { error: completeError } = await admin
     .from("appointments")
     .update({ status: "completed" })
@@ -152,7 +161,52 @@ export const sendCanonicalDailyReview = async (): Promise<DailyReviewResult> => 
     .lt("start_time", toDateTime(tomorrow, "00:00").toISOString());
   if (completeError) return { ok: false, error: completeError.message };
 
+  if (delivery === "no_target") {
+    return { ok: true, sent: false, reason: "no_telegram" };
+  }
   return { ok: true, sent: true };
+};
+
+/** Demo salons and every client salon that is not switched off. */
+const listReviewWorkspaceIds = async () => {
+  const admin = createAdminClient();
+  const [{ data: workspaces, error }, { data: accounts, error: accountError }] =
+    await Promise.all([
+      admin
+        .from("demo_workspaces")
+        .select("id, kind")
+        .in("kind", ["canonical", "client"]),
+      admin.from("salon_accounts").select("workspace_id, status"),
+    ]);
+  if (error) throw new Error(error.message);
+  if (accountError) throw new Error(accountError.message);
+  const ended = new Set(
+    (accounts ?? [])
+      .filter((item) => item.status === "ended")
+      .map((item) => item.workspace_id as string),
+  );
+  return (workspaces ?? [])
+    .map((item) => item.id as string)
+    .filter((id) => !ended.has(id));
+};
+
+export const sendAllDailyReviews = async () => {
+  const ids = await listReviewWorkspaceIds();
+  const results: Array<{ workspaceId: string } & DailyReviewResult> = [];
+  // One salon at a time: a failure in one must not stop the rest, and the
+  // evening run is not in a hurry.
+  for (const workspaceId of ids) {
+    try {
+      results.push({ workspaceId, ...(await sendDailyReview(workspaceId)) });
+    } catch (error) {
+      results.push({
+        workspaceId,
+        ok: false,
+        error: error instanceof Error ? error.message : "Daily review failed",
+      });
+    }
+  }
+  return results;
 };
 
 const composeDailyReview = async (

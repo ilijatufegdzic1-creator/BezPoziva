@@ -36,12 +36,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 export const getSiteAdmin = async () => {
-  const { workspaceId, isOwner } = await adminScope();
+  const { workspaceId, isOwner, isDemo } = await adminScope();
   const [services, appearance] = await Promise.all([
     getServices(workspaceId),
     readSiteAppearance(workspaceId),
   ]);
-  return { services, appearance, isOwner };
+  return { services, appearance, isOwner, isDemo };
 };
 export type SiteAdminData = Awaited<ReturnType<typeof getSiteAdmin>>;
 export const updateSiteTheme = async (input: {

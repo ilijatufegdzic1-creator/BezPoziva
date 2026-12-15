@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { getFieldOwnerLists, listFieldWorkers } from "@/app/teren/actions";
+import { listFieldWorkers } from "@/app/teren/actions/visits";
 import { FieldLogin } from "@/components/site/FieldLogin";
-import { FieldOwnerLists } from "@/components/site/FieldOwnerLists";
+import { Overview } from "@/components/teren/Overview";
+import { getBusinessOverview } from "@/lib/business-data";
 import { getFieldRole } from "@/lib/field-session";
 
 export default async function TerenPage() {
@@ -9,10 +10,7 @@ export default async function TerenPage() {
   if (!role) return <FieldLogin />;
 
   if (role === "owner") {
-    const lists = await getFieldOwnerLists();
-    return (
-      <FieldOwnerLists purchased={lists.purchased} cards={lists.cards} />
-    );
+    return <Overview data={await getBusinessOverview()} />;
   }
 
   const workers = await listFieldWorkers();

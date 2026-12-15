@@ -17,6 +17,7 @@ export function SitePage({
   loadError?: string;
 }) {
   const isOwner = initial?.isOwner ?? false;
+  const isDemo = initial?.isDemo ?? false;
   const [message, setMessage] = useState(loadError);
   const services = initial?.services ?? [];
 
@@ -36,9 +37,9 @@ export function SitePage({
         <span className="mt-2 block text-accent-text">
           Slobodno radite izmene demo sajta, ostaju samo kod Vas :)
         </span>
-      ) : (
+      ) : isDemo ? (
         <span className="mt-2 block text-xs text-accent-text">Javni default</span>
-      )}
+      ) : null}
     </>
   );
 

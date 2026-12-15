@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { preloadSalonFonts } from "@/app/site-fonts";
 import { AdminPageTransition } from "@/components/AdminPageTransition";
 import { AdminShell } from "@/components/AdminShell";
@@ -6,6 +7,8 @@ import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
 import { getAdminSession } from "@/app/admin/actions/session";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 import { fontCssVars } from "@/lib/fonts";
+import { MARKETING_SITE_URL } from "@/lib/marketing";
+import { getSiteWorkspace, isStraySalonHost } from "@/lib/tenant";
 import { themeCssVars } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -18,6 +21,9 @@ export default async function AdminLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // A subdomain no salon owns has no admin to show.
+  if (isStraySalonHost(await getSiteWorkspace())) redirect(MARKETING_SITE_URL);
+
   const [appearance, session, pendingCount] = await Promise.all([
     fetchPublicSiteAppearance(),
     getAdminSession(),
@@ -35,7 +41,7 @@ export default async function AdminLayout({
       }}
     >
       {session.authenticated ? (
-        <AdminShell pendingCount={pendingCount}>
+        <AdminShell pendingCount={pendingCount} isDemo={session.isDemo}>
           <AdminPageTransition>{children}</AdminPageTransition>
         </AdminShell>
       ) : (

@@ -54,7 +54,7 @@ export function HomeClient({
   startBooking = false,
 }: HomeClientProps) {
   const [screen, setScreen] = useState<Screen>(
-    startBooking ? "booking" : "landing",
+    startBooking && !snapshot.bookingPausedMessage ? "booking" : "landing",
   );
   const [direction, setDirection] = useState<Direction>("forward");
   const [data, setData] = useState(snapshot);
@@ -162,6 +162,8 @@ export function HomeClient({
             heroUrl={data.heroUrl}
             salonName={data.salonName}
             aboutVisible={data.aboutVisible}
+            pausedMessage={data.bookingPausedMessage}
+            contactPhone={data.contactPhone}
             onReserve={() => {
               void ensureFresh();
               goTo("booking", "forward");
@@ -169,7 +171,7 @@ export function HomeClient({
           />
         ) : null}
 
-        {screen === "booking" ? (
+        {screen === "booking" && !data.bookingPausedMessage ? (
           <BookingFlow
             services={data.services}
             employees={data.employees}
@@ -190,7 +192,7 @@ export function HomeClient({
             onRefreshSlots={() => refreshAvailability()}
             refreshing={refreshing}
             onExit={() => goTo("landing", "back")}
-            onOpenOffer={openOffer}
+            onOpenOffer={data.isDemo ? openOffer : undefined}
           />
         ) : null}
 

@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-session";
 import { todayInSalon } from "@/lib/booking";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSiteWorkspace } from "@/lib/tenant";
 
 const VISITOR_COOKIE = "fsdemo_vid";
 const UUID_RE =
@@ -32,10 +33,15 @@ export async function POST() {
     }
 
     const visitedOn = todayInSalon();
+    const workspaceId = (await getSiteWorkspace()).id;
     after(async () => {
       try {
         await createAdminClient().from("site_visits").upsert(
-          { visitor_id: visitorId, visited_on: visitedOn },
+          {
+            visitor_id: visitorId,
+            visited_on: visitedOn,
+            workspace_id: workspaceId,
+          },
           { onConflict: "visitor_id,visited_on", ignoreDuplicates: true },
         );
       } catch {

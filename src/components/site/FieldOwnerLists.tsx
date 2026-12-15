@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import type { FieldVisit } from "@/app/teren/actions";
+import type { FieldVisit } from "@/app/teren/actions/visits";
 import { FieldMap } from "@/components/site/FieldMap";
 
 const planLabel = (visit: FieldVisit) => {
@@ -32,16 +33,19 @@ const VisitButton = ({
 export function FieldOwnerLists({
   purchased,
   cards,
+  salonByVisit = {},
 }: {
   purchased: FieldVisit[];
   cards: FieldVisit[];
+  /** Visit id -> the salon made from it. */
+  salonByVisit?: Record<string, string>;
 }) {
   const [open, setOpen] = useState<FieldVisit | null>(null);
   const all = [...purchased, ...cards];
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8">
-      <h1 className="font-display text-3xl font-bold">Teren</h1>
+      <h1 className="font-display text-3xl font-bold">Obilasci</h1>
       <p className="mt-2 text-sm text-muted">
         Pinovi na mapi su svi obiđeni saloni. Klik na salon otvara detalj.
       </p>
@@ -118,13 +122,30 @@ export function FieldOwnerLists({
                 <dd>{open.whenLabel}</dd>
               </div>
             </dl>
-            <button
-              type="button"
-              onClick={() => setOpen(null)}
-              className="mt-5 rounded-full border border-accent-muted/40 px-4 py-2 text-sm hover:border-accent"
-            >
-              Zatvori
-            </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {salonByVisit[open.id] ? (
+                <Link
+                  href={`/teren/saloni/${salonByVisit[open.id]}`}
+                  className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+                >
+                  Otvori salon
+                </Link>
+              ) : open.purchased ? (
+                <Link
+                  href={`/teren/saloni/novi?obilazak=${open.id}`}
+                  className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+                >
+                  Napravi salon
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setOpen(null)}
+                className="rounded-full border border-accent-muted/40 px-4 py-2 text-sm hover:border-accent"
+              >
+                Zatvori
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

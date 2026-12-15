@@ -9,6 +9,9 @@ type LandingViewProps = {
   heroUrl?: string;
   salonName?: string;
   aboutVisible?: boolean;
+  /** Non-empty while online booking is paused; replaces the reserve button. */
+  pausedMessage?: string;
+  contactPhone?: string;
 };
 
 export function LandingView({
@@ -16,6 +19,8 @@ export function LandingView({
   heroUrl = DEFAULT_HERO_SRC,
   salonName = "",
   aboutVisible = true,
+  pausedMessage = "",
+  contactPhone = "",
 }: LandingViewProps) {
   const brand = salonName.trim() || "Demo";
   const src = heroUrl.trim() || DEFAULT_HERO_SRC;
@@ -43,7 +48,29 @@ export function LandingView({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
         </div>
 
-        {aboutVisible ? (
+        {pausedMessage ? (
+          <div className="mb-2 w-full rounded-3xl border border-accent-muted/40 px-5 py-4 text-center">
+            <p className="text-sm text-muted">{pausedMessage}</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {contactPhone.trim() ? (
+                <a
+                  href={`tel:${contactPhone.replace(/[^\d+]/g, "")}`}
+                  className="rounded-full bg-accent px-5 py-2.5 font-display text-base font-medium text-on-accent transition hover:bg-accent-hover"
+                >
+                  Pozovi {contactPhone.trim()}
+                </a>
+              ) : null}
+              {aboutVisible ? (
+                <Link
+                  href="/o-nama"
+                  className="rounded-full border border-accent-muted/40 px-5 py-2.5 font-display text-base font-medium text-foreground transition hover:border-accent hover:text-accent-text"
+                >
+                  O nama
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        ) : aboutVisible ? (
           <div className="mb-2 grid w-full grid-cols-2 gap-2">
             <Link
               href="/o-nama"

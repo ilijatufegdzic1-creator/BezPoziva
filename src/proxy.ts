@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE, parseAdminRole } from "@/lib/admin-session";
-import { isMarketingHost } from "@/lib/marketing";
+import { ADMIN_COOKIE, parseAdminRole } from "@/lib/admin-cookie";
+import { isMarketingHost, MARKETING_SITE_URL } from "@/lib/marketing";
+
+/**
+ * In production a salon's host serves only that salon. The marketing pages
+ * and the owner panel belong to bezpoziva.rs; vercel.app addresses keep
+ * everything so previews stay usable.
+ */
+const isSalonOnlyHost = (host: string) =>
+  process.env.VERCEL_ENV === "production" &&
+  !host.split(":")[0].toLowerCase().endsWith(".vercel.app");
+
+const toMarketing = (path: string) =>
+  NextResponse.redirect(`${MARKETING_SITE_URL.replace(/\/$/, "")}${path}`);
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -20,7 +32,16 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (!isMarketingHost(request.headers.get("host") ?? "")) {
+  const host = request.headers.get("host") ?? "";
+  if (!isMarketingHost(host)) {
+    if (isSalonOnlyHost(host)) {
+      if (pathname === "/site" || pathname.startsWith("/site/")) {
+        return toMarketing(pathname.replace(/^\/site/, "") || "/");
+      }
+      if (pathname === "/teren" || pathname.startsWith("/teren/")) {
+        return toMarketing(pathname);
+      }
+    }
     return NextResponse.next();
   }
 

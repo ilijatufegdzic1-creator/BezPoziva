@@ -4,8 +4,9 @@ import { after } from "next/server";
 import { Resend } from "resend";
 import {
   formatMarketingLeadTelegram,
-  notifyAdminTelegram,
+  notifyOperatorTelegram,
 } from "@/lib/notify";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAD_FIELD_LIMITS } from "@/lib/marketing";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
@@ -50,11 +51,25 @@ export const sendMarketingLead = async (
     return { ok: false, error: RATE_LIMITED_MESSAGE };
   }
 
+  // Saved first: once the enquiry is in the owner panel it is not lost, so a
+  // failed email below is no longer a failed enquiry.
+  let saved = false;
+  try {
+    const { error: leadError } = await createAdminClient()
+      .from("leads")
+      .insert({ name, salon, address, phone, message });
+    if (leadError) console.error("[sendMarketingLead] save", leadError.message);
+    saved = !leadError;
+  } catch (error) {
+    console.error("[sendMarketingLead] save", error);
+  }
+
   const to =
     process.env.CONTACT_EMAIL?.trim() || MARKETING_LEAD_EMAIL;
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM?.trim();
   if (!apiKey || !from) {
+    if (saved) return { ok: true };
     return {
       ok: false,
       error: "Poruka trenutno ne može da se pošalje. Pišite nam emailom.",
@@ -78,14 +93,14 @@ export const sendMarketingLead = async (
       subject: `BezPoziva upit — ${salon}`,
       text: body,
     });
-    if (error) {
+    if (error && !saved) {
       return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
     }
 
     // Marketing host only (/site/kontakt). Salon clones never call this action
     // for their own leads — booking Telegram stays gated by canonical workspace.
     after(() =>
-      notifyAdminTelegram(
+      notifyOperatorTelegram(
         formatMarketingLeadTelegram({
           name,
           salon,
@@ -98,6 +113,7 @@ export const sendMarketingLead = async (
 
     return { ok: true };
   } catch {
+    if (saved) return { ok: true };
     return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
   }
 };

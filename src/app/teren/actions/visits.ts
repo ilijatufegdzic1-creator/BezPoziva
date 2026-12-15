@@ -83,13 +83,14 @@ export const loginField = async (password: string): Promise<FieldLoginResult> =>
   if (!(await consumeRateLimit("field-login", 10, 15 * 60))) {
     return { ok: false, error: RATE_LIMITED_MESSAGE };
   }
+  // No built-in passwords: an unset variable means that role cannot log in.
   const fieldPassword = process.env.FIELD_PASSWORD?.trim() ?? "";
-  const ownerPassword = process.env.OWNER_PASSWORD?.trim() || "sef";
+  const ownerPassword = process.env.OWNER_PASSWORD?.trim() ?? "";
   const entered = password.trim();
   const role: FieldRole | null =
     fieldPassword && safeEqual(entered, fieldPassword)
       ? "worker"
-      : safeEqual(entered, ownerPassword)
+      : ownerPassword && safeEqual(entered, ownerPassword)
         ? "owner"
         : null;
   if (!role) {
@@ -112,13 +113,15 @@ export const listFieldWorkers = async (): Promise<FieldWorker[]> => {
   await requireFieldRole("worker");
   const { data, error } = await createAdminClient()
     .from("field_workers")
-    .select("id, name, sort_order")
+    .select("id, name, sort_order, active")
     .order("sort_order", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((item) => ({
-    id: item.id as string,
-    name: item.name as string,
-  }));
+  return (data ?? [])
+    .filter((item) => item.active !== false)
+    .map((item) => ({
+      id: item.id as string,
+      name: item.name as string,
+    }));
 };
 
 const loadWorkersById = async () => {
@@ -163,10 +166,23 @@ export const getFieldWorkerPage = async (workerId: string) => {
 
 export const getFieldOwnerLists = async () => {
   await requireFieldRole("owner");
-  const visits = await listVisits();
+  const [visits, accounts] = await Promise.all([
+    listVisits(),
+    createAdminClient()
+      .from("salon_accounts")
+      .select("workspace_id, source_visit_id")
+      .not("source_visit_id", "is", null),
+  ]);
+  if (accounts.error) throw new Error(accounts.error.message);
+  /** Visit id -> the salon that was made from it. */
+  const salonByVisit: Record<string, string> = {};
+  for (const row of accounts.data ?? []) {
+    salonByVisit[row.source_visit_id as string] = row.workspace_id as string;
+  }
   return {
     purchased: visits.filter((item) => item.purchased),
     cards: visits.filter((item) => !item.purchased),
+    salonByVisit,
   };
 };
 

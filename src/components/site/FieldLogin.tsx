@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ButtonSpinner } from "@/components/BusyButton";
 import { useRouter } from "next/navigation";
-import { loginField } from "@/app/teren/actions";
+import { loginField } from "@/app/teren/actions/visits";
 
 export function FieldLogin() {
   const router = useRouter();
