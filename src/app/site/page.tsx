@@ -2,16 +2,16 @@ import Image from "next/image";
 import { ArrowIcon } from "@/components/site/ArrowIcon";
 import { FaqItem } from "@/components/site/FaqItem";
 import { HeroSection } from "@/components/site/HeroSection";
-import { FeatureCollage } from "@/components/site/FeatureCollage";
+import { CompareSection } from "@/components/site/CompareSection";
+import { FeaturesSection } from "@/components/site/FeaturesSection";
 import { Reveal } from "@/components/site/Reveal";
 import { SiteFinalCta } from "@/components/site/SiteFinalCta";
+import { StepsSection } from "@/components/site/StepsSection";
 import { SitePricing } from "@/components/site/SitePricing";
 import { WaveLine } from "@/components/site/WaveLine";
 import {
   MARKETING_DEMOS,
   MARKETING_FAQ,
-  MARKETING_FEATURES,
-  MARKETING_HOW,
 } from "@/lib/marketing";
 
 const demoButton =
@@ -22,104 +22,10 @@ export default function SiteHomePage() {
     <>
       <main>
         <HeroSection />
-        <div className="mx-auto w-full max-w-5xl px-5 pb-12 md:pb-16">
-        <section id="delatnosti" className="scroll-mt-24">
-          <div className="space-y-6 md:space-y-8">
-            {MARKETING_HOW.map((item, index) => {
-              const Heading = index === 0 ? "h2" : "h3";
-              const wide = Boolean(item.points);
-              const flipped = !wide && index % 2 === 1;
-              return (
-                <Reveal key={item.q} delay={index === 0 ? 0 : 80}>
-                  <div className="site-card grid gap-4 rounded-3xl border border-accent-muted/40 bg-white/45 p-5 shadow-[0_10px_30px_rgba(85,38,61,0.08)] sm:p-7 md:grid-cols-5 md:items-center md:gap-8">
-                    <div
-                      className={
-                        wide
-                          ? "md:col-span-5"
-                          : flipped
-                            ? "md:order-2 md:col-span-2 md:text-right"
-                            : "md:col-span-2"
-                      }
-                    >
-                      <Heading className="font-display text-3xl font-bold leading-tight text-accent md:text-4xl">
-                        {item.q}
-                      </Heading>
-                    </div>
-                    <div
-                      className={`border-l-4 border-accent py-1 pl-5 text-foreground ${
-                        wide
-                          ? "md:col-span-5"
-                          : flipped
-                            ? "md:col-span-3 md:border-l-0 md:border-r-4 md:pl-0 md:pr-5 md:text-right"
-                            : "md:col-span-3"
-                      }`}
-                    >
-                      <p className="text-base leading-relaxed">{item.a}</p>
-                      {item.points ? (
-                        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-                          {item.points.map((point) => (
-                            <li
-                              key={point.text}
-                              className={`flex gap-3 rounded-xl border border-accent-muted/40 p-3 text-base leading-relaxed ${
-                                point.wide ? "sm:col-span-2" : ""
-                              }`}
-                            >
-                              <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                              <span>{point.text}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  </div>
-                </Reveal>
-              );
-            })}
-          </div>
-        </section>
-
-        <WaveLine className="mt-10" />
-
-        <section id="funkcije" className="mt-10 scroll-mt-24">
-          <Reveal>
-            <h2 className="font-display text-3xl font-bold text-accent md:text-4xl">Funkcije</h2>
-          </Reveal>
-          <div className="mt-10 space-y-16">
-            {MARKETING_FEATURES.map((item, index) => {
-              const imageRight = index % 2 === 0;
-              return (
-                <Reveal key={item.title}>
-                  <article className="grid items-center gap-8 md:grid-cols-2">
-                    <div className={imageRight ? undefined : "md:order-2"}>
-                      <h3 className="font-display text-2xl font-bold text-accent md:text-3xl">{item.title}</h3>
-                      {item.items ? (
-                        <ul className="mt-4 max-w-md space-y-4">
-                          {item.items.map((sub) => (
-                            <li key={sub.title}>
-                              <h4 className="text-base font-semibold">{sub.title}</h4>
-                              <p className="mt-1 text-base leading-relaxed">
-                                {sub.body}
-                              </p>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="mt-3 max-w-md text-base leading-relaxed">
-                          {item.body}
-                        </p>
-                      )}
-                    </div>
-                    <FeatureCollage layout={item.layout} images={item.images} />
-                  </article>
-                </Reveal>
-              );
-            })}
-          </div>
-        </section>
-
-        <WaveLine className="mt-10" />
-
-        <section id="demo" className="mt-10 scroll-mt-24">
+        <CompareSection />
+        <FeaturesSection />
+        <div className="mx-auto w-full max-w-5xl px-5 pb-4">
+        <section id="demo" className="scroll-mt-24">
           <Reveal>
             <h2 className="font-display text-3xl font-bold text-accent md:text-4xl">Živi demo</h2>
             <p className="mt-2 max-w-xl text-sm">
@@ -162,9 +68,10 @@ export default function SiteHomePage() {
           </div>
         </section>
 
-        <WaveLine className="mt-10" />
-
-        <section id="cene" className="mt-10 scroll-mt-24">
+        </div>
+        <StepsSection />
+        <div className="mx-auto w-full max-w-5xl px-5 pb-12 md:pb-16">
+        <section id="cene" className="scroll-mt-24">
           <Reveal>
             <h2 className="font-display text-3xl font-bold text-accent md:text-4xl">Cene</h2>
             <p className="mt-2 max-w-xl text-sm">

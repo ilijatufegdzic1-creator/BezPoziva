@@ -45,8 +45,6 @@ export const MARKETING_NAV = [
 export const MARKETING_FOOTER_TAGLINE =
   "Sajt sa online zakazivanjem za salone koji rade po terminima.";
 
-export const MARKETING_YOUTUBE_ID = "";
-
 export const LEAD_FIELD_LIMITS = {
   name: 80,
   salon: 120,
@@ -89,174 +87,169 @@ export const MARKETING_INDUSTRIES = [
 
 export type MarketingIndustryId = (typeof MARKETING_INDUSTRIES)[number]["id"];
 
-export const MARKETING_HOW: {
-  q: string;
-  a: string;
-  points?: { text: string; wide?: boolean }[];
-}[] = [
-  {
-    q: "Kako radi?",
-    a: "Prosto, skida Vam ceo posao oko zakazivanja sa glave. I Vama, gazdi, i pre svega Vašim klijentima. Nema više dopisivanja na tri aplikacije, „javiću se kad stignem“ i propuštenih poziva dok radite.",
-  },
-  {
-    q: "Dobro, a zašto bi mi to trebalo?",
-    a: "Zato što klijenti danas hoće sve zdravo za gotovo. Ne žele da zovu, da čekaju odgovor na Instagramu ili da pogađaju kad ste slobodni. Hoće da vide slobodan termin i da ga rezervišu u par klikova, makar u ponoć iz kreveta. Ko im to pruži, kod njega i dolaze.",
-  },
-  {
-    q: "Znam, ali kako to da izvedem?",
-    a: "Tu uskačemo mi. Ne morate ništa da znate o sajtovima. Pošaljete nam usluge, cene i ko kad radi, a mi za 1–2 dana napravimo sajt i sve podesimo. Vi samo podelite link klijentima.",
-  },
-  {
-    q: "Zašto baš kod nas?",
-    a: "Zato što ovo nije šablon sajt sa formom „ostavite broj, javićemo se“. Dobijate pravi sistem za termine:",
-    points: [
-      {
-        text: "Klijent vidi samo stvarno slobodne termine, po zaposlenom i trajanju usluge, pa nema sudara.",
-      },
-      {
-        text: "Poruka Vam stiže na telefon čim neko pošalje zahtev, a klijentu email kad potvrdite.",
-      },
-      {
-        text: "Statistika na dlanu: rezervacije i zarada po danima, za poslednjih 7 dana, za bilo koji period ili za jedan dan. Vidite koja usluga se najviše traži, koliko zarađuje svaki zaposleni i koliko klijenata stvarno dođe. Više ne gađate napamet, već znate šta radi, a šta ne.",
-        wide: true,
-      },
-      {
-        text: "Uveče Vam stigne pregled dana: ko je došao, ko nije i koliko ste zaradili.",
-      },
-      {
-        text: "Promocije, boje, fontove i slike menjate sami, kad god poželite, bez programera.",
-      },
-      {
-        text: "Klijentima ne trebaju aplikacija ni nalog, sve radi sa svakog telefona.",
-      },
-      {
-        text: "Nema ugovora, a u prvih 30 dana, ukoliko niste zadovoljni, Vam vraćamo novac.",
-      },
-    ],
-  },
-  {
-    q: "A kome sve pravite sajtove?",
-    a: "Svakome ko radi po terminima. Frizerima, kozmetičarima, salonima za nokte, šminku, masažu i spa centrima. Usluge i izgled podesimo baš po Vašem salonu. Ne vidite svoju delatnost? Javite se, verovatno može i za Vas.",
-  },
-];
+export const MARKETING_COMPARE = {
+  title: "Telefon zvoni dok radite. Ne mora.",
+  beforeLabel: "Do sada",
+  afterLabel: "Sa BezPoziva",
+  rows: [
+    {
+      before: "Telefon zvoni dok Vam je klijent u stolici.",
+      after: "Klijent sam vidi slobodne termine i zakaže, makar u ponoć iz kreveta.",
+    },
+    {
+      before: "Poruke stižu na Instagram, Viber i SMS, pa ko se čega seti.",
+      after: "Svi zahtevi su na jednom mestu. Jedan dodir i potvrđeno.",
+    },
+    {
+      before: "Klijent ode kod onog ko se prvi javi.",
+      after: "Vi radite na miru, a kalendar se puni.",
+    },
+  ],
+} as const;
 
-export type MarketingFeatureLayout = "phone" | "admin" | "look" | "review";
+export const MARKETING_FEATURES_INTRO = {
+  eyebrow: "Funkcije",
+  title: "Sve što Vam treba za termine, na jednom mestu",
+  lead: "Vaši klijenti dobijaju jednostavno zakazivanje, a Vi pregled nad svakim terminom.",
+} as const;
 
-export type MarketingFeatureImage = {
-  src: string;
-  alt: string;
-};
+export type MarketingFeatureId = "zakazivanje" | "zahtevi" | "raspored" | "statistika";
 
-export const MARKETING_FEATURES: {
+export const MARKETING_FEATURES: readonly {
+  id: MarketingFeatureId;
+  eyebrow: string;
   title: string;
-  layout: MarketingFeatureLayout;
-  images: MarketingFeatureImage[];
-  body?: string;
-  items?: { title: string; body: string }[];
+  body: string;
+  points: readonly string[];
 }[] = [
   {
-    title: "Sve preko telefona",
-    layout: "phone",
-    images: [
-      {
-        src: "/site/features/sve-sa-telefona.png",
-        alt: "Zakazivanje usluge sa telefona, Studio LUNA",
-      },
-      {
-        src: "/telegram-notice.png",
-        alt: "Telegram obaveštenje o novoj rezervaciji",
-      },
-    ],
-    items: [
-      {
-        title: "Zakazivanje 24/7",
-        body: "Usluga, zaposleni i termin sa telefona. Bez poziva i čekanja na liniji.",
-      },
-      {
-        title: "Poruka na telefon",
-        body: "Telegram obaveštenje čim stigne rezervacija, otkaz ili pomeranje.",
-      },
-      {
-        title: "Vi potvrđujete",
-        body: "Zahtev stigne u admin. Potvrdite — klijent dobije email. Nema iznenađenja u kalendaru.",
-      },
+    id: "zakazivanje",
+    eyebrow: "Za Vaše klijente",
+    title: "Zakazivanje za manje od minut",
+    body: "Klijent izabere uslugu, zaposlenog i termin sa svog telefona. Bez aplikacije, bez naloga i bez čekanja da se neko javi.",
+    points: [
+      "Nude se samo stvarno slobodni termini, pa nema sudara.",
+      "Može više usluga odjednom: trajanje i cena se saberu.",
+      "Klijent bira zaposlenog ili „Prvi slobodni“.",
     ],
   },
   {
-    title: "Sve sa admin stranice",
-    layout: "admin",
-    images: [
-      {
-        src: "/site/features/admin-kalendar.png",
-        alt: "Kalendar rezervisanih termina u adminu",
-      },
-      {
-        src: "/site/features/admin-usluge.png",
-        alt: "Zaposleni, tipovi i usluge u adminu",
-      },
-      {
-        src: "/site/features/promocija.png",
-        alt: "Jesenja akcija na sajtu salona",
-      },
-      {
-        src: "/site/features/admin-pending.png",
-        alt: "Rezervacije koje čekaju potvrdu u adminu",
-      },
-    ],
-    items: [
-      {
-        title: "Upravljanje iz admina",
-        body: "Usluge, zaposleni, smene i slobodni dani se podešavaju u adminu. Klijent može da spoji usluge, termini se nude samo kad neko radi.",
-      },
-      {
-        title: "Klijenti na jednom mestu",
-        body: "Lista iz rezervacija, pretraga, poslednji dolazak.",
-      },
-      {
-        title: "Promocije",
-        body: "Slika, tekst i nova cena. Vidi se odmah, nestaje kad istekne.",
-      },
+    id: "zahtevi",
+    eyebrow: "Za Vas",
+    title: "Svaki zahtev stiže Vama, a Vi odlučujete",
+    body: "Poruka stiže na telefon čim neko zakaže, otkaže ili zatraži drugi termin. Klijent dobija email tek kad Vi potvrdite.",
+    points: [
+      "Pre nego što potvrdite, termin možete da pomerite ili da mu promenite trajanje, u dva dodira.",
+      "Klijent u emailu dobija link preko kog sam otkazuje ili traži novi termin.",
+      "Obaveštenja stižu preko Telegrama, besplatne aplikacije koju Vam mi podesimo.",
     ],
   },
   {
-    title: "Izgled koji je Vaš",
-    layout: "look",
-    images: [
-      {
-        src: "/site/features/izgled-krem.png",
-        alt: "Isti sajt u krem izgledu",
-      },
-      {
-        src: "/site/features/izgled-admin.png",
-        alt: "Podešavanje boja, fontova i početne slike",
-      },
-      {
-        src: "/site/features/izgled-magenta.png",
-        alt: "Isti sajt u tamnom puder izgledu",
-      },
-      {
-        src: "/site/features/izgled-lavender.png",
-        alt: "Isti sajt u svetlo ljubičastom izgledu",
-      },
+    id: "raspored",
+    eyebrow: "Za Vas",
+    title: "Ceo dan pred Vama",
+    body: "Svi termini su u jednom kalendaru, kao lista ili kao raspored po satima. Svaki zaposleni ima svoju boju i svoju kolonu.",
+    points: [
+      "Termin pomerate prevlačenjem, mišem ili prstom.",
+      "Produžite ga ili skratite u koracima od 5 minuta.",
+      "Označite ko se nije pojavio.",
     ],
-    body: "Boje, fontovi, fotka i naziv. Menjate kad hoćete, bez programera.",
   },
   {
-    title: "Statistika i pregled dana",
-    layout: "review",
-    images: [
-      {
-        src: "/site/features/statistika.png",
-        alt: "Statistika rezervacija i zarade u adminu",
-      },
-      {
-        src: "/site/features/pregled-dana.png",
-        alt: "Večernji pregled dana na Telegramu",
-      },
+    id: "statistika",
+    eyebrow: "Za Vas",
+    title: "Znate koliko ste zaradili",
+    body: "Rezervacije i zarada za 7 dana, 30 dana ili bilo koji period. Vidite koja usluga se najviše traži i koliko klijenata stvarno dođe.",
+    points: [
+      "Brojke za ceo salon ili za svakog zaposlenog posebno.",
+      "Svako veče na telefon stiže pregled dana: ko je došao, ko nije i koliko ste zaradili.",
     ],
-    body: "Zarada i rezervacije po danima, najčešća usluga i ko nije došao, sve na jednom ekranu. A uveče pregled dana stiže pravo na telefon.",
   },
 ];
+
+export const MARKETING_SAMPLE_REVIEW = {
+  title: "Pregled dana — Studio LUNA",
+  rows: [
+    ["Završeno", "27"],
+    ["Nisu došli", "2"],
+    ["Čeka potvrdu", "3"],
+    ["Zarada", "76.300 RSD"],
+  ],
+  footer: "Sutra: 9 potvrđenih, prvi u 10:00",
+} as const;
+
+export type MarketingExtraId =
+  | "izgled"
+  | "promocije"
+  | "lojalnost"
+  | "klijenti"
+  | "o-nama"
+  | "zaposleni"
+  | "domen";
+
+export const MARKETING_EXTRAS_TITLE = "I još ovo dobijate";
+
+export const MARKETING_EXTRAS: readonly {
+  id: MarketingExtraId;
+  title: string;
+  body: string;
+}[] = [
+  {
+    id: "izgled",
+    title: "Izgled koji je Vaš",
+    body: "Boje, fontove i naslovnu sliku birate sami ili krenete od gotovog izgleda. Menjate kad hoćete, bez programera.",
+  },
+  {
+    id: "promocije",
+    title: "Promocije",
+    body: "Slika, tekst i nova cena, po želji samo određenim danima. Promocija se sama ugasi kad istekne.",
+  },
+  {
+    id: "lojalnost",
+    title: "Program lojalnosti",
+    body: "Klijenti skupljaju poene dolascima. Koliko poena treba i šta je nagrada, određujete Vi.",
+  },
+  {
+    id: "klijenti",
+    title: "Lista klijenata",
+    body: "Svi klijenti na jednom mestu: koliko puta su došli, kada su bili poslednji put i ko dugo nije dolazio.",
+  },
+  {
+    id: "o-nama",
+    title: "Stranica „O nama“",
+    body: "Galerija, tekst o salonu, tim sa fotografijama, radno vreme i telefon na jedan dodir.",
+  },
+  {
+    id: "zaposleni",
+    title: "Više zaposlenih",
+    body: "Svako ima svoje radno vreme i usluge koje radi. Neradne dane salona unesete jednom i ti termini se ne nude.",
+  },
+  {
+    id: "domen",
+    title: "Vaš domen",
+    body: "Sajt može da bude na Vašoj adresi, na primer mojsalon.rs.",
+  },
+];
+
+export const MARKETING_STEPS = {
+  eyebrow: "Kako do sajta",
+  title: "Od poruke do gotovog sajta za 1–2 dana",
+  lead: "Ne morate ništa da znate o sajtovima. Vi nam kažete šta radite, mi sve podesimo.",
+  items: [
+    {
+      title: "Pošaljete nam podatke",
+      body: "Usluge, cene, ko radi i kada. To je sve što nam treba.",
+    },
+    {
+      title: "Mi napravimo sajt",
+      body: "Za 1–2 dana sve je podešeno: usluge, zaposleni, izgled i obaveštenja na Vašem telefonu.",
+    },
+    {
+      title: "Podelite link",
+      body: "Stavite ga na Instagram i pošaljite klijentima. Oni zakazuju, Vi potvrđujete.",
+    },
+  ],
+} as const;
 
 export const MARKETING_DEMOS = [
   {
