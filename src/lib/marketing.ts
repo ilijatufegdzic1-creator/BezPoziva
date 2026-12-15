@@ -53,6 +53,14 @@ export const LEAD_FIELD_LIMITS = {
   message: 2000,
 } as const;
 
+/** Names of the clicks reported to analytics; they appear as written in the dashboard. */
+export const MARKETING_CTA_EVENT = "Zatraži sajt";
+
+export const MARKETING_QUICK_CONTACT = {
+  title: "Brže Vam je porukom ili pozivom?",
+  event: "Brzi kontakt",
+} as const;
+
 export const MARKETING_HERO = {
   eyebrow: "Za salone koji rade po terminima",
   title: "Sajt za Vaš salon na kome klijenti sami zakazuju",
@@ -276,6 +284,7 @@ export const MARKETING_DEMO_INTRO = {
   eyebrow: "Demo",
   title: "Probajte sami, odmah",
   lead: "Zakažite termin kao klijent, pa uđite u admin i potvrdite ga. Lozinka za admin piše na stranici za prijavu.",
+  event: "Demo otvoren",
   clientCta: "Otvori kao klijent",
   adminCta: "Otvori admin",
 } as const;
@@ -390,4 +399,5 @@ export const MARKETING_CONTACT = {
     "Za 48h sajt je gotov i možete da podelite link.",
   ],
   sent: "Stiglo je. Javljamo se uskoro.",
+  sentLead: "Javljamo Vam se telefonom ili porukom u najkraćem roku. U međuvremenu možete da isprobate demo.",
 } as const;

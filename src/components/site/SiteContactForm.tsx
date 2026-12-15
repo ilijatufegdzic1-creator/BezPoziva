@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { sendMarketingLead, type ContactState } from "@/app/site/actions";
 import { ArrowIcon } from "@/components/site/ArrowIcon";
 import { CheckIcon } from "@/components/site/CheckIcon";
@@ -18,8 +19,16 @@ export function SiteContactForm() {
     sendMarketingLead,
     null as ContactState,
   );
+  const router = useRouter();
+  const pathname = usePathname();
+  const sent = state?.ok === true;
 
-  if (state?.ok) {
+  // The thank-you page is what analytics counts as a sent enquiry.
+  useEffect(() => {
+    if (sent) router.replace(`${pathname.replace(/\/$/, "")}/hvala`);
+  }, [sent, router, pathname]);
+
+  if (sent) {
     return (
       <p role="status" className="flex items-center gap-3 text-lg font-semibold">
         <CheckIcon className="h-7 w-7 text-accent" />

@@ -1,6 +1,11 @@
 import { Section } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
-import { MARKETING_FAQ, MARKETING_FAQ_LEAD, MARKETING_FAQ_TITLE } from "@/lib/marketing";
+import {
+  MARKETING_CTA_EVENT,
+  MARKETING_FAQ,
+  MARKETING_FAQ_LEAD,
+  MARKETING_FAQ_TITLE,
+} from "@/lib/marketing";
 
 /** Questions an owner asks before ordering. Native disclosure, so it opens without scripts. */
 export function FaqSection() {
@@ -10,13 +15,19 @@ export function FaqSection() {
         <div className="site-rise">
           <h2 className="site-h2">{MARKETING_FAQ_TITLE}</h2>
           <p className="site-lead mt-4 text-foreground/85">{MARKETING_FAQ_LEAD}</p>
-          <SiteButton href="/kontakt" variant="secondary" className="mt-6">
+          <SiteButton
+            href="/kontakt"
+            variant="secondary"
+            className="mt-6"
+            event={MARKETING_CTA_EVENT}
+            where="pitanja"
+          >
             Pišite nam
           </SiteButton>
         </div>
         <div className="site-rise border-t border-accent-muted/45">
           {MARKETING_FAQ.map((item) => (
-            <details key={item.q} className="group border-b border-accent-muted/45">
+            <details key={item.q} className="site-faq group border-b border-accent-muted/45">
               <summary className="site-focus flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <span

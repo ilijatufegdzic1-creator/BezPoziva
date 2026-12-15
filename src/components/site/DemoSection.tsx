@@ -14,7 +14,7 @@ export function DemoSection() {
       />
       <ul className="mt-10 grid gap-4 md:mt-14 md:grid-cols-2 md:gap-6">
         {MARKETING_DEMOS.map((demo) => (
-          <li key={demo.title} className="site-panel site-rise overflow-hidden">
+          <li key={demo.title} className="site-panel site-lift site-rise overflow-hidden">
             <div className="relative aspect-[16/9] w-full">
               <Image
                 src={demo.image}
@@ -28,11 +28,21 @@ export function DemoSection() {
               <h3 className="site-h3">{demo.title}</h3>
               <p className="site-body mt-1 text-foreground/85">{demo.body}</p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <SiteButton href={demo.href} arrow>
+                <SiteButton
+                  href={demo.href}
+                  arrow
+                  event={MARKETING_DEMO_INTRO.event}
+                  where={`${demo.title}, klijent`}
+                >
                   {MARKETING_DEMO_INTRO.clientCta}
                   <span className="sr-only">: {demo.title}</span>
                 </SiteButton>
-                <SiteButton href={`${demo.href.replace(/\/$/, "")}/admin`} variant="secondary">
+                <SiteButton
+                  href={`${demo.href.replace(/\/$/, "")}/admin`}
+                  variant="secondary"
+                  event={MARKETING_DEMO_INTRO.event}
+                  where={`${demo.title}, admin`}
+                >
                   {MARKETING_DEMO_INTRO.adminCta}
                   <span className="sr-only">: {demo.title}</span>
                 </SiteButton>

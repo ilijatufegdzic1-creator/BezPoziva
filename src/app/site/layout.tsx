@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { marketingBody, marketingHeading } from "@/app/site/marketing-fonts";
+import { SiteAnalytics } from "@/components/site/SiteAnalytics";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteNav } from "@/components/site/SiteNav";
 import { BRAND_NAME, MARKETING_SITE_URL, marketingTheme } from "@/lib/marketing";
@@ -52,6 +53,7 @@ export default function SiteLayout({
       <SiteNav />
       <div className="flex flex-1 flex-col overflow-x-clip">{children}</div>
       <SiteFooter />
+      <SiteAnalytics />
     </div>
   );
 }

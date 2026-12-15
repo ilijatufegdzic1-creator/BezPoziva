@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { SITE_CONTAINER } from "@/components/site/Section";
 import { Wave } from "@/components/site/Wave";
+import { QuickContact } from "@/components/site/QuickContact";
 import { SiteContactForm } from "@/components/site/SiteContactForm";
 import { BRAND_NAME, MARKETING_CONTACT, MARKETING_HERO } from "@/lib/marketing";
 
@@ -24,8 +25,6 @@ export const metadata: Metadata = {
 };
 
 export default function KontaktPage() {
-  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim();
-
   return (
     <main className="flex-1">
       <div
@@ -35,6 +34,7 @@ export default function KontaktPage() {
           <p className="site-eyebrow text-muted">{MARKETING_CONTACT.eyebrow}</p>
           <h1 className="site-h2 font-display mt-3 max-w-xl">{MARKETING_CONTACT.title}</h1>
           <p className="site-lead mt-4 max-w-xl text-foreground/85">{MARKETING_CONTACT.lead}</p>
+          <QuickContact where="kontakt" className="mt-8" />
         </div>
 
         <div className="site-panel self-start p-6 md:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -66,17 +66,6 @@ export default function KontaktPage() {
             ))}
           </ul>
 
-          {phone ? (
-            <p className="site-body mt-8">
-              Više volite da pozovete?{" "}
-              <a
-                className="site-focus font-semibold underline underline-offset-4"
-                href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-              >
-                {phone}
-              </a>
-            </p>
-          ) : null}
         </div>
       </div>
       <div className="site-tone-plum">

@@ -4,6 +4,7 @@ import { IndustryIcon } from "@/components/site/IndustryIcon";
 import { SITE_CONTAINER } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
 import {
+  MARKETING_CTA_EVENT,
   MARKETING_HERO,
   MARKETING_INDUSTRIES,
   MARKETING_INDUSTRIES_TITLE,
@@ -22,7 +23,7 @@ export function HeroSection() {
           </h1>
           <p className="site-lead mt-5 max-w-xl text-foreground/85">{MARKETING_HERO.lead}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <SiteButton href="/kontakt" size="lg" arrow>
+            <SiteButton href="/kontakt" size="lg" arrow event={MARKETING_CTA_EVENT} where="hero">
               {MARKETING_HERO.primaryCta}
             </SiteButton>
             <SiteButton href="#demo" size="lg" variant="secondary">

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cache } from "react";
 import { ImageResponse } from "next/og";
-import { BRAND_NAME, marketingTheme } from "@/lib/marketing";
+import { MARKETING_HERO, marketingTheme } from "@/lib/marketing";
 
 export const ICON_SIZE = { width: 48, height: 48 };
 export const APPLE_ICON_SIZE = { width: 180, height: 180 };
@@ -46,9 +46,17 @@ export const brandIconImage = async (size: number) => {
   );
 };
 
+const loadSharePhone = cache(async () => {
+  const data = await readFile(
+    join(process.cwd(), "src/components/site/shots/klijent-usluge.png"),
+  );
+  return `data:image/png;base64,${data.toString("base64")}`;
+});
+
+/** The picture shown when a link to the site is shared: headline, promises, the booking screen. */
 export const brandShareImage = async () => {
-  const font = await loadFraunces();
-  const { background, accent, muted } = marketingTheme;
+  const [font, phone] = await Promise.all([loadFraunces(), loadSharePhone()]);
+  const { background, accent, foreground, muted, glow, surface } = marketingTheme;
 
   return new ImageResponse(
     (
@@ -57,39 +65,72 @@ export const brandShareImage = async () => {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "80px 72px",
           background,
+          fontFamily: "Fraunces",
+          fontWeight: 800,
         }}
       >
         <div
           style={{
             display: "flex",
-            fontFamily: "Fraunces",
-            fontSize: 80,
-            fontWeight: 800,
-            letterSpacing: -2,
-            lineHeight: 1.05,
-            color: accent,
+            flexDirection: "column",
+            justifyContent: "space-between",
+            width: 760,
+            padding: "64px 0 64px 72px",
           }}
         >
-          {BRAND_NAME}.rs
+          <div style={{ display: "flex", fontSize: 40, letterSpacing: -1, color: foreground }}>
+            Bez<span style={{ color: accent }}>Poziva</span>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              fontSize: 70,
+              lineHeight: 1.06,
+              letterSpacing: -2,
+              color: foreground,
+            }}
+          >
+            {MARKETING_HERO.title}
+          </div>
+          <div style={{ display: "flex", fontSize: 25, color: muted }}>
+            {MARKETING_HERO.assurances.join("  ·  ")}
+          </div>
         </div>
         <div
           style={{
             display: "flex",
-            marginTop: 22,
-            fontFamily: "Fraunces",
-            fontSize: 32,
-            fontWeight: 800,
-            color: muted,
-            textAlign: "center",
             justifyContent: "center",
+            width: 440,
+            height: "100%",
           }}
         >
-          Olakšajte zakazivanje Vama i Vašim klijentima
+          <div
+            style={{
+              position: "absolute",
+              top: 96,
+              left: 45,
+              width: 350,
+              height: 600,
+              borderRadius: 56,
+              background: glow,
+            }}
+          />
+          <div
+            style={{
+              display: "flex",
+              marginTop: 56,
+              width: 300,
+              height: 640,
+              border: `11px solid ${surface}`,
+              borderRadius: 50,
+              overflow: "hidden",
+              background: surface,
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+            <img src={phone} width={278} height={603} style={{ borderRadius: 38 }} />
+          </div>
         </div>
       </div>
     ),

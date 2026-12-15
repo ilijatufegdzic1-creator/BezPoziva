@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { SiteButton } from "@/components/site/SiteButton";
 import { SiteLink } from "@/components/site/SiteLink";
-import { MARKETING_NAV } from "@/lib/marketing";
+import { MARKETING_CTA_EVENT, MARKETING_NAV } from "@/lib/marketing";
 
 export function SiteNav() {
   const [open, setOpen] = useState(false);
@@ -49,6 +49,8 @@ export function SiteNav() {
           size="sm"
           className="ml-auto md:ml-4"
           onClick={() => setOpen(false)}
+          event={MARKETING_CTA_EVENT}
+          where="meni"
         >
           Zatraži sajt
         </SiteButton>

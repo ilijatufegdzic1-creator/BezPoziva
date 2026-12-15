@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { Section, SectionHeading } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
-import { MARKETING_HERO, MARKETING_PRICING } from "@/lib/marketing";
+import { MARKETING_CTA_EVENT, MARKETING_HERO, MARKETING_PRICING } from "@/lib/marketing";
 import {
   OFFER_DOMAIN_NOTE,
   OFFER_MONTHLY_PRICE,
@@ -66,13 +66,17 @@ export function PricingSection() {
 
       <div className="site-panel mt-6 grid overflow-hidden lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="site-on-dark flex flex-col bg-surface p-7 text-background md:p-10">
-          <p className="flex items-baseline gap-2" aria-live="polite">
+          <p
+            key={yearly ? "y-price" : "m-price"}
+            aria-live="polite"
+            className="site-swap flex items-baseline gap-2"
+          >
             <span className="font-display text-6xl font-semibold leading-none">
               {yearly ? OFFER_YEARLY_PRICE : OFFER_MONTHLY_PRICE}
             </span>
             <span className="text-lg text-background/80">{yearly ? "godišnje" : "mesečno"}</span>
           </p>
-          <p className="site-body mt-4">
+          <p key={yearly ? "y-setup" : "m-setup"} className="site-swap site-body mt-4">
             {yearly ? (
               <>
                 Izrada sajta je gratis{" "}
@@ -82,7 +86,10 @@ export function PricingSection() {
               <>+ {OFFER_SETUP_PRICE} izrada sajta, jednom</>
             )}
           </p>
-          <p className="site-body mt-6 rounded-2xl bg-background/10 px-4 py-3">
+          <p
+            key={yearly ? "y-year" : "m-year"}
+            className="site-swap site-body mt-6 rounded-2xl bg-background/10 px-4 py-3"
+          >
             Prva godina:{" "}
             <strong className="font-semibold">
               {yearly ? FIRST_YEAR_YEARLY : FIRST_YEAR_MONTHLY} €
@@ -92,7 +99,14 @@ export function PricingSection() {
             ) : null}
           </p>
           <div className="mt-8 lg:mt-auto lg:pt-10">
-            <SiteButton href="/kontakt" size="lg" arrow className="w-full sm:w-auto">
+            <SiteButton
+              href="/kontakt"
+              size="lg"
+              arrow
+              className="w-full sm:w-auto"
+              event={MARKETING_CTA_EVENT}
+              where={yearly ? "cene, godišnje" : "cene, mesečno"}
+            >
               {MARKETING_HERO.primaryCta}
             </SiteButton>
             <p className="mt-4 text-base text-background/80">{MARKETING_PRICING.refund}</p>

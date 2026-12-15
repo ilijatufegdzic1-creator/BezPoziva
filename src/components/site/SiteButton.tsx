@@ -19,7 +19,10 @@ const SIZES: Record<Size, string> = {
   lg: "min-h-14 px-8 text-lg",
 };
 
-/** The one button of the marketing site. `href` is a site path, "#id" or a full URL. */
+/**
+ * The one button of the marketing site. `href` is a site path, "#id" or a full
+ * URL. `event` (with `where`) reports the click to analytics.
+ */
 export function SiteButton({
   href,
   children,
@@ -28,6 +31,8 @@ export function SiteButton({
   arrow = false,
   className,
   onClick,
+  event,
+  where,
 }: {
   href: string;
   children: ReactNode;
@@ -36,6 +41,8 @@ export function SiteButton({
   arrow?: boolean;
   className?: string;
   onClick?: () => void;
+  event?: string;
+  where?: string;
 }) {
   const classes = `site-focus group inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 ${VARIANTS[variant]} ${SIZES[size]} ${className ?? ""}`;
   const content = (
@@ -45,16 +52,18 @@ export function SiteButton({
     </>
   );
 
-  if (/^(https?:|tel:|mailto:)/.test(href)) {
+  const tracking = event ? { "data-track": event, "data-track-where": where } : {};
+
+  if (/^(https?:|tel:|mailto:|viber:)/.test(href)) {
     return (
-      <a href={href} className={classes} onClick={onClick}>
+      <a href={href} className={classes} onClick={onClick} {...tracking}>
         {content}
       </a>
     );
   }
 
   return (
-    <SiteLink href={href} className={classes} onClick={onClick}>
+    <SiteLink href={href} className={classes} onClick={onClick} {...tracking}>
       {content}
     </SiteLink>
   );

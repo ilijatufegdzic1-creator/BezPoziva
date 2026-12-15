@@ -38,7 +38,7 @@ export function CompareSection() {
           <ul className="site-body mt-5 space-y-4 font-medium">
             {MARKETING_COMPARE.rows.map((row) => (
               <li key={row.after} className="flex gap-3">
-                <CheckIcon className="mt-0.5 h-5 w-5 text-accent" />
+                <CheckIcon className="site-pop mt-0.5 h-5 w-5 text-accent" />
                 {row.after}
               </li>
             ))}

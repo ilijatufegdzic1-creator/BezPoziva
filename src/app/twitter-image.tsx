@@ -2,7 +2,7 @@ import { OG_SIZE, brandShareImage } from "@/lib/brand-images";
 
 export const runtime = "nodejs";
 export const alt =
-  "BezPoziva.rs - Olakšajte zakazivanje Vama i Vašim klijentima";
+  "BezPoziva: sajt za Vaš salon na kome klijenti sami zakazuju";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

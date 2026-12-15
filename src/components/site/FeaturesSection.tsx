@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { MessageCard } from "@/components/site/MessageCard";
@@ -137,7 +137,7 @@ const EXTRA_VISUALS: Partial<Record<MarketingExtraId, ReactNode>> = {
         <p className="mt-2 text-lg font-semibold">Manikir gel lak</p>
         <p className="mt-1 flex items-baseline gap-3">
           <span className="font-display text-3xl font-semibold text-accent">2.000 RSD</span>
-          <span className="text-base text-background/60 line-through">2.500</span>
+          <span className="site-strike text-base text-background/60 line-through">2.500</span>
         </p>
         <p className="mt-3 text-sm text-background/70">Ponedeljak–sreda · važi do 31. marta</p>
       </div>
@@ -150,8 +150,11 @@ const EXTRA_VISUALS: Partial<Record<MarketingExtraId, ReactNode>> = {
           {[true, true, true, false, false].map((filled, index) => (
             <span
               key={index}
+              style={{ "--i": index } as CSSProperties}
               className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                filled ? "bg-accent text-on-accent" : "border-2 border-dashed border-muted/50"
+                filled
+                  ? "site-pop bg-accent text-on-accent"
+                  : "border-2 border-dashed border-muted/50"
               }`}
             >
               {filled ? (
@@ -276,7 +279,7 @@ export function FeaturesSection() {
           {MARKETING_EXTRAS.map((extra) => (
             <li
               key={extra.id}
-              className={`site-panel site-rise flex flex-col overflow-hidden ${EXTRA_SPAN[extra.id]}`}
+              className={`site-panel site-rise site-view flex flex-col overflow-hidden ${EXTRA_SPAN[extra.id]}`}
             >
               <div className="px-6 pt-6 md:px-7 md:pt-7">
                 <h4 className="site-h3">{extra.title}</h4>

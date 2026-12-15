@@ -1,6 +1,6 @@
 import { Section, SectionHeading } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
-import { MARKETING_HERO, MARKETING_STEPS } from "@/lib/marketing";
+import { MARKETING_CTA_EVENT, MARKETING_HERO, MARKETING_STEPS } from "@/lib/marketing";
 
 /** How an owner gets the site: three steps and the way to start. */
 export function StepsSection() {
@@ -28,7 +28,7 @@ export function StepsSection() {
         ))}
       </ol>
       <div className="mt-10">
-        <SiteButton href="/kontakt" size="lg" arrow>
+        <SiteButton href="/kontakt" size="lg" arrow event={MARKETING_CTA_EVENT} where="kako do sajta">
           {MARKETING_HERO.primaryCta}
         </SiteButton>
       </div>
