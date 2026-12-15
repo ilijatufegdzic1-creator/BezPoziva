@@ -93,11 +93,14 @@ export function Stat({
   value,
   hint,
   tone = "plain",
+  compact = false,
 }: {
   label: string;
   value: string;
   hint?: string;
   tone?: Tone;
+  /** For a value longer than a number, such as a date. */
+  compact?: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-foreground/10 bg-white/55 p-4">
@@ -105,7 +108,9 @@ export function Stat({
         {label}
       </p>
       <p
-        className={`mt-1 font-display text-3xl font-bold tabular-nums ${
+        className={`mt-1 font-display font-bold tabular-nums ${
+          compact ? "text-xl leading-9" : "text-3xl"
+        } ${
           tone === "bad"
             ? "text-danger"
             : tone === "good"

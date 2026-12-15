@@ -1,7 +1,7 @@
 import { LeadsList } from "@/components/teren/LeadsList";
 import { PageHeader } from "@/components/teren/ui";
 import { toDateKey } from "@/lib/booking";
-import { formatDateKey } from "@/lib/business";
+import { formatDateKey, plural } from "@/lib/business";
 import { listLeads } from "@/lib/business-data";
 import { requireOwnerPage } from "@/lib/field-session";
 
@@ -23,7 +23,7 @@ export default async function UpitiPage() {
         title="Upiti"
         lead={
           fresh > 0
-            ? `${fresh} ${fresh === 1 ? "nov upit čeka" : "novih upita čeka"} odgovor.`
+            ? `${fresh} ${plural(fresh, "nov upit čeka", "nova upita čekaju", "novih upita čeka")} odgovor.`
             : "Poruke sa kontakt forme na sajtu."
         }
       />

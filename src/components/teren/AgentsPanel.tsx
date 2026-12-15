@@ -23,7 +23,7 @@ import {
   primaryButtonClass,
 } from "@/components/teren/ui";
 import { useAction } from "@/components/teren/use-action";
-import { formatDateKey, formatEur, parseEur } from "@/lib/business";
+import { formatDateKey, formatEur, parseEur, plural } from "@/lib/business";
 import type { Agent, Commission } from "@/lib/business-data";
 
 const smallButtonClass =
@@ -40,13 +40,15 @@ function AgentRow({ agent }: { agent: Agent }) {
             {agent.active ? null : <Badge>Neaktivan</Badge>}
           </p>
           <p className="mt-0.5 text-sm text-muted">
-            {agent.visits} obilazaka · {agent.purchasedVisits} kupilo ·{" "}
+            {agent.visits}{" "}
+            {plural(agent.visits, "obilazak", "obilaska", "obilazaka")} ·{" "}
+            {agent.purchasedVisits} kupilo ·{" "}
             {agent.salons > 0 ? (
               <Link
                 href={`/teren/saloni?agent=${agent.id}`}
                 className={linkClass}
               >
-                {agent.salons} {agent.salons === 1 ? "salon" : "salona"}
+                {agent.salons} {plural(agent.salons, "salon", "salona", "salona")}
               </Link>
             ) : (
               "0 salona"

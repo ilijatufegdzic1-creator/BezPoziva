@@ -13,6 +13,7 @@ import {
   type SalonStatus,
   formatDateKey,
   formatEur,
+  plural,
 } from "@/lib/business";
 import { listAgents, listSalons, type Salon } from "@/lib/business-data";
 import { requireOwnerPage } from "@/lib/field-session";
@@ -89,7 +90,7 @@ export default async function SaloniPage({
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
       <PageHeader
         title="Saloni"
-        lead={`${shown.length} ${shown.length === 1 ? "salon" : "salona"}, ${formatEur(
+        lead={`${shown.length} ${plural(shown.length, "salon", "salona", "salona")}, ${formatEur(
           shown
             .filter((salon) => salon.status === "active")
             .reduce((sum, salon) => sum + salon.monthlyRevenueEur, 0),
@@ -176,7 +177,13 @@ export default async function SaloniPage({
                   <span className="font-semibold text-foreground">
                     {salon.bookings30d}
                   </span>{" "}
-                  rezervacija za 30 dana
+                  {plural(
+                    salon.bookings30d,
+                    "rezervacija",
+                    "rezervacije",
+                    "rezervacija",
+                  )}{" "}
+                  za 30 dana
                 </p>
                 <p className="mt-0.5">
                   {salon.agentName ? `Agent: ${salon.agentName}` : "Bez agenta"}

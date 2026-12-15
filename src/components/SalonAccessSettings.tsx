@@ -55,7 +55,7 @@ export function SalonAccessSettings({
           <p className="font-medium">Lozinka za admin</p>
           <p className="text-sm text-muted">
             {saved
-              ? "Lozinka je promenjena. Na drugim uređajima važi nova."
+              ? "Lozinka je promenjena. Od sledeće prijave važi nova."
               : "Lozinka kojom se prijavljujete na ovu stranicu."}
           </p>
         </div>

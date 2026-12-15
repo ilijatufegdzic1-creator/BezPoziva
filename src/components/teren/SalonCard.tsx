@@ -969,6 +969,7 @@ export function SalonCard({
         <Stat
           label="Poslednja rezervacija"
           value={lastBookingLabel || "—"}
+          compact
         />
       </div>
       <Payments salon={salon} payments={payments} today={today} />

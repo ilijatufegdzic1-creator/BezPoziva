@@ -112,14 +112,27 @@ export const paymentState = (
   return days <= soonDays ? "soon" : "ok";
 };
 
+/**
+ * Serbian plural: 1 salon, 2 salona, 5 salona; 21 dan, 22 dana, 11 dana.
+ * `few` is the form for 2-4, `many` for 5 and up.
+ */
+export const plural = (count: number, one: string, few: string, many: string) => {
+  const n = Math.abs(Math.trunc(count)) % 100;
+  const last = n % 10;
+  if (n >= 11 && n <= 14) return many;
+  if (last === 1) return one;
+  return last >= 2 && last <= 4 ? few : many;
+};
+
+const days = (count: number) => `${count} ${plural(count, "dan", "dana", "dana")}`;
+
 export const paymentStateLabel = (paidUntil: string | null, today: string) => {
   if (!isDateKey(paidUntil)) return "Nije uneto";
-  const days = daysUntil(paidUntil, today);
-  if (days < -1) return `Kasni ${-days} dana`;
-  if (days === -1) return "Kasni 1 dan";
-  if (days === 0) return "Ističe danas";
-  if (days === 1) return "Ističe sutra";
-  return `Još ${days} dana`;
+  const left = daysUntil(paidUntil, today);
+  if (left < 0) return `Kasni ${days(-left)}`;
+  if (left === 0) return "Ističe danas";
+  if (left === 1) return "Ističe sutra";
+  return `Još ${days(left)}`;
 };
 
 export const commissionTotals = (

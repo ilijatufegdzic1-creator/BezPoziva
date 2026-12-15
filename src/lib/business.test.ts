@@ -9,6 +9,7 @@ import {
   monthlyRevenue,
   nextPaidUntil,
   parseEur,
+  plural,
   paymentState,
   paymentStateLabel,
 } from "@/lib/business";
@@ -112,6 +113,21 @@ describe("payment state", () => {
     expect(paymentStateLabel("2027-03-10", today)).toBe("Ističe danas");
     expect(paymentStateLabel("2027-03-11", today)).toBe("Ističe sutra");
     expect(paymentStateLabel("2027-03-20", today)).toBe("Još 10 dana");
+    expect(paymentStateLabel("2027-04-10", today)).toBe("Još 31 dan");
+    expect(paymentStateLabel("2027-02-17", today)).toBe("Kasni 21 dan");
+  });
+
+  it("picks the Serbian plural form", () => {
+    const visits = (n: number) => plural(n, "obilazak", "obilaska", "obilazaka");
+    expect(visits(1)).toBe("obilazak");
+    expect(visits(4)).toBe("obilaska");
+    expect(visits(5)).toBe("obilazaka");
+    expect(visits(0)).toBe("obilazaka");
+    expect(visits(11)).toBe("obilazaka");
+    expect(visits(12)).toBe("obilazaka");
+    expect(visits(21)).toBe("obilazak");
+    expect(visits(22)).toBe("obilaska");
+    expect(visits(112)).toBe("obilazaka");
   });
 
   it("formats a date for reading", () => {
