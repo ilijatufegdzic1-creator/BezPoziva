@@ -372,6 +372,107 @@ h3,
   box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.65);
 }
 
+/*
+ * Hero explainer: one booking told in four scenes of 4s. Without motion the
+ * first message stays on screen and the numbered steps carry the story.
+ */
+.site-flow-late {
+  opacity: 0;
+}
+
+.site-flow-tap {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-flow-card {
+    animation: site-flow-card 16s linear infinite backwards;
+    animation-delay: calc(var(--scene) * 4s);
+  }
+
+  .site-flow-tap {
+    animation: site-flow-tap 16s ease-out infinite backwards;
+    animation-delay: calc(var(--scene) * 4s);
+  }
+
+  .site-flow-confirm {
+    animation: site-flow-confirm 16s linear infinite backwards;
+    animation-delay: calc(var(--scene) * 4s);
+  }
+
+  .site-flow-step {
+    animation: site-flow-step 16s linear infinite;
+    animation-delay: calc(var(--scene) * 4s);
+  }
+
+  [data-paused="true"] .site-flow-card,
+  [data-paused="true"] .site-flow-tap,
+  [data-paused="true"] .site-flow-confirm,
+  [data-paused="true"] .site-flow-step {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes site-flow-card {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  3%,
+  22% {
+    opacity: 1;
+    transform: none;
+  }
+  25%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes site-flow-tap {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  13% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  19%,
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@keyframes site-flow-confirm {
+  0%,
+  13% {
+    background-color: transparent;
+    color: inherit;
+  }
+  14.5%,
+  100% {
+    background-color: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+@keyframes site-flow-step {
+  0%,
+  24.5% {
+    background-color: var(--accent);
+    color: var(--on-accent);
+  }
+  25%,
+  100% {
+    background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+    color: var(--foreground);
+  }
+}
+
 /* The wave from the old page dividers, kept as the one mark under a key phrase. */
 .site-mark {
   text-decoration: underline wavy var(--accent);
@@ -468,4 +569,3 @@ h3,
     translate: none;
   }
 }
-

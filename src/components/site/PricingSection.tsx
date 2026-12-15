@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon } from "@/components/site/HeroSection";
+import { CheckIcon } from "@/components/site/CheckIcon";
 import { Section, SectionHeading } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
 import { MARKETING_HERO, MARKETING_PRICING } from "@/lib/marketing";

@@ -74,6 +74,28 @@ export const MARKETING_SAMPLE_REQUEST = {
   ],
 } as const;
 
+export const MARKETING_FLOW = {
+  label:
+    "Primer jednog zakazivanja: klijent izabere uslugu i termin, Vama stigne poruka, potvrdite jednim dodirom i klijent dobije email.",
+  steps: ["Klijent zakaže", "Vama stiže poruka", "Vi potvrdite", "Klijent dobija email"],
+  pending: {
+    label: "Čeka potvrdu",
+    time: "11:30 – 13:30",
+    service: "Manikir gel lak + Pedikir",
+    client: "Jelena Marković · utorak, 22. decembar",
+    confirm: "Potvrdi",
+    cancel: "Otkaži",
+  },
+  email: {
+    title: "Studio LUNA: termin je potvrđen",
+    rows: [
+      ["Usluga", "Manikir gel lak + Pedikir"],
+      ["Termin", "utorak, 22. decembar 11:30"],
+      ["Zaposleni", "Mila"],
+    ],
+  },
+} as const;
+
 export const MARKETING_INDUSTRIES_TITLE = "Za sve koji rade po terminima";
 
 export const MARKETING_INDUSTRIES = [

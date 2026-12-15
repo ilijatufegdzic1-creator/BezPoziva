@@ -1,4 +1,4 @@
-import { CheckIcon } from "@/components/site/HeroSection";
+import { CheckIcon } from "@/components/site/CheckIcon";
 import { Section } from "@/components/site/Section";
 import { MARKETING_COMPARE } from "@/lib/marketing";
 

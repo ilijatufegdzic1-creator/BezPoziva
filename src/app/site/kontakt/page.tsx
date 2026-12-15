@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckIcon } from "@/components/site/HeroSection";
+import { CheckIcon } from "@/components/site/CheckIcon";
 import { SITE_CONTAINER } from "@/components/site/Section";
 import { SiteContactForm } from "@/components/site/SiteContactForm";
 import { BRAND_NAME, MARKETING_CONTACT, MARKETING_HERO } from "@/lib/marketing";

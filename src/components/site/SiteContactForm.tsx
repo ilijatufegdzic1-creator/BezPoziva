@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { sendMarketingLead, type ContactState } from "@/app/site/actions";
 import { ArrowIcon } from "@/components/site/ArrowIcon";
-import { CheckIcon } from "@/components/site/HeroSection";
+import { CheckIcon } from "@/components/site/CheckIcon";
 import { ButtonSpinner } from "@/components/BusyButton";
 import { LEAD_FIELD_LIMITS, MARKETING_CONTACT } from "@/lib/marketing";
 

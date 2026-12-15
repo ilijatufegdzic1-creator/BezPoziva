@@ -1,53 +1,13 @@
-import { PhoneFrame } from "@/components/site/DeviceFrame";
+import { CheckIcon } from "@/components/site/CheckIcon";
+import { HeroExplainer } from "@/components/site/HeroExplainer";
 import { IndustryIcon } from "@/components/site/IndustryIcon";
-import { MessageCard } from "@/components/site/MessageCard";
 import { SITE_CONTAINER } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
 import {
   MARKETING_HERO,
   MARKETING_INDUSTRIES,
   MARKETING_INDUSTRIES_TITLE,
-  MARKETING_SAMPLE_REQUEST,
 } from "@/lib/marketing";
-
-export const CheckIcon = ({ className = "h-5 w-5" }: { className?: string }) => (
-  <svg viewBox="0 0 20 20" className={`shrink-0 ${className}`} fill="none" aria-hidden="true">
-    <circle cx="10" cy="10" r="9" fill="currentColor" opacity="0.14" />
-    <path
-      d="m6 10.3 2.7 2.7L14 7.5"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-function HeroVisual() {
-  return (
-    <div className="relative mx-auto w-full max-w-[24rem] pb-8 lg:max-w-[27rem]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-14 top-14 rounded-[2.5rem] bg-glow"
-      />
-      <div className="relative flex justify-end pr-5 sm:pr-8">
-        <PhoneFrame
-          shot="klijent-usluge"
-          alt="Klijent bira usluge na sajtu salona: dve izabrane usluge i zbir cene"
-          eager
-          sizes="(max-width: 48rem) 62vw, 290px"
-          className="w-[62%] max-w-[18rem]"
-        />
-      </div>
-      <MessageCard
-        channel="telegram"
-        title={MARKETING_SAMPLE_REQUEST.title}
-        rows={MARKETING_SAMPLE_REQUEST.rows}
-        className="absolute bottom-0 left-0 max-w-[15.5rem]"
-      />
-    </div>
-  );
-}
 
 export function HeroSection() {
   return (
@@ -79,7 +39,7 @@ export function HeroSection() {
             ))}
           </ul>
         </div>
-        <HeroVisual />
+        <HeroExplainer />
       </div>
 
       <div className={`${SITE_CONTAINER} pb-16 md:pb-20`}>

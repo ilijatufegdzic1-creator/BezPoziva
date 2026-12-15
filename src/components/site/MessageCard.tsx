@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 const PlaneIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
@@ -31,6 +31,7 @@ export function MessageCard({
   rows,
   footer,
   className,
+  style,
 }: {
   channel: "telegram" | "email";
   when?: string;
@@ -38,9 +39,11 @@ export function MessageCard({
   rows?: readonly (readonly [string, string])[];
   footer?: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   return (
     <div
+      style={style}
       className={`site-panel w-full p-4 text-left text-foreground ${className ?? ""}`}
     >
       <div className="flex items-center gap-2 text-sm text-muted">

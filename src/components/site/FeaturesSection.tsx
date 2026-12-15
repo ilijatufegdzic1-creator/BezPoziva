@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
-import { CheckIcon } from "@/components/site/HeroSection";
+import { CheckIcon } from "@/components/site/CheckIcon";
 import { MessageCard } from "@/components/site/MessageCard";
 import { Section, SectionHeading } from "@/components/site/Section";
 import {
