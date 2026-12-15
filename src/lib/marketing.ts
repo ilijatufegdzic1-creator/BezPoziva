@@ -357,3 +357,16 @@ export const MARKETING_FINAL_CTA = {
   lead: "Javite se, sajt je gotov za 1–2 dana. Ako Vam se ne svidi, u prvih 30 dana vraćamo novac.",
 } as const;
 
+
+export const MARKETING_CONTACT = {
+  eyebrow: "Kontakt",
+  title: "Zatražite sajt za Vaš salon",
+  lead: "Ostavite ime i telefon, a mi Vam se javljamo da se dogovorimo. Upit Vas ni na šta ne obavezuje.",
+  stepsTitle: "Šta se dešava posle",
+  steps: [
+    "Javljamo Vam se telefonom ili porukom u najkraćem roku.",
+    "Pošaljete nam usluge, cene i radno vreme.",
+    "Za 1–2 dana sajt je gotov i možete da podelite link.",
+  ],
+  sent: "Stiglo je. Javljamo se uskoro.",
+} as const;

@@ -123,7 +123,7 @@ export const formatTelegramDailyReview = (input: DailyReviewNotice) => {
 export const formatMarketingLeadTelegram = (input: {
   name: string;
   salon: string;
-  address: string;
+  address?: string;
   phone: string;
   message?: string;
 }) => {
@@ -132,7 +132,9 @@ export const formatMarketingLeadTelegram = (input: {
     "",
     `<b>Ime</b>: ${escapeHtml(input.name)}`,
     `<b>Salon</b>: ${escapeHtml(input.salon)}`,
-    `<b>Adresa</b>: ${escapeHtml(input.address)}`,
+    ...(input.address?.trim()
+      ? [`<b>Adresa</b>: ${escapeHtml(input.address.trim())}`]
+      : []),
     `<b>Telefon</b>: ${escapeHtml(input.phone)}`,
   ];
   const message = input.message?.trim();

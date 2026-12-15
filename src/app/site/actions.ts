@@ -34,8 +34,8 @@ export const sendMarketingLead = async (
   const phone = singleLine(read(formData, "phone"));
   const message = read(formData, "message");
 
-  if (!name || !salon || !address || !phone) {
-    return { ok: false, error: "Popunite ime, naziv salona, adresu i telefon." };
+  if (!name || !salon || !phone) {
+    return { ok: false, error: "Popunite ime, naziv salona i telefon." };
   }
   if (
     name.length > LEAD_FIELD_LIMITS.name ||
@@ -64,7 +64,7 @@ export const sendMarketingLead = async (
   const body = [
     `Ime: ${name}`,
     `Naziv salona: ${salon}`,
-    `Adresa: ${address}`,
+    ...(address ? [`Adresa: ${address}`] : []),
     `Telefon: ${phone}`,
     "",
     message || "(nema poruke)",
