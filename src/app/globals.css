@@ -233,6 +233,109 @@ h3,
   transform: none;
 }
 
+/* Marketing site (bezpoziva.rs). Every rule here is prefixed with site- so the
+   salon pages and the admin, which share this file, are not affected. */
+
+.site-h1 {
+  font-size: clamp(2.5rem, 1.55rem + 4.4vw, 4rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.site-h2 {
+  font-size: clamp(1.875rem, 1.45rem + 2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Card and block titles use the body font: the serif is kept for the few big
+   statements on the page. Unlayered, so it wins over the h1-h3 rule above. */
+.site-h3 {
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+
+.site-lead {
+  font-size: 1.125rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.site-body {
+  font-size: 1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.site-eyebrow {
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 48rem) {
+  .site-h3 {
+    font-size: 1.375rem;
+  }
+
+  .site-lead {
+    font-size: 1.25rem;
+  }
+
+  .site-body {
+    font-size: 1.0625rem;
+  }
+}
+
+.site-panel {
+  border: 1px solid color-mix(in srgb, var(--accent-muted) 32%, transparent);
+  border-radius: 1.25rem;
+  background: var(--on-accent);
+  box-shadow: 0 1px 2px rgba(85, 38, 61, 0.05), 0 12px 32px -18px rgba(85, 38, 61, 0.28);
+}
+
+.site-focus:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.site-on-dark .site-focus:focus-visible {
+  outline-color: var(--background);
+}
+
+/* The content is visible by default. Browsers that can tie an animation to the
+   scroll position add a short rise as a block enters; nothing waits on script. */
+@keyframes site-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site-rise {
+      animation: site-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
+  }
+}
+
 .site-btn-outline {
   box-shadow:
     0 2px 0 rgba(0, 0, 0, 0.18),

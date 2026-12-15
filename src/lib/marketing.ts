@@ -36,9 +36,14 @@ export const BEAUTY_DEMO_URL =
   "https://kozmeticki-demo.bezpoziva.rs";
 
 export const MARKETING_NAV = [
-  { href: "#cene", label: "Cene" },
+  { href: "#funkcije", label: "Funkcije" },
   { href: "#demo", label: "Demo" },
+  { href: "#cene", label: "Cene" },
+  { href: "#pitanja", label: "Pitanja" },
 ] as const;
+
+export const MARKETING_FOOTER_TAGLINE =
+  "Sajt sa online zakazivanjem za salone koji rade po terminima.";
 
 export const MARKETING_YOUTUBE_ID = "";
 

@@ -1,32 +1,52 @@
-"use client";
+import { SITE_CONTAINER } from "@/components/site/Section";
+import { SiteLink } from "@/components/site/SiteLink";
+import { BRAND_NAME, MARKETING_FOOTER_TAGLINE, MARKETING_NAV } from "@/lib/marketing";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BRAND_NAME } from "@/lib/marketing";
+const linkClass =
+  "site-focus inline-flex min-h-11 items-center rounded-md text-background/80 transition-colors hover:text-background";
 
 export function SiteFooter() {
-  const pathname = usePathname();
-  if (pathname === "/kontakt" || pathname.startsWith("/site/kontakt")) {
-    return null;
-  }
-  const prefix = pathname.startsWith("/site") ? "/site" : "";
-  const home = prefix || "/";
+  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim();
 
   return (
-    <footer className="bg-surface text-background">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-background/10 px-5 py-8 text-sm">
-        <p className="font-display font-bold tracking-tight text-accent">{BRAND_NAME}</p>
-        <div className="flex flex-wrap gap-4">
-          <Link href={`${home}#funkcije`} className="hover:text-accent">
-            Funkcije
-          </Link>
-          <Link href={`${home}#cene`} className="hover:text-accent">
-            Cene
-          </Link>
-          <Link href={`${prefix}/kontakt`} className="hover:text-accent">
-            Kontakt
-          </Link>
+    <footer className="site-on-dark bg-surface text-background">
+      <div
+        className={`${SITE_CONTAINER} flex flex-col gap-8 border-t border-background/12 py-10 md:flex-row md:items-start md:justify-between`}
+      >
+        <div className="max-w-xs">
+          <p className="font-display text-xl font-semibold tracking-tight">
+            Bez<span className="text-accent">Poziva</span>
+          </p>
+          <p className="mt-2 text-base leading-relaxed text-background/70">
+            {MARKETING_FOOTER_TAGLINE}
+          </p>
         </div>
+        <nav aria-label="Linkovi u podnožju">
+          <ul className="grid grid-cols-2 gap-x-10 text-base sm:flex sm:flex-wrap sm:gap-x-8">
+            {MARKETING_NAV.map((item) => (
+              <li key={item.href}>
+                <SiteLink href={item.href} className={linkClass}>
+                  {item.label}
+                </SiteLink>
+              </li>
+            ))}
+            <li>
+              <SiteLink href="/kontakt" className={linkClass}>
+                Kontakt
+              </SiteLink>
+            </li>
+            {phone ? (
+              <li>
+                <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={linkClass}>
+                  {phone}
+                </a>
+              </li>
+            ) : null}
+          </ul>
+        </nav>
+      </div>
+      <div className={`${SITE_CONTAINER} pb-8 text-sm text-background/55`}>
+        © {new Date().getFullYear()} {BRAND_NAME}
       </div>
     </footer>
   );

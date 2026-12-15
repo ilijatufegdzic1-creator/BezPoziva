@@ -196,7 +196,7 @@ export default function SiteHomePage() {
 
         <WaveLine className="mt-10" />
 
-        <section id="faq" className="mt-10 scroll-mt-24">
+        <section id="pitanja" className="mt-10 scroll-mt-24">
           <Reveal>
             <h2 className="font-display text-3xl font-bold text-accent md:text-4xl">Česta pitanja</h2>
           </Reveal>
