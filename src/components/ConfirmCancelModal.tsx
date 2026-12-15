@@ -37,7 +37,7 @@ export function ConfirmCancelModal({
         </button>
         <BusyButton
           onClick={onConfirm}
-          className="rounded-full border border-red-400/40 px-4 py-3 text-sm font-medium transition hover:bg-red-400/20"
+          className="rounded-full border border-danger/40 px-4 py-3 text-sm font-medium transition hover:bg-danger/20"
         >
           {confirmLabel}
         </BusyButton>

@@ -75,6 +75,8 @@ const luminance = ([r, g, b]: Rgb) => {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 };
 
+const isLight = (bg: Rgb) => luminance(bg) > 0.45;
+
 const cream: Rgb = [245, 239, 227];
 const ink: Rgb = [20, 20, 22];
 
@@ -121,7 +123,7 @@ export const deriveTheme = (
 ): ThemeColors => {
   const bg = parseHex(background) ?? parseHex(DEFAULT_BACKGROUND)!;
   const ac = parseHex(accent) ?? parseHex(DEFAULT_ACCENT)!;
-  const lightBackground = luminance(bg) > 0.45;
+  const lightBackground = isLight(bg);
 
   const foreground = ensureContrast(
     lightBackground ? mix(bg, ink, 0.85) : cream,
@@ -160,8 +162,29 @@ export const deriveTheme = (
   };
 };
 
-export const themeCssVars = (theme: ThemeColors): CSSProperties =>
-  ({
+/**
+ * Colours with a fixed meaning (error or cancel, done, warning). The hue is
+ * not the salon's to pick, but the shade is chosen to read on its background.
+ */
+export const statusColors = (background: string) => {
+  const bg = parseHex(background) ?? parseHex(DEFAULT_BACKGROUND)!;
+  const light = isLight(bg);
+  const tone = (onDark: Rgb, onLight: Rgb) =>
+    toHex(ensureContrast(light ? onLight : onDark, bg, 4.5));
+  return {
+    danger: tone([248, 113, 113], [185, 28, 28]),
+    success: tone([34, 197, 94], [21, 128, 61]),
+    warning: tone([224, 162, 58], [180, 83, 9]),
+  };
+};
+
+export const themeCssVars = (theme: ThemeColors): CSSProperties => {
+  const status = statusColors(theme.background);
+  const bg = parseHex(theme.background) ?? parseHex(DEFAULT_BACKGROUND)!;
+  return {
+    // The browser's own parts (select lists, date and time pickers, scrollbars)
+    // follow this, so they are dark on a dark site and light on a light one.
+    colorScheme: isLight(bg) ? "light" : "dark",
     "--background": theme.background,
     "--foreground": theme.foreground,
     "--accent": theme.accent,
@@ -172,7 +195,11 @@ export const themeCssVars = (theme: ThemeColors): CSSProperties =>
     "--muted": theme.muted,
     "--on-accent": theme.onAccent,
     "--glow": theme.glow,
-  }) as CSSProperties;
+    "--danger": status.danger,
+    "--success": status.success,
+    "--warning": status.warning,
+  } as CSSProperties;
+};
 
 export const applyCssVars = (vars: CSSProperties) => {
   if (typeof document === "undefined") return;
@@ -182,7 +209,11 @@ export const applyCssVars = (vars: CSSProperties) => {
   ].filter((node): node is HTMLElement => node instanceof HTMLElement);
   for (const root of roots) {
     for (const [name, value] of Object.entries(vars)) {
-      root.style.setProperty(name, String(value));
+      // Custom properties keep their name; the rest are React's camelCase.
+      const property = name.startsWith("--")
+        ? name
+        : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      root.style.setProperty(property, String(value));
     }
   }
 };

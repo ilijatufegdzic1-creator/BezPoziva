@@ -102,7 +102,7 @@ export function EmployeeHoursPage({
           <h2 className="mb-3 text-lg font-semibold">Radno vreme lokala</h2>
           <div className="rounded-xl border border-accent-muted/20 p-4">
             {loadFailed ? (
-              <p className="text-sm text-red-300">{message}</p>
+              <p className="text-sm text-danger">{message}</p>
             ) : salonHours.length === 0 ? (
               <AdminSkeleton rows={3} />
             ) : (
@@ -114,7 +114,7 @@ export function EmployeeHoursPage({
         <div className="mt-8">
           <h2 className="mb-3 text-lg font-semibold">Sati zaposlenog</h2>
           {loadFailed ? (
-            <p className="text-sm text-red-300">{message}</p>
+            <p className="text-sm text-danger">{message}</p>
           ) : hours.length > 0 ? (
             <AdminHoursEditor
               hours={hours}

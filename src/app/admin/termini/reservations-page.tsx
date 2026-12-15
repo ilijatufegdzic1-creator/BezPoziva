@@ -142,8 +142,8 @@ export function ReservationsPage({
         <p
           className={`mt-4 rounded-xl border p-4 text-sm ${
             messageTone === "success"
-              ? "border-green-400/30 bg-green-400/10 text-green-100"
-              : "border-red-400/30 bg-red-400/10 text-red-200"
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-danger/30 bg-danger/10 text-danger"
           }`}
         >
           {message}

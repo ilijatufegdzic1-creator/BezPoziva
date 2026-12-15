@@ -22,5 +22,10 @@ export function ModalPortal({ children }: { children: ReactNode }) {
   }, [mounted]);
 
   if (!mounted) return null;
-  return createPortal(children, document.body);
+  // Inside the element that carries the site's colours and fonts, so a dialog
+  // looks like the page it opened from and not like the default theme.
+  return createPortal(
+    children,
+    document.getElementById("appearance-root") ?? document.body,
+  );
 }

@@ -45,8 +45,8 @@ export type GridPick = {
 
 const PICK_COLOR: Record<GridPick["tone"], string> = {
   free: "var(--accent)",
-  warn: "#e0a23a",
-  blocked: "#f87171",
+  warn: "var(--warning)",
+  blocked: "var(--danger)",
 };
 
 /** Opaque, so the hour lines stop where the working day does. */
@@ -372,7 +372,7 @@ function ColumnBody({
       {nowMinutes !== null ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-[2] border-t-2 border-red-400"
+          className="pointer-events-none absolute inset-x-0 z-[2] border-t-2 border-danger"
           style={{ top: px(nowMinutes - grid.start) - 1 }}
         />
       ) : null}
@@ -501,7 +501,7 @@ export function AdminDayGrid({
             ))}
             {nowMinutes !== null ? (
               <span
-                className="absolute right-1 z-[3] rounded bg-red-400 px-1 text-[10px] font-medium leading-4 tabular-nums text-background"
+                className="absolute right-1 z-[3] rounded bg-danger px-1 text-[10px] font-medium leading-4 tabular-nums text-background"
                 style={{ top: px(nowMinutes - grid.start) - 8 }}
               >
                 {minutesToTime(nowMinutes)}

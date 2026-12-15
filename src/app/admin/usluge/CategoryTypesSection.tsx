@@ -115,7 +115,7 @@ export function CategoryTypesSection({
                     onClick={() =>
                       onRequestDelete({ id: item.id, label: item.name })
                     }
-                    className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+                    className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
                   >
                     Obriši
                   </button>

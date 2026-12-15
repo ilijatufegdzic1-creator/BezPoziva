@@ -97,9 +97,9 @@ const BreakdownSection = ({
                       Pojavili se / nisu se pojavili
                     </p>
                     <p className="mt-1 text-sm font-medium">
-                      <span style={{ color: "#22c55e" }}>{item.showedUp}</span>
+                      <span style={{ color: "var(--success)" }}>{item.showedUp}</span>
                       {" / "}
-                      <span className="text-red-400">{item.noShow}</span>
+                      <span className="text-danger">{item.noShow}</span>
                     </p>
                   </div>
                 </div>
@@ -416,7 +416,7 @@ export function StatsPage({
             />
           ) : null}
           {selectedDay && !dayStats && dayMessage ? (
-            <p className="mt-3 text-sm text-red-300">{dayMessage}</p>
+            <p className="mt-3 text-sm text-danger">{dayMessage}</p>
           ) : null}
           {selectedDay && !dayStats && !dayMessage ? (
             <div className="mt-3">
@@ -514,7 +514,7 @@ export function StatsPage({
           </div>
 
           {!stats && activeError ? (
-            <p className="rounded-xl border border-red-400/30 px-3 py-3 text-sm text-red-300">
+            <p className="rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
               {activeError}
             </p>
           ) : !stats ? (

@@ -235,7 +235,7 @@ export function ClientsPage({
         {showSkeleton ? (
           <AdminSkeleton rows={6} />
         ) : error && list.length === 0 ? (
-          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-red-300">
+          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-danger">
             {error}
           </p>
         ) : emptyBrowse ? (
@@ -261,7 +261,7 @@ export function ClientsPage({
           <div ref={sentinelRef} className="h-8" aria-hidden />
         ) : null}
         {error && list.length > 0 ? (
-          <p className="mt-3 text-sm text-red-300">{error}</p>
+          <p className="mt-3 text-sm text-danger">{error}</p>
         ) : null}
         {loadingMore ? (
           <p className="mt-3 text-sm text-muted">Učitavanje…</p>
@@ -365,9 +365,9 @@ function ClientCard({
         <p className="mt-1 text-xs whitespace-nowrap text-muted lg:text-sm">
           Rezervisao {item.reserved}
           {" · "}
-          <span style={{ color: "#22c55e" }}>{item.showedUp} pojavili</span>
+          <span style={{ color: "var(--success)" }}>{item.showedUp} pojavili</span>
           {" · "}
-          <span className="text-red-400">{item.noShow} nisu</span>
+          <span className="text-danger">{item.noShow} nisu</span>
         </p>
         {loyalty ? <LoyaltyStamps loyalty={loyalty} /> : null}
       </button>
@@ -406,7 +406,7 @@ function ClientCard({
                 </BusyButton>
               ) : null}
               {redeemError ? (
-                <p className="mt-2 text-sm text-red-400">{redeemError}</p>
+                <p className="mt-2 text-sm text-danger">{redeemError}</p>
               ) : null}
             </div>
           ) : null}

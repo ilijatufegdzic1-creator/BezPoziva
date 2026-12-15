@@ -130,7 +130,7 @@ function EmployeePeriodStats({ employeeId }: { employeeId: string }) {
         </div>
       ) : null}
       {from && to && !loading && error ? (
-        <p className="mt-3 text-sm text-red-300">{error}</p>
+        <p className="mt-3 text-sm text-danger">{error}</p>
       ) : null}
       {from && to && !loading && stats ? (
         <>

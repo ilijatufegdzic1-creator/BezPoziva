@@ -71,8 +71,8 @@ const FIELD =
 
 const TONE_COLOR: Record<GridPick["tone"], string> = {
   free: "var(--accent)",
-  warn: "#e0a23a",
-  blocked: "#f87171",
+  warn: "var(--warning)",
+  blocked: "var(--danger)",
 };
 
 /**
@@ -557,7 +557,7 @@ export function RescheduleModal({
           </div>
         </div>
         {minutesInvalid ? (
-          <p className="mt-1.5 text-xs text-red-300">
+          <p className="mt-1.5 text-xs text-danger">
             Trajanje: od 15 do 480 minuta, u koracima od 5.
           </p>
         ) : serviceMinutes > 0 && minutes !== serviceMinutes ? (

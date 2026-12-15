@@ -196,7 +196,7 @@ export function PromoSection({
               <button
                 type="button"
                 onClick={() => setPendingDelete({ kind: "promo" })}
-                className="rounded-lg border border-red-400/40 px-3 py-1 text-sm transition hover:bg-red-400/20"
+                className="rounded-lg border border-danger/40 px-3 py-1 text-sm transition hover:bg-danger/20"
               >
                 Obriši
               </button>

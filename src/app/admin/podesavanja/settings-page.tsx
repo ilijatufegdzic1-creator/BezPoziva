@@ -251,7 +251,7 @@ export function SettingsPage({
                           label: formatClosedDateLabel(dateKey),
                         })
                       }
-                      className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+                      className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
                     >
                       Obriši
                     </button>
@@ -329,7 +329,7 @@ export function SettingsPage({
                 </button>
               </div>
               {closedDayError ? (
-                <p className="mt-2 text-sm text-red-400">{closedDayError}</p>
+                <p className="mt-2 text-sm text-danger">{closedDayError}</p>
               ) : null}
             </div>
           ) : null}
@@ -396,7 +396,7 @@ export function SettingsPage({
                           label: item.name,
                         })
                       }
-                      className="rounded-lg border border-red-400/40 px-3 py-1.5 text-sm hover:bg-red-400/20"
+                      className="rounded-lg border border-danger/40 px-3 py-1.5 text-sm hover:bg-danger/20"
                     >
                       Obriši
                     </button>

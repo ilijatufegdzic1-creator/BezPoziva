@@ -303,7 +303,7 @@ export function LoyaltySettingsCard({
         </div>
       ) : null}
 
-      {error ? <p className="mt-3 text-sm text-red-400">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
 
       {confirmingOff ? (
         <ConfirmDialog

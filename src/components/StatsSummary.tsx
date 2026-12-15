@@ -26,9 +26,9 @@ const ShowedCard = ({
   <div className="rounded-xl border border-accent-muted/20 px-3 py-3">
     <p className="text-xs text-muted">Pojavili se / nisu se pojavili</p>
     <p className="mt-1 text-2xl font-semibold leading-tight">
-      <span style={{ color: "#22c55e" }}>{showedUp}</span>
+      <span style={{ color: "var(--success)" }}>{showedUp}</span>
       {" / "}
-      <span className="text-red-400">{noShow}</span>
+      <span className="text-danger">{noShow}</span>
     </p>
   </div>
 );

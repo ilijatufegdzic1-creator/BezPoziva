@@ -11,6 +11,9 @@
   --muted: #b7b0a1;
   --on-accent: #141416;
   --glow: #2a2210;
+  --danger: #f87171;
+  --success: #22c55e;
+  --warning: #e0a23a;
   --font-heading: var(--font-cinzel);
   --font-body: var(--font-dm-sans);
 }
@@ -26,6 +29,9 @@
   --color-muted: var(--muted);
   --color-on-accent: var(--on-accent);
   --color-glow: var(--glow);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -345,7 +351,7 @@ h3,
 .btn-confirmed {
   background-color: #22c55e !important;
   border-color: #22c55e !important;
-  color: var(--on-accent);
+  color: #052e16 !important;
 }
 
 .btn-saved {

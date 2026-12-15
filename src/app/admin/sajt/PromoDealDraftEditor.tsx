@@ -205,7 +205,7 @@ export function PromoDealDraftEditor({
                       type="button"
                       aria-label="Ukloni uslugu"
                       onClick={() => onRemoveDeal(deal.key)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-400/40 text-sm text-red-300 transition hover:bg-red-400/20"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-danger/40 text-sm text-danger transition hover:bg-danger/20"
                     >
                       X
                     </button>

@@ -280,7 +280,7 @@ export function PendingReservationsPage({
                       className={`rounded-lg border px-3 py-1 text-sm disabled:cursor-not-allowed ${
                         confirmedId === item.id
                           ? "btn-confirmed"
-                          : "border-green-400/40 transition hover:bg-green-400/20 disabled:opacity-40"
+                          : "border-success/40 transition hover:bg-success/20 disabled:opacity-40"
                       }`}
                     >
                       {confirmingId === item.id ? (
@@ -294,7 +294,7 @@ export function PendingReservationsPage({
                     <button
                       type="button"
                       onClick={() => setCancelId(item.id)}
-                      className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+                      className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
                     >
                       Otkaži
                     </button>

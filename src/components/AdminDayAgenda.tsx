@@ -17,10 +17,10 @@ const ROW = "grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2.5";
 function NowLine({ minutes }: { minutes: number }) {
   return (
     <li aria-hidden className={`${ROW} items-center`}>
-      <span className="text-right text-[11px] font-medium tabular-nums text-red-400">
+      <span className="text-right text-[11px] font-medium tabular-nums text-danger">
         {minutesToTime(minutes)}
       </span>
-      <span className="h-0.5 rounded-full bg-red-400" />
+      <span className="h-0.5 rounded-full bg-danger" />
     </li>
   );
 }

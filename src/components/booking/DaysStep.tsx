@@ -112,7 +112,7 @@ export function DaysStep({
       </div>
 
       {daysError ? (
-        <p className="mt-4 rounded-xl border border-red-300/30 bg-red-300/10 p-3 text-sm">
+        <p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm">
           {daysError}
         </p>
       ) : null}
@@ -136,7 +136,7 @@ export function DaysStep({
               activeSelectedIds,
               closedDays,
             ) ? (
-            <p className="rounded-xl border border-red-300/30 bg-red-300/10 p-3 text-sm">
+            <p className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm">
               Salon ne radi izabranog dana.
             </p>
           ) : availableSlots.length === 0 ? (

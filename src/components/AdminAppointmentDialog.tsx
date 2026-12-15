@@ -89,7 +89,7 @@ function AppointmentDurationEditor({
           Usluga: {defaultMinutes} min — vrati
         </button>
       ) : null}
-      {error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
     </div>
   );
 }
@@ -193,7 +193,7 @@ export function AdminAppointmentDialog({
             <button
               type="button"
               onClick={onNoShow}
-              className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+              className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
             >
               Nije se pojavio
             </button>
@@ -201,7 +201,7 @@ export function AdminAppointmentDialog({
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+                className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
               >
                 Otkaži termin
               </button>

@@ -130,7 +130,7 @@ export function AdminWeekChart({
                 ? y - (compact ? 6 : 10)
                 : padTop + innerHeight - captionFont - 2;
             const showX = !labeled || labeled.has(index);
-            const fill = point.today && showX ? "#ffffff" : "currentColor";
+            const fill = point.today && showX ? "var(--foreground)" : "currentColor";
             return (
               <g key={`${point.label}-${index}`}>
                 <rect
@@ -147,7 +147,7 @@ export function AdminWeekChart({
                     x={x + barWidth / 2}
                     y={Math.max(captionFont + 4, captionY)}
                     textAnchor="middle"
-                    fill={point.today ? "#ffffff" : "currentColor"}
+                    fill={point.today ? "var(--foreground)" : "currentColor"}
                     fontSize={captionFont}
                     fontWeight="600"
                   >

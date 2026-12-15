@@ -87,7 +87,7 @@ export function DetailsForm({
         />
       </div>
 
-      {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
 
       <button
         type="button"

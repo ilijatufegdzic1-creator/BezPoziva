@@ -235,7 +235,7 @@ export function ServiceStep({
       </div>
 
       {comboError ? (
-        <p className="mb-3 shrink-0 rounded-xl border border-red-300/30 bg-red-300/10 p-3 text-sm">
+        <p className="mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm">
           {comboError}
         </p>
       ) : null}

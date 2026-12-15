@@ -195,13 +195,13 @@ export function HomeClient({
         ) : null}
 
         {loadError ? (
-          <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-full border border-red-400/30 bg-surface px-3 py-2 text-xs text-red-300 shadow-lg">
+          <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-full border border-danger/30 bg-surface px-3 py-2 text-xs text-danger shadow-lg">
             <p className="min-w-0 flex-1 truncate">{loadError}</p>
             <button
               type="button"
               onClick={() => void loadSnapshot()}
               disabled={refreshing}
-              className="shrink-0 rounded-full border border-red-400/40 px-2.5 py-1 font-medium transition hover:bg-red-400/15 disabled:opacity-50"
+              className="shrink-0 rounded-full border border-danger/40 px-2.5 py-1 font-medium transition hover:bg-danger/15 disabled:opacity-50"
             >
               {refreshing ? "…" : "Pokušaj ponovo"}
             </button>
@@ -209,7 +209,7 @@ export function HomeClient({
               type="button"
               aria-label="Zatvori"
               onClick={() => setLoadError("")}
-              className="shrink-0 rounded-full px-1.5 py-0.5 text-red-300/80 transition hover:bg-red-400/15 hover:text-red-200"
+              className="shrink-0 rounded-full px-1.5 py-0.5 text-danger/80 transition hover:bg-danger/15 hover:text-danger"
             >
               ×
             </button>

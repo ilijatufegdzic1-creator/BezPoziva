@@ -165,7 +165,7 @@ export function AboutAdminPage({
   if (!data && loadError) {
     return (
       <AdminPageFrame title="O nama">
-        <p className="rounded-xl border border-red-400/30 px-3 py-3 text-sm text-red-300">
+        <p className="rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
           {loadError}
         </p>
       </AdminPageFrame>
@@ -181,7 +181,7 @@ export function AboutAdminPage({
       subtitle="Slike lokala, tekst i tim za klijentsku stranicu."
     >
       {message ? (
-        <p className="mb-4 rounded-xl border border-red-400/30 px-3 py-3 text-sm text-red-300">
+        <p className="mb-4 rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
           {message}
         </p>
       ) : null}
@@ -242,7 +242,7 @@ export function AboutAdminPage({
                     <button
                       type="button"
                       onClick={() => void handleDeleteImage(image.id)}
-                      className="mt-1.5 w-full text-center text-sm text-red-300 transition hover:text-red-200"
+                      className="mt-1.5 w-full text-center text-sm text-danger transition hover:text-danger"
                     >
                       Obriši
                     </button>
@@ -369,7 +369,7 @@ export function AboutAdminPage({
                               <button
                                 type="button"
                                 onClick={() => void handleClearPhoto(employee.id)}
-                                className="rounded-lg border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/20"
+                                className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
                               >
                                 Ukloni sliku
                               </button>
