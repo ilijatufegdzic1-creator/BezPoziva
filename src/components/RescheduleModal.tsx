@@ -441,8 +441,12 @@ export function RescheduleModal({
           <span>{shownStatus}</span>
         </p>
 
-        <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-3 @2xl/cal:gap-x-5">
-          <div role="group" aria-labelledby="reschedule-start-label">
+        <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-3 @2xl/cal:flex @2xl/cal:flex-wrap @2xl/cal:items-end @2xl/cal:gap-x-5">
+          <div
+            role="group"
+            aria-labelledby="reschedule-start-label"
+            className="flex flex-col items-center @2xl/cal:items-start"
+          >
             <p id="reschedule-start-label" className="mb-1 text-xs text-muted">
               Početak
             </p>
@@ -474,7 +478,7 @@ export function RescheduleModal({
             </div>
           </div>
 
-          <div>
+          <div className="flex flex-col items-center @2xl/cal:items-start">
             <label htmlFor="reschedule-minutes" className="mb-1 block text-xs text-muted">
               Trajanje (min)
             </label>
@@ -515,7 +519,7 @@ export function RescheduleModal({
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-2 @2xl/cal:ml-auto @2xl/cal:w-auto @2xl/cal:min-w-[20rem]">
+          <div className="col-span-2 grid w-full grid-cols-2 gap-2 @2xl/cal:ml-auto @2xl/cal:w-auto @2xl/cal:min-w-[20rem]">
             <button
               type="button"
               onClick={onClose}
