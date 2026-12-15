@@ -94,6 +94,7 @@ function DayCell({
   dateKey,
   count,
   showCount,
+  wideMonth,
   isToday,
   isSelected,
   disabled,
@@ -102,6 +103,7 @@ function DayCell({
   dateKey: string;
   count: number;
   showCount: boolean;
+  wideMonth: boolean;
   isToday: boolean;
   isSelected: boolean;
   disabled: boolean;
@@ -116,7 +118,11 @@ function DayCell({
       aria-current={isToday ? "date" : undefined}
       aria-label={`${dayTitle(dateKey)}${count > 0 ? `, ${termsLabel(count)}` : ""}`}
       className={`flex min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        showCount ? "min-h-14 py-1.5 @4xl/cal:min-h-11 @4xl/cal:py-1" : "min-h-10 py-1"
+        showCount
+          ? wideMonth
+            ? "min-h-14 py-1.5 @4xl/cal:min-h-11 @4xl/cal:py-1"
+            : "min-h-14 py-1.5"
+          : "min-h-10 py-1"
       } ${
         isSelected
           ? "border-accent bg-accent-muted/20"
@@ -144,13 +150,15 @@ function DayCell({
 /**
  * Picks a day. In a narrow place it is one week with arrows, and the title
  * opens the whole month; once the nearest `@container/cal` ancestor is at
- * least 56rem wide the month is always shown.
+ * least 56rem wide the month is always shown, unless `wideMonth` is false:
+ * then it stays one week at every width.
  */
 export function AdminCalendarPicker({
   today,
   selectedDate,
   minDate,
   counts,
+  wideMonth = true,
   onSelect,
 }: {
   today: string;
@@ -159,6 +167,8 @@ export function AdminCalendarPicker({
   minDate: string;
   /** Appointments per day, shown under the day number. */
   counts?: Map<string, number>;
+  /** Show the whole month in a wide container; false keeps the week. */
+  wideMonth?: boolean;
   onSelect: (dateKey: string) => void;
 }) {
   const [{ year, month }, setView] = useState(() =>
@@ -213,6 +223,7 @@ export function AdminCalendarPicker({
       dateKey={dateKey}
       count={counts?.get(dateKey) ?? 0}
       showCount={showCount}
+      wideMonth={wideMonth}
       isToday={dateKey === today}
       isSelected={dateKey === selectedDate}
       disabled={dateKey < minDate}
@@ -223,7 +234,11 @@ export function AdminCalendarPicker({
   return (
     <div className="min-w-0">
       {monthOpen ? null : (
-        <div className="mb-3 flex items-center justify-between gap-3 @4xl/cal:hidden">
+        <div
+          className={`mb-3 flex items-center justify-between gap-3 ${
+            wideMonth ? "@4xl/cal:hidden" : ""
+          }`}
+        >
           <button
             type="button"
             onClick={() => pick(addCalendarDays(selectedDate, -7))}
@@ -257,7 +272,7 @@ export function AdminCalendarPicker({
 
       <div
         className={`mb-3 items-center justify-between gap-3 ${
-          monthOpen ? "flex" : "hidden @4xl/cal:flex"
+          monthOpen ? "flex" : wideMonth ? "hidden @4xl/cal:flex" : "hidden"
         }`}
       >
         <button
@@ -274,12 +289,14 @@ export function AdminCalendarPicker({
             type="button"
             onClick={() => setMonthOpen(false)}
             aria-expanded
-            className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 transition hover:bg-accent-muted/20 @4xl/cal:hidden"
+            className={`inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 transition hover:bg-accent-muted/20 ${
+              wideMonth ? "@4xl/cal:hidden" : ""
+            }`}
           >
             <span className="truncate">{monthTitle(year, month, currentYear)}</span>
             <Chevron direction="up" />
           </button>
-          <span className="hidden @4xl/cal:inline">
+          <span className={wideMonth ? "hidden @4xl/cal:inline" : "hidden"}>
             {monthTitle(year, month, currentYear)}
           </span>
         </h3>
@@ -302,14 +319,18 @@ export function AdminCalendarPicker({
       </div>
 
       {monthOpen ? null : (
-        <div className="grid min-w-0 grid-cols-7 gap-1 @4xl/cal:hidden">
+        <div
+          className={`grid min-w-0 grid-cols-7 gap-1 ${
+            wideMonth ? "@4xl/cal:hidden" : ""
+          }`}
+        >
           {weekDays.map(cell)}
         </div>
       )}
 
       <div
         className={`min-w-0 grid-cols-7 gap-1 ${
-          monthOpen ? "grid" : "hidden @4xl/cal:grid"
+          monthOpen ? "grid" : wideMonth ? "hidden @4xl/cal:grid" : "hidden"
         }`}
       >
         {cells.map((dateKey, index) =>

@@ -190,20 +190,21 @@ export function AdminReservationsCalendar({
 
   return (
     <div className="@container/cal min-w-0">
-      <div className="@4xl:grid @4xl:grid-cols-[19rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-8">
-        <section aria-label="Kalendar" className="min-w-0 @4xl:sticky @4xl:top-6">
+      <div>
+        <section aria-label="Kalendar" className="min-w-0">
           <AdminCalendarPicker
             today={today}
             selectedDate={selectedDate}
             minDate={earliestKey}
             counts={counts}
+            wideMonth={false}
             onSelect={selectDate}
           />
         </section>
 
         <section
           aria-label="Termini za izabrani dan"
-          className="@container/day mt-5 min-w-0 border-t border-accent-muted/20 pt-5 @4xl:mt-0 @4xl:border-t-0 @4xl:pt-0"
+          className="@container/day mt-5 min-w-0 border-t border-accent-muted/20 pt-5"
         >
           <div className="flex items-center justify-between gap-3">
             <p
