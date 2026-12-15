@@ -24,7 +24,7 @@ export function SiteNav() {
         <SiteLink
           href="/"
           onClick={() => setOpen(false)}
-          className="site-focus shrink-0 rounded-md font-display text-[1.375rem] font-semibold tracking-tight text-foreground"
+          className="site-focus flex min-h-11 shrink-0 items-center rounded-md font-display text-[1.375rem] font-semibold tracking-tight text-foreground"
         >
           Bez<span className="text-accent">Poziva</span>
         </SiteLink>
