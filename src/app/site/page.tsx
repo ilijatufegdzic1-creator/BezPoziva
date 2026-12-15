@@ -1,19 +1,17 @@
 import Image from "next/image";
 import { ArrowIcon } from "@/components/site/ArrowIcon";
 import { FaqItem } from "@/components/site/FaqItem";
+import { HeroSection } from "@/components/site/HeroSection";
 import { FeatureCollage } from "@/components/site/FeatureCollage";
-import { IndustryCarousel } from "@/components/site/IndustryCarousel";
 import { Reveal } from "@/components/site/Reveal";
 import { SiteFinalCta } from "@/components/site/SiteFinalCta";
 import { SitePricing } from "@/components/site/SitePricing";
-import { SiteVideo } from "@/components/site/SiteVideo";
 import { WaveLine } from "@/components/site/WaveLine";
 import {
   MARKETING_DEMOS,
   MARKETING_FAQ,
   MARKETING_FEATURES,
   MARKETING_HOW,
-  MARKETING_INDUSTRIES,
 } from "@/lib/marketing";
 
 const demoButton =
@@ -22,20 +20,10 @@ const demoButton =
 export default function SiteHomePage() {
   return (
     <>
-      <main className="mx-auto w-full max-w-5xl px-5 py-12 md:py-16">
-        <section className="max-w-2xl">
-          <h1 className="font-display text-4xl font-bold leading-tight text-accent md:text-5xl">
-            Olakšajte zakazivanje Vama i Vašim klijentima
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-foreground md:text-lg">
-            Klijenti zakazuju preko sajta, Vi vodite termine, upravljate sajtom
-            i pratite performanse salona sve preko telefona kad god poželite.
-          </p>
-        </section>
-
-        <SiteVideo />
-
-        <section id="delatnosti" className="mt-20 scroll-mt-24">
+      <main>
+        <HeroSection />
+        <div className="mx-auto w-full max-w-5xl px-5 pb-12 md:pb-16">
+        <section id="delatnosti" className="scroll-mt-24">
           <div className="space-y-6 md:space-y-8">
             {MARKETING_HOW.map((item, index) => {
               const Heading = index === 0 ? "h2" : "h3";
@@ -88,9 +76,6 @@ export default function SiteHomePage() {
               );
             })}
           </div>
-          <Reveal>
-            <IndustryCarousel items={MARKETING_INDUSTRIES} />
-          </Reveal>
         </section>
 
         <WaveLine className="mt-10" />
@@ -206,6 +191,7 @@ export default function SiteHomePage() {
             ))}
           </Reveal>
         </section>
+        </div>
       </main>
       <SiteFinalCta />
     </>

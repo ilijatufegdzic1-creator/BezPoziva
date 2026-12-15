@@ -319,6 +319,45 @@ h3,
   outline-color: var(--background);
 }
 
+/* Device bodies for the product screenshots: straight, in the page's own plum. */
+.site-phone {
+  overflow: hidden;
+  border: 7px solid var(--surface);
+  border-radius: 2.1rem;
+  background: var(--surface);
+  box-shadow:
+    0 2px 4px rgba(85, 38, 61, 0.14),
+    0 30px 60px -28px rgba(85, 38, 61, 0.6);
+}
+
+.site-phone > div {
+  border-radius: 1.65rem;
+}
+
+.site-browser {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent-muted) 35%, transparent);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  box-shadow:
+    0 2px 4px rgba(85, 38, 61, 0.12),
+    0 30px 60px -30px rgba(85, 38, 61, 0.55);
+}
+
+.site-on-dark .site-phone,
+.site-on-dark .site-browser {
+  border-color: color-mix(in srgb, var(--background) 24%, var(--surface));
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.65);
+}
+
+/* The wave from the old page dividers, kept as the one mark under a key phrase. */
+.site-mark {
+  text-decoration: underline wavy var(--accent);
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.16em;
+  text-decoration-skip-ink: none;
+}
+
 /* The content is visible by default. Browsers that can tie an animation to the
    scroll position add a short rise as a block enters; nothing waits on script. */
 @keyframes site-rise {

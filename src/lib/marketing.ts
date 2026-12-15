@@ -55,37 +55,36 @@ export const LEAD_FIELD_LIMITS = {
   message: 2000,
 } as const;
 
+export const MARKETING_HERO = {
+  eyebrow: "Za salone koji rade po terminima",
+  titleStart: "Sajt za Vaš salon na kome klijenti",
+  titleMark: "sami zakazuju",
+  lead: "Napravimo Vam sajt za 1–2 dana. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
+  primaryCta: "Zatraži sajt",
+  secondaryCta: "Pogledajte demo",
+  assurances: ["Gotovo za 1–2 dana", "Bez ugovora", "Povraćaj novca 30 dana"],
+} as const;
+
+/** The messages shown next to the screenshots; same wording as the real ones. */
+export const MARKETING_SAMPLE_REQUEST = {
+  title: "Nova rezervacija — čeka potvrdu",
+  rows: [
+    ["Ime", "Jelena Marković"],
+    ["Usluga", "Manikir gel lak + Pedikir"],
+    ["Termin", "utorak, 22. decembar 11:30"],
+    ["Zaposleni", "Mila"],
+  ],
+} as const;
+
+export const MARKETING_INDUSTRIES_TITLE = "Za sve koji rade po terminima";
+
 export const MARKETING_INDUSTRIES = [
-  {
-    id: "scissors",
-    title: "Frizerski saloni",
-    body: "Zakazivanje na sajtu, raspored po frizeru, usluge i cene iz admina.",
-  },
-  {
-    id: "makeup",
-    title: "Saloni za šminkanje",
-    body: "Večernje i svadbeno šminkanje, raspored po šminkeru. Klijent bira osobu i termin.",
-  },
-  {
-    id: "sparkle",
-    title: "Kozmetički saloni",
-    body: "Tretmani lica, trepavice, depilacija. Klijent bira osobu i termin.",
-  },
-  {
-    id: "hand",
-    title: "Saloni za Nokte",
-    body: "Manikir i pedikir po tehničaru. Trajanje i cena se saberu kad spoji usluge.",
-  },
-  {
-    id: "drop",
-    title: "Saloni za masažu",
-    body: "Trajanje po vrsti masaže, raspored po terapeutu, potvrda iz admina.",
-  },
-  {
-    id: "spa",
-    title: "Spa centri",
-    body: "Više usluga na jednom sajtu. Klijenti zakazuju sami, Vi vodite iz admina.",
-  },
+  { id: "scissors", title: "Frizerski saloni" },
+  { id: "sparkle", title: "Kozmetički saloni" },
+  { id: "hand", title: "Saloni za nokte" },
+  { id: "makeup", title: "Saloni za šminkanje" },
+  { id: "drop", title: "Saloni za masažu" },
+  { id: "spa", title: "Spa centri" },
 ] as const;
 
 export type MarketingIndustryId = (typeof MARKETING_INDUSTRIES)[number]["id"];
