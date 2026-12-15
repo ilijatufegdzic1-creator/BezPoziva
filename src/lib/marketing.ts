@@ -251,44 +251,109 @@ export const MARKETING_STEPS = {
   ],
 } as const;
 
+export const MARKETING_DEMO_INTRO = {
+  eyebrow: "Demo",
+  title: "Probajte sami, odmah",
+  lead: "Zakažite termin kao klijent, pa uđite u admin i potvrdite ga. Lozinka za admin piše na stranici za prijavu.",
+  clientCta: "Otvori kao klijent",
+  adminCta: "Otvori admin",
+} as const;
+
 export const MARKETING_DEMOS = [
   {
     title: "Frizerski salon",
-    body: "Šišanje, brada, fen, boja. Kalendar, admin i zakazivanje kao za pravog klijenta.",
+    body: "Šišanje, brada, fen i boja.",
     href: HAIR_DEMO_URL,
     image: "/hero.jpg",
   },
   {
     title: "Kozmetički salon",
-    body: "Nokti, lice, trepavice, depilacija. Isti sistem, drugi izgled i usluge.",
+    body: "Nokti, lice, trepavice i depilacija.",
     href: BEAUTY_DEMO_URL,
     image: "/presets/hero-puder.jpg",
   },
 ] as const;
 
+export const MARKETING_PRICING = {
+  eyebrow: "Cene",
+  title: "Jedna cena, sve uključeno",
+  lead: "Nema paketa ni doplata po zaposlenom ili po terminu. Plaćate mesečno ili godinu unapred.",
+  monthlyLabel: "Mesečno",
+  yearlyLabel: "Godišnje",
+  includedTitle: "Šta dobijate",
+  included: [
+    {
+      title: "Gotov sajt sa zakazivanjem",
+      body: "Mi unesemo usluge, cene, zaposlene i izgled.",
+    },
+    {
+      title: "Admin na telefonu i računaru",
+      body: "Termine, cene i promocije menjate sami.",
+    },
+    {
+      title: "Sve funkcije",
+      body: "Promocije, lojalnost, statistika i lista klijenata.",
+    },
+    {
+      title: "Obaveštenja",
+      body: "Poruka Vama na telefon, email klijentu kad potvrdite.",
+    },
+    {
+      title: "Hosting i čuvanje podataka",
+      body: "Sajt je online 24/7, a termini i klijenti su sačuvani.",
+    },
+    {
+      title: "Održavanje i podrška",
+      body: "Brinemo da sajt radi i tu smo kad zapne.",
+    },
+  ],
+  refund: "Ako niste zadovoljni, u prvih 30 dana vraćamo ceo iznos.",
+} as const;
+
+export const MARKETING_FAQ_TITLE = "Česta pitanja";
+export const MARKETING_FAQ_LEAD = "Niste našli odgovor? Pišite nam, javljamo se u najkraćem roku.";
+
 export const MARKETING_FAQ = [
   {
-    q: "Treba li Vam tehničko znanje?",
-    a: "Ne, mi Vam pomažemo u podešavanju sajta i posle sve jednostavno menjate kroz admin stranicu.",
+    q: "Treba li mi tehničko znanje?",
+    a: "Ne. Mi podesimo sajt, a Vi posle sve menjate kroz admin, sa telefona ili računara. Ako umete da koristite Instagram, umećete i ovo.",
   },
   {
-    q: "Koliko brzo možete da krenete?",
-    a: "Kad popunite zahtev za sajt, potrebno nam je obično 1–2 dana za izradu. Nije nalog koji sami otvarate za minut; setup je deo izrade.",
+    q: "Koliko brzo mogu da krenem?",
+    a: "Obično za 1–2 dana od trenutka kad nam pošaljete usluge, cene i radno vreme.",
   },
   {
     q: "Kako klijenti zakazuju?",
-    a: "Na Vašem sajtu izaberu uslugu, osobu i slobodan termin — bez aplikacije i bez naloga. Vi dobijete obaveštenje, oni email kad potvrdite.",
+    a: "Otvore Vaš sajt, izaberu uslugu, zaposlenog i slobodan termin i ostave ime, telefon i email. Bez aplikacije i bez naloga. Vama stiže poruka, a njima email kad potvrdite.",
   },
   {
-    q: "Možete li svoj domen?",
-    a: "Da. Sajt može na npr. mojsalon.rs. Domen nije u pretplati; ako ga nemate, obično je oko 10 € godišnje.",
+    q: "Da li mi treba Telegram?",
+    a: "Preporučujemo ga, jer Vam preko njega stiže poruka čim neko zakaže. To je besplatna aplikacija za poruke, kao Viber, a mi Vam je podesimo. Svi zahtevi su uvek i u adminu.",
   },
   {
-    q: "Šta ako želite da odustanete?",
-    a: "Nema ugovora na godinu dana obaveze. Ne produžite pretplatu — zakazivanje se pauzira. Podatke o klijentima i terminima možete da dobijete na zahtev.",
+    q: "Može li klijent sam da otkaže?",
+    a: "Može. U emailu sa potvrdom dobija link preko kog otkazuje ili traži drugi termin. Vama odmah stiže poruka, a novi termin važi tek kad ga Vi potvrdite.",
   },
   {
-    q: "Šta ako Vam ne odgovara posle uplate?",
-    a: "Nudimo pun povraćaj novca u prvih 30 dana ukoliko niste zadovoljni.",
+    q: "Već imam Instagram, šta će mi sajt?",
+    a: "Instagram ostaje, tamo Vas klijenti nalaze. Link ka sajtu stavite u opis profila, pa umesto da Vam pišu u poruke, sami izaberu termin. Vi samo potvrdite.",
+  },
+  {
+    q: "Mogu li da koristim svoj domen?",
+    a: "Da. Sajt može da bude na adresi kao što je mojsalon.rs. Domen nije u ceni; ako ga nemate, obično košta oko 10 € godišnje.",
+  },
+  {
+    q: "Šta ako želim da odustanem?",
+    a: "Nema ugovora ni obaveze. Ako ne produžite pretplatu, zakazivanje se pauzira. Podatke o klijentima i terminima dobijate na zahtev.",
+  },
+  {
+    q: "Šta ako mi se ne svidi posle uplate?",
+    a: "Ako niste zadovoljni, u prvih 30 dana vraćamo ceo iznos.",
   },
 ] as const;
+
+export const MARKETING_FINAL_CTA = {
+  title: "Spremni da Vaši klijenti zakazuju sami?",
+  lead: "Javite se, sajt je gotov za 1–2 dana. Ako Vam se ne svidi, u prvih 30 dana vraćamo novac.",
+} as const;
+
