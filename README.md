@@ -60,4 +60,4 @@ Svi saloni rade iz jednog Vercel projekta i jedne baze. Salon se određuje po do
 ### Jednokratno podešavanje
 
 - Vercel: domen `*.bezpoziva.rs` na projektu (bezpoziva.rs je na Vercel nameserverima).
-- Telegram: `TELEGRAM_WEBHOOK_SECRET` u env, pa jednom `setWebhook` na `https://www.bezpoziva.rs/api/telegram/webhook` sa istim `secret_token`.
+- Telegram: `TELEGRAM_WEBHOOK_SECRET` u env, pa jednom `setWebhook` na `https://www.bezpoziva.rs/api/telegram/webhook` sa istim `secret_token` i `allowed_updates: ["message", "callback_query"]`. Bez `callback_query` dugmad „Potvrdi” i „Otkaži” ispod poruke ne rade ništa.

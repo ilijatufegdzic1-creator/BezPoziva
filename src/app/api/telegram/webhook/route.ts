@@ -1,6 +1,13 @@
-import { sendTelegramMessage } from "@/lib/notify";
+import {
+  answerTelegramCallback,
+  editTelegramKeyboard,
+  editTelegramMessage,
+  sendTelegramMessage,
+} from "@/lib/notify";
 import { safeEqual } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { callbackToast, parseAppointmentCallback } from "@/lib/telegram-actions";
+import { handleAppointmentTap } from "@/lib/telegram-appointment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,11 +15,22 @@ export const dynamic = "force-dynamic";
 /** A salon can send its notifications to a few phones, not to a crowd. */
 const MAX_CHATS_PER_SALON = 5;
 
+type TelegramCallback = {
+  id?: string;
+  data?: string;
+  message?: {
+    message_id?: number;
+    chat?: { id?: number | string };
+  };
+};
+
 type TelegramUpdate = {
   message?: {
     text?: string;
     chat?: { id?: number | string };
   };
+  /** A tap on a button under one of our messages. */
+  callback_query?: TelegramCallback;
 };
 
 const HELP =
@@ -52,9 +70,56 @@ const connectChat = async (code: string, chatId: string) => {
 };
 
 /**
- * Telegram calls this for every message sent to the bot. The only thing it
- * understands is `/start <code>`, which a salon owner sends by opening their
- * connect link; the chat is then added to that salon.
+ * A tap on Potvrdi or Otkaži under a reservation message. The tap is always
+ * answered, or the button keeps spinning on the owner's phone.
+ */
+const answerTap = async (callback: TelegramCallback) => {
+  const callbackId = callback.id?.trim() ?? "";
+  if (!callbackId) return;
+  const chatId = String(callback.message?.chat?.id ?? "").trim();
+  const messageId = callback.message?.message_id;
+  const parsed = parseAppointmentCallback(callback.data ?? "");
+  if (!parsed || !chatId || typeof messageId !== "number") {
+    await answerTelegramCallback(callbackId);
+    return;
+  }
+
+  try {
+    const result = await handleAppointmentTap(
+      chatId,
+      parsed.action,
+      parsed.appointmentId,
+    );
+    if (result.message) {
+      await editTelegramMessage(
+        chatId,
+        messageId,
+        result.message.text,
+        result.message.keyboard,
+      );
+    } else if (result.keyboard) {
+      await editTelegramKeyboard(chatId, messageId, result.keyboard);
+    }
+    await answerTelegramCallback(
+      callbackId,
+      callbackToast(result.toast),
+      result.alert === true,
+    );
+  } catch (error) {
+    console.error("[telegram webhook] tap", error);
+    await answerTelegramCallback(
+      callbackId,
+      "Nije uspelo. Pokušajte ponovo ili otvorite admin.",
+      true,
+    );
+  }
+};
+
+/**
+ * Telegram calls this for every message sent to the bot and every tap on a
+ * button under our messages. The only message it understands is
+ * `/start <code>`, which a salon owner sends by opening their connect link;
+ * the chat is then added to that salon.
  */
 export async function POST(request: Request) {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
@@ -66,6 +131,10 @@ export async function POST(request: Request) {
 
   try {
     const update = (await request.json()) as TelegramUpdate;
+    if (update.callback_query) {
+      await answerTap(update.callback_query);
+      return Response.json({ ok: true });
+    }
     const chatId = String(update.message?.chat?.id ?? "").trim();
     const text = update.message?.text?.trim() ?? "";
     if (chatId) {

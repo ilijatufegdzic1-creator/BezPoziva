@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { formatClosedDateLabel, formatTime, toDateKey } from "@/lib/booking";
 import { type ClientLoyalty, loyaltyEmailLines } from "@/lib/loyalty";
+import type { TelegramKeyboard } from "@/lib/telegram-actions";
 
 export const formatVisitWhen = (startIso: string) => {
   const start = new Date(startIso);
@@ -174,32 +175,122 @@ export const formatMarketingLeadTelegram = (input: {
   return rows.join("\n");
 };
 
-/** Sends one HTML message to one chat. Never throws. */
-export const sendTelegramMessage = async (chatId: string, text: string) => {
+const telegramMarkup = (keyboard: TelegramKeyboard) => ({
+  inline_keyboard: keyboard.map((row) =>
+    row.map((button) =>
+      "url" in button
+        ? { text: button.text, url: button.url }
+        : { text: button.text, callback_data: button.data },
+    ),
+  ),
+});
+
+/**
+ * One Bot API call. Returns Telegram's `result` (true where it has none), or
+ * null when the call failed. Never throws.
+ */
+export const callTelegram = async (
+  method: string,
+  body: Record<string, unknown>,
+): Promise<unknown> => {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const message = text.replaceAll("\\n", "\n").trim();
-    if (!token || !chatId.trim() || !message) return false;
-
+    if (!token) return null;
     const response = await fetch(
-      `https://api.telegram.org/bot${token}/sendMessage`,
+      `https://api.telegram.org/bot${token}/${method}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId.trim(),
-          text: message,
-          parse_mode: "HTML",
-          disable_web_page_preview: true,
-        }),
+        body: JSON.stringify(body),
       },
     );
-    await response.text();
-    return response.ok;
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      result?: unknown;
+    } | null;
+    if (!response.ok || !payload?.ok) return null;
+    return payload.result ?? true;
   } catch {
     // Visit/booking must never fail because Telegram is down.
-    return false;
+    return null;
   }
+};
+
+const telegramText = (text: string) => text.replaceAll("\\n", "\n").trim();
+
+/**
+ * Sends one HTML message to one chat, with buttons under it when a keyboard
+ * is given. Never throws.
+ */
+export const sendTelegramMessage = async (
+  chatId: string,
+  text: string,
+  keyboard?: TelegramKeyboard,
+) => {
+  const message = telegramText(text);
+  if (!chatId.trim() || !message) return false;
+  const result = await callTelegram("sendMessage", {
+    chat_id: chatId.trim(),
+    text: message,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(keyboard?.length ? { reply_markup: telegramMarkup(keyboard) } : {}),
+  });
+  return result !== null;
+};
+
+/**
+ * Rewrites a message the bot sent earlier. Without a keyboard its buttons are
+ * removed. False also when the message already reads this way.
+ */
+export const editTelegramMessage = async (
+  chatId: string,
+  messageId: number,
+  text: string,
+  keyboard?: TelegramKeyboard,
+) => {
+  const message = telegramText(text);
+  if (!chatId.trim() || !message) return false;
+  const result = await callTelegram("editMessageText", {
+    chat_id: chatId.trim(),
+    message_id: messageId,
+    text: message,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    reply_markup: telegramMarkup(keyboard ?? []),
+  });
+  return result !== null;
+};
+
+/** Swaps only the buttons under a message; its text stays. */
+export const editTelegramKeyboard = async (
+  chatId: string,
+  messageId: number,
+  keyboard: TelegramKeyboard,
+) => {
+  if (!chatId.trim()) return false;
+  const result = await callTelegram("editMessageReplyMarkup", {
+    chat_id: chatId.trim(),
+    message_id: messageId,
+    reply_markup: telegramMarkup(keyboard),
+  });
+  return result !== null;
+};
+
+/**
+ * Ends the spinner on a tapped button. `text` shows briefly over the chat, or
+ * as a window the owner has to close when `alert` is set.
+ */
+export const answerTelegramCallback = async (
+  callbackId: string,
+  text = "",
+  alert = false,
+) => {
+  const result = await callTelegram("answerCallbackQuery", {
+    callback_query_id: callbackId,
+    ...(text ? { text, show_alert: alert } : {}),
+  });
+  return result !== null;
 };
 
 /**
@@ -207,8 +298,11 @@ export const sendTelegramMessage = async (chatId: string, text: string) => {
  * subscriptions about to expire. Salon owners are reached through
  * notifySalonTelegram in salon-notify.
  */
-export const notifyOperatorTelegram = (text: string) =>
-  sendTelegramMessage(process.env.TELEGRAM_CHAT_ID?.trim() ?? "", text);
+export const notifyOperatorTelegram = (
+  text: string,
+  keyboard?: TelegramKeyboard,
+) =>
+  sendTelegramMessage(process.env.TELEGRAM_CHAT_ID?.trim() ?? "", text, keyboard);
 
 /** `Name <address>` with the salon's name in front of our sending address. */
 export const emailFromSalon = (from: string, salonName?: string) => {

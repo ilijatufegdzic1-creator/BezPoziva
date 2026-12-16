@@ -35,8 +35,10 @@ import {
   fetchPublicSiteRows,
 } from "@/lib/site-appearance";
 import { getPublicWorkspaceId } from "@/lib/workspace";
+import { getAppOrigin } from "@/lib/manage-token";
 import { formatTelegramBooking } from "@/lib/notify";
 import { notifySalonTelegram } from "@/lib/salon-notify";
+import { NEW_BOOKING_TITLE, pendingKeyboard } from "@/lib/telegram-actions";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
@@ -389,11 +391,13 @@ export const createAppointment = async (input: {
   const staffName =
     catalog.employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
   if (workspaceId) {
+    // The owner confirms or cancels with the buttons under the message.
+    const keyboard = pendingKeyboard(appointmentId, await getAppOrigin());
     // A guest's sandbox has nobody to notify; notifySalonTelegram skips it.
     after(() =>
       notifySalonTelegram(
         workspaceId,
-        formatTelegramBooking("Nova rezervacija — čeka potvrdu", {
+        formatTelegramBooking(NEW_BOOKING_TITLE, {
           clientName,
           phone,
           email,
@@ -402,6 +406,7 @@ export const createAppointment = async (input: {
           note,
           staffName,
         }),
+        keyboard,
       ),
     );
   }

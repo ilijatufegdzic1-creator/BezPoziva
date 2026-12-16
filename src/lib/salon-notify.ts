@@ -1,48 +1,76 @@
 import "server-only";
 
-import { notifyOperatorTelegram, sendTelegramMessage } from "@/lib/notify";
+import { sendTelegramMessage } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { TelegramKeyboard } from "@/lib/telegram-actions";
 
 export type SalonNotifyResult = "sent" | "failed" | "no_target";
 
 /**
- * Telegram message to whoever runs the salon:
+ * The Telegram chats of whoever runs the salon:
  * - a client salon: every chat its owner has connected;
  * - one of our demos: our own chat;
- * - a guest's sandbox: nobody.
- * Never throws; a booking must not fail because Telegram is down.
+ * - a guest's sandbox: none.
+ */
+const salonTelegramChats = async (workspaceId: string) => {
+  const supabase = createAdminClient();
+  const { data: workspace } = await supabase
+    .from("demo_workspaces")
+    .select("kind")
+    .eq("id", workspaceId)
+    .maybeSingle();
+  if (workspace?.kind === "canonical") {
+    const chat = process.env.TELEGRAM_CHAT_ID?.trim() ?? "";
+    return { kind: "canonical" as const, chats: chat ? [chat] : [] };
+  }
+  if (workspace?.kind !== "client") {
+    return { kind: "other" as const, chats: [] as string[] };
+  }
+
+  const { data: account } = await supabase
+    .from("salon_accounts")
+    .select("telegram_chat_ids")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const chats = ((account?.telegram_chat_ids as string[] | null) ?? [])
+    .map((chat) => String(chat).trim())
+    .filter(Boolean);
+  return { kind: "client" as const, chats };
+};
+
+/**
+ * Telegram message to whoever runs the salon, with buttons under it when a
+ * keyboard is given. Never throws; a booking must not fail because Telegram
+ * is down.
  */
 export const notifySalonTelegram = async (
   workspaceId: string,
   text: string,
+  keyboard?: TelegramKeyboard,
 ): Promise<SalonNotifyResult> => {
   try {
-    const supabase = createAdminClient();
-    const { data: workspace } = await supabase
-      .from("demo_workspaces")
-      .select("kind")
-      .eq("id", workspaceId)
-      .maybeSingle();
-    if (workspace?.kind === "canonical") {
-      return (await notifyOperatorTelegram(text)) ? "sent" : "failed";
-    }
-    if (workspace?.kind !== "client") return "no_target";
-
-    const { data: account } = await supabase
-      .from("salon_accounts")
-      .select("telegram_chat_ids")
-      .eq("workspace_id", workspaceId)
-      .maybeSingle();
-    const chats = ((account?.telegram_chat_ids as string[] | null) ?? []).filter(
-      (chat) => chat.trim(),
-    );
-    if (chats.length === 0) return "no_target";
+    const { kind, chats } = await salonTelegramChats(workspaceId);
+    if (chats.length === 0) return kind === "canonical" ? "failed" : "no_target";
 
     const results = await Promise.all(
-      chats.map((chat) => sendTelegramMessage(chat, text)),
+      chats.map((chat) => sendTelegramMessage(chat, text, keyboard)),
     );
     return results.some(Boolean) ? "sent" : "failed";
   } catch {
     return "failed";
   }
+};
+
+/**
+ * Whether this chat gets the salon's notifications. A tap on a button is
+ * obeyed only then: an appointment's id alone must not be enough.
+ */
+export const salonHasTelegramChat = async (
+  workspaceId: string,
+  chatId: string,
+) => {
+  const chat = chatId.trim();
+  if (!chat) return false;
+  const { chats } = await salonTelegramChats(workspaceId);
+  return chats.includes(chat);
 };

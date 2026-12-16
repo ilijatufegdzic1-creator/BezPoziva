@@ -10,10 +10,16 @@ import {
   toDateTime,
 } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { getAppOrigin } from "@/lib/manage-token";
 import {
   formatTelegramBooking,
 } from "@/lib/notify";
 import { notifySalonTelegram } from "@/lib/salon-notify";
+import {
+  type TelegramKeyboard,
+  CHANGE_REQUEST_TITLE,
+  pendingKeyboard,
+} from "@/lib/telegram-actions";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import {
   appointmentDuration,
@@ -183,9 +189,14 @@ const notifyOwner = (
     note?: string;
     staffName?: string;
   },
+  keyboard?: TelegramKeyboard,
 ) => {
   after(() =>
-    notifySalonTelegram(workspaceId, formatTelegramBooking(title, input)),
+    notifySalonTelegram(
+      workspaceId,
+      formatTelegramBooking(title, input),
+      keyboard,
+    ),
   );
 };
 
@@ -395,15 +406,21 @@ export const requestChangeByManageToken = async (
         : Promise.resolve(null),
     ]);
 
-    notifyOwner(row.workspace_id, "Zahtev za promenu termina", {
-      clientName: row.client_name,
-      phone: row.phone,
-      email: row.email,
-      serviceName,
-      startTime: start.toISOString(),
-      note: row.note ?? "",
-      staffName: (employee?.name as string | undefined) ?? undefined,
-    });
+    // The new time waits for the owner, who answers with the buttons.
+    notifyOwner(
+      row.workspace_id,
+      CHANGE_REQUEST_TITLE,
+      {
+        clientName: row.client_name,
+        phone: row.phone,
+        email: row.email,
+        serviceName,
+        startTime: start.toISOString(),
+        note: row.note ?? "",
+        staffName: (employee?.name as string | undefined) ?? undefined,
+      },
+      pendingKeyboard(row.id, await getAppOrigin()),
+    );
 
     return { ok: true as const };
   } catch (error) {
