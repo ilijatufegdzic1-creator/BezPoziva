@@ -10,6 +10,7 @@ import {
   BRAND_NAME,
   MARKETING_FAQ,
   MARKETING_FOOTER_TAGLINE,
+  MARKETING_META_DESCRIPTION,
   MARKETING_SITE_URL,
 } from "@/lib/marketing";
 import { OFFER_MONTHLY_PRICE, OFFER_YEARLY_PRICE } from "@/lib/offer";
@@ -30,11 +31,13 @@ const structuredData = {
       "@id": `${MARKETING_SITE_URL}#organization`,
       name: BRAND_NAME,
       url: MARKETING_SITE_URL,
+      description: MARKETING_META_DESCRIPTION,
     },
     {
       "@type": "Service",
-      name: `${BRAND_NAME} sajt sa online zakazivanjem`,
-      description: MARKETING_FOOTER_TAGLINE,
+      name: `${BRAND_NAME}: aplikacija za online zakazivanje termina`,
+      serviceType: "Softver za zakazivanje termina za salone",
+      description: `${MARKETING_FOOTER_TAGLINE} ${MARKETING_META_DESCRIPTION}`,
       provider: { "@id": `${MARKETING_SITE_URL}#organization` },
       areaServed: "RS",
       offers: [

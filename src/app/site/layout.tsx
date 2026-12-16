@@ -6,17 +6,17 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteNav } from "@/components/site/SiteNav";
 import {
   BRAND_NAME,
+  MARKETING_META_DESCRIPTION,
+  MARKETING_META_TITLE,
   MARKETING_SHARE_IMAGE,
   MARKETING_SITE_URL,
   marketingTheme,
 } from "@/lib/marketing";
 import { themeCssVars } from "@/lib/theme";
 
-const siteDescription =
-  "Napravimo Vam sajt za 48h. Klijenti sami biraju uslugu i slobodan termin, a Vi sve potvrđujete sa telefona. Za frizerske, kozmetičke i druge salone.";
+const siteDescription = MARKETING_META_DESCRIPTION;
 
-const shareHeadline =
-  "BezPoziva | Sajt za Vaš salon sa online zakazivanjem";
+const shareHeadline = MARKETING_META_TITLE;
 
 export const metadata: Metadata = {
   metadataBase: new URL(MARKETING_SITE_URL),

@@ -57,6 +57,16 @@ export const MARKETING_NAV = [
 export const MARKETING_FOOTER_TAGLINE =
   "Sajt sa online zakazivanjem za salone koji rade po terminima.";
 
+/**
+ * Title and description that search engines and AI tools read. They name the
+ * product the way people ask for it: an app or software for booking.
+ */
+export const MARKETING_META_TITLE =
+  "BezPoziva | Aplikacija i softver za zakazivanje termina za salone";
+
+export const MARKETING_META_DESCRIPTION =
+  "Aplikacija i softver za online zakazivanje termina za frizerske, kozmetičke i druge salone. Sajt je gotov za 48h: klijenti sami biraju uslugu i slobodan termin, a Vi potvrđujete sa telefona.";
+
 export const LEAD_FIELD_LIMITS = {
   name: 80,
   salon: 120,
