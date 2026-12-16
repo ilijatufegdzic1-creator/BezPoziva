@@ -21,16 +21,29 @@ import {
 import { formatTelegramDailyReview } from "@/lib/notify";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { notifySalonTelegram } from "@/lib/salon-notify";
+import {
+  closingTimeOn,
+  pendingReviewDays,
+  type ReviewHoursRow,
+  reviewDueAt,
+} from "@/lib/review-timing";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const FIRST_AVAILABLE_LABEL = "Prvi slobodni";
+
+/** Why a day is closed without a message. */
+export type QuietReason = "demo" | "closed_day";
 
 export type DailyReviewResult =
   | { ok: true; sent: true }
   | {
       ok: true;
       sent: false;
-      reason: "already_sent" | "telegram_unavailable" | "no_telegram";
+      reason:
+        | "already_sent"
+        | "telegram_unavailable"
+        | "no_telegram"
+        | QuietReason;
     }
   | { ok: false; error: string };
 
@@ -83,13 +96,15 @@ const staffEarningsLine = (
 };
 
 /**
- * Evening review for one salon: sends the Telegram summary once per day and
- * marks today's confirmed appointments as completed.
+ * Closes one salon's day: sends the Telegram summary once and marks the
+ * day's confirmed appointments as completed. With `quiet` the day is closed
+ * the same way but no message goes out (our demo salons, days off).
  */
 export const sendDailyReview = async (
   workspaceId: string,
+  today: string = todayInSalon(),
+  quiet?: QuietReason,
 ): Promise<DailyReviewResult> => {
-  const today = todayInSalon();
   const tomorrow = addCalendarDays(today, 1);
   const admin = createAdminClient();
   await expireUnconfirmedAppointments(workspaceId, admin);
@@ -105,7 +120,7 @@ export const sendDailyReview = async (
     typeof settings?.daily_review_on === "string"
       ? settings.daily_review_on.slice(0, 10)
       : "";
-  if (stampedOn === today) {
+  if (stampedOn >= today) {
     return { ok: true, sent: false, reason: "already_sent" };
   }
 
@@ -132,23 +147,31 @@ export const sendDailyReview = async (
       ? settings.salon_name.trim()
       : "Salon";
 
-  let message: string;
-  try {
-    const composed = await composeDailyReview(admin, workspaceId, today, salonName);
-    if (!composed.ok) {
+  let delivery: Awaited<ReturnType<typeof notifySalonTelegram>> = "no_target";
+  if (!quiet) {
+    let message: string;
+    try {
+      const composed = await composeDailyReview(
+        admin,
+        workspaceId,
+        today,
+        salonName,
+      );
+      if (!composed.ok) {
+        await releaseClaim();
+        return composed;
+      }
+      message = composed.message;
+    } catch (error) {
       await releaseClaim();
-      return composed;
+      throw error;
     }
-    message = composed.message;
-  } catch (error) {
-    await releaseClaim();
-    throw error;
-  }
 
-  const delivery = await notifySalonTelegram(workspaceId, message);
-  if (delivery === "failed") {
-    await releaseClaim();
-    return { ok: true, sent: false, reason: "telegram_unavailable" };
+    delivery = await notifySalonTelegram(workspaceId, message);
+    if (delivery === "failed") {
+      await releaseClaim();
+      return { ok: true, sent: false, reason: "telegram_unavailable" };
+    }
   }
 
   // A salon that has not connected Telegram still gets its day closed, so
@@ -161,15 +184,20 @@ export const sendDailyReview = async (
     .lt("start_time", toDateTime(tomorrow, "00:00").toISOString());
   if (completeError) return { ok: false, error: completeError.message };
 
+  if (quiet) return { ok: true, sent: false, reason: quiet };
   if (delivery === "no_target") {
     return { ok: true, sent: false, reason: "no_telegram" };
   }
   return { ok: true, sent: true };
 };
 
+type AdminClient = ReturnType<typeof createAdminClient>;
+type ReviewWorkspace = { id: string; kind: "canonical" | "client" };
+
 /** Demo salons and every client salon that is not switched off. */
-const listReviewWorkspaceIds = async () => {
-  const admin = createAdminClient();
+const listReviewWorkspaces = async (
+  admin: AdminClient,
+): Promise<ReviewWorkspace[]> => {
   const [{ data: workspaces, error }, { data: accounts, error: accountError }] =
     await Promise.all([
       admin
@@ -186,24 +214,130 @@ const listReviewWorkspaceIds = async () => {
       .map((item) => item.workspace_id as string),
   );
   return (workspaces ?? [])
-    .map((item) => item.id as string)
-    .filter((id) => !ended.has(id));
+    .map((item) => ({
+      id: item.id as string,
+      kind: item.kind as ReviewWorkspace["kind"],
+    }))
+    .filter((item) => !ended.has(item.id));
 };
 
-export const sendAllDailyReviews = async () => {
-  const ids = await listReviewWorkspaceIds();
-  const results: Array<{ workspaceId: string } & DailyReviewResult> = [];
-  // One salon at a time: a failure in one must not stop the rest, and the
-  // evening run is not in a hurry.
-  for (const workspaceId of ids) {
-    try {
-      results.push({ workspaceId, ...(await sendDailyReview(workspaceId)) });
-    } catch (error) {
-      results.push({
-        workspaceId,
-        ok: false,
-        error: error instanceof Error ? error.message : "Daily review failed",
-      });
+/** End of the last appointment still on the books for a day, if any. */
+const lastAppointmentEnd = async (
+  admin: AdminClient,
+  workspaceId: string,
+  dateKey: string,
+) => {
+  const { data, error } = await admin
+    .from("appointments")
+    .select("end_time")
+    .eq("workspace_id", workspaceId)
+    .not("status", "in", "(cancelled,no_show)")
+    .gte("start_time", toDateTime(dateKey, "00:00").toISOString())
+    .lt(
+      "start_time",
+      toDateTime(addCalendarDays(dateKey, 1), "00:00").toISOString(),
+    )
+    .order("end_time", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.end_time as string | undefined) ?? null;
+};
+
+const isDelivered = (result: DailyReviewResult) =>
+  result.ok && (result.sent || result.reason !== "telegram_unavailable");
+
+/**
+ * Runs every 15 minutes. Each salon gets its review once its own working
+ * day is over: closing time (or the end of the last appointment, if later)
+ * plus a few minutes. Days off and our demo salons close without a message.
+ */
+export const sendAllDailyReviews = async (now: Date = new Date()) => {
+  const admin = createAdminClient();
+  const workspaces = await listReviewWorkspaces(admin);
+  if (workspaces.length === 0) return [];
+
+  const today = toDateKey(now);
+  const yesterday = addCalendarDays(today, -1);
+  const ids = workspaces.map((item) => item.id);
+  const [
+    { data: settingsRows, error: settingsError },
+    { data: hoursRows, error: hoursError },
+    { data: closedRows, error: closedError },
+  ] = await Promise.all([
+    admin
+      .from("site_settings")
+      .select("workspace_id, daily_review_on")
+      .in("workspace_id", ids),
+    admin
+      .from("salon_hours")
+      .select("workspace_id, day, enabled, start_time, end_time")
+      .in("workspace_id", ids),
+    admin
+      .from("salon_closed_days")
+      .select("workspace_id, closed_date")
+      .in("workspace_id", ids)
+      .gte("closed_date", yesterday)
+      .lte("closed_date", today),
+  ]);
+  if (settingsError) throw new Error(settingsError.message);
+  if (hoursError) throw new Error(hoursError.message);
+  if (closedError) throw new Error(closedError.message);
+
+  const stampedBy = new Map(
+    (settingsRows ?? []).map((item) => [
+      item.workspace_id as string,
+      typeof item.daily_review_on === "string"
+        ? item.daily_review_on.slice(0, 10)
+        : "",
+    ]),
+  );
+
+  const results: Array<
+    { workspaceId: string; date: string } & DailyReviewResult
+  > = [];
+  // One salon at a time: a failure in one must not stop the rest.
+  for (const workspace of workspaces) {
+    // No settings row means the salon has no site yet: nothing to close.
+    if (!stampedBy.has(workspace.id)) continue;
+    const hours = ((hoursRows ?? []) as Array<
+      ReviewHoursRow & { workspace_id: string }
+    >).filter((item) => item.workspace_id === workspace.id);
+    const closedDates = (closedRows ?? [])
+      .filter((item) => item.workspace_id === workspace.id)
+      .map((item) => String(item.closed_date).slice(0, 10));
+
+    for (const dateKey of pendingReviewDays(
+      today,
+      stampedBy.get(workspace.id) ?? "",
+    )) {
+      try {
+        const closing = closingTimeOn(dateKey, hours, closedDates);
+        // Cheap check first; the late-appointment lookup only past closing.
+        if (now < reviewDueAt(dateKey, closing)) break;
+        if (closing !== null) {
+          const lastEnd = await lastAppointmentEnd(admin, workspace.id, dateKey);
+          if (now < reviewDueAt(dateKey, closing, lastEnd)) break;
+        }
+        const quiet: QuietReason | undefined =
+          closing === null
+            ? "closed_day"
+            : workspace.kind === "canonical"
+              ? "demo"
+              : undefined;
+        const result = await sendDailyReview(workspace.id, dateKey, quiet);
+        results.push({ workspaceId: workspace.id, date: dateKey, ...result });
+        // Keep the order: today waits until yesterday has gone out.
+        if (!isDelivered(result)) break;
+      } catch (error) {
+        results.push({
+          workspaceId: workspace.id,
+          date: dateKey,
+          ok: false,
+          error: error instanceof Error ? error.message : "Daily review failed",
+        });
+        break;
+      }
     }
   }
   return results;
