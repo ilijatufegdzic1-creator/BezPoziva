@@ -7,6 +7,7 @@ import {
   cancelStepKeyboard,
   parseAppointmentCallback,
   pendingKeyboard,
+  telegramWebhookFix,
 } from "@/lib/telegram-actions";
 
 const ID = "3f2b8c1e-7a4d-4e9b-9c55-0d1e2f3a4b5c";
@@ -105,5 +106,38 @@ describe("callbackToast", () => {
     const long = callbackToast("a".repeat(500));
     expect(long).toHaveLength(200);
     expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("telegramWebhookFix", () => {
+  const site = "https://www.bezpoziva.rs/";
+  const url = "https://www.bezpoziva.rs/api/telegram/webhook";
+
+  it("leaves a webhook that already delivers taps", () => {
+    expect(
+      telegramWebhookFix(
+        { url, allowed_updates: ["message", "callback_query"] },
+        site,
+      ),
+    ).toBeNull();
+    // No list means Telegram's default set, which has both.
+    expect(telegramWebhookFix({ url }, site)).toBeNull();
+  });
+
+  it("registers again when taps are not delivered, keeping the address", () => {
+    expect(
+      telegramWebhookFix({ url, allowed_updates: ["message"] }, site),
+    ).toEqual({ url });
+    expect(
+      telegramWebhookFix(
+        { url: "https://other.example/hook", allowed_updates: [] },
+        site,
+      ),
+    ).toEqual({ url: "https://other.example/hook" });
+  });
+
+  it("points a bot without a webhook at our site", () => {
+    expect(telegramWebhookFix({ url: "" }, site)).toEqual({ url });
+    expect(telegramWebhookFix({}, site)).toEqual({ url });
   });
 });

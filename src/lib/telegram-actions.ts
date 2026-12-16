@@ -111,3 +111,26 @@ export const callbackToast = (text: string) => {
   const clean = text.trim();
   return clean.length > 200 ? `${clean.slice(0, 199)}…` : clean;
 };
+
+/** What the bot must deliver: `/start` messages and taps on our buttons. */
+export const TELEGRAM_ALLOWED_UPDATES = ["message", "callback_query"] as const;
+
+const WEBHOOK_PATH = "/api/telegram/webhook";
+
+/** The part of Telegram's getWebhookInfo answer we look at. */
+export type TelegramWebhookInfo = { url?: string; allowed_updates?: string[] };
+
+/** What registering has to change, if anything; null when it is all in place. */
+export const telegramWebhookFix = (
+  info: TelegramWebhookInfo,
+  siteUrl: string,
+): { url: string } | null => {
+  const current = info.url?.trim() ?? "";
+  const allowed = new Set(info.allowed_updates ?? []);
+  // Telegram lists nothing when it delivers its default set, which has both.
+  const delivers =
+    info.allowed_updates === undefined ||
+    TELEGRAM_ALLOWED_UPDATES.every((kind) => allowed.has(kind));
+  if (current && delivers) return null;
+  return { url: current || `${siteUrl.replace(/\/+$/, "")}${WEBHOOK_PATH}` };
+};
