@@ -86,7 +86,7 @@ export function AdminDayAgenda({
               {line}
               <li className={ROW}>
                 <span />
-                <p className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-accent-muted/30 px-3 py-1.5 text-xs text-muted">
+                <p className="flex items-center justify-between gap-3 rounded-lg border bg-surface border-dashed border-accent-muted/30 px-3 py-1.5 text-xs text-muted">
                   <span>
                     Slobodno {minutesToTime(row.start)}–{minutesToTime(row.end)}
                   </span>

@@ -16,7 +16,7 @@ export function AdminHoursEditor({ hours, onChange }: AdminHoursEditorProps) {
   return (
     <div className="grid min-w-0 gap-3 md:grid-cols-2">
       {hours.map((item) => (
-        <div key={item.day} className="min-w-0 rounded-xl border border-accent-muted/20 p-3">
+        <div key={item.day} className="min-w-0 rounded-xl border bg-surface border-accent-muted/20 p-3">
           <div className="mb-2 flex items-center justify-between">
             <span>{item.label}</span>
             <AccentSwitch

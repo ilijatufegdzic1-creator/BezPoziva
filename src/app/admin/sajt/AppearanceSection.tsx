@@ -136,7 +136,7 @@ export function AppearanceSection({
 
   return (
     <div id="izgled" className="order-1 scroll-mt-24 lg:scroll-mt-6">
-      <div className="rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+      <div className="rounded-2xl border border-accent-muted/20 bg-surface p-4">
         <div
           className={`flex flex-wrap items-center justify-between gap-3 ${editingAppearance ? "mb-3" : ""}`}
         >

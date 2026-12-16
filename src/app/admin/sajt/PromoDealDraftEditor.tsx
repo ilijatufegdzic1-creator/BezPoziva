@@ -184,7 +184,7 @@ export function PromoDealDraftEditor({
                 return (
                   <li
                     key={deal.key}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-accent-muted/20 px-3 py-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border bg-surface border-accent-muted/20 px-3 py-3"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{service.name}</p>

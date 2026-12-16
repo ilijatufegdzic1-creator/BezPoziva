@@ -79,7 +79,7 @@ export function CategoryTypesSection({
           return (
             <article
               key={item.id}
-              className="grid gap-3 rounded-xl border border-accent-muted/20 p-4"
+              className="grid gap-3 rounded-xl border bg-surface border-accent-muted/20 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="font-medium">{item.name}</p>

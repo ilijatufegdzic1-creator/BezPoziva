@@ -251,7 +251,7 @@ export function AdminReservationsCalendar({
               <div
                 role="group"
                 aria-label="Prikaz dana"
-                className="inline-flex shrink-0 rounded-lg border border-accent-muted/40 p-0.5 text-sm"
+                className="inline-flex shrink-0 rounded-lg border bg-surface border-accent-muted/40 p-0.5 text-sm"
               >
                 <button
                   type="button"
@@ -345,7 +345,7 @@ export function AdminReservationsCalendar({
                 ) : null}
               </>
             ) : closed ? null : (
-              <p className="rounded-xl border border-dashed border-accent-muted/30 px-4 py-3 text-sm text-muted">
+              <p className="rounded-xl border bg-surface border-dashed border-accent-muted/30 px-4 py-3 text-sm text-muted">
                 Niko ne radi ovaj dan i nema rezervacija.
               </p>
             )}

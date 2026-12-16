@@ -9,7 +9,7 @@ const StatCard = ({
   value: string;
   hint?: string;
 }) => (
-  <div className="rounded-xl border border-accent-muted/20 px-3 py-3">
+  <div className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3">
     <p className="text-xs text-muted">{label}</p>
     <p className="mt-1 text-2xl font-semibold leading-tight">{value}</p>
     {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
@@ -23,7 +23,7 @@ const ShowedCard = ({
   showedUp: number;
   noShow: number;
 }) => (
-  <div className="rounded-xl border border-accent-muted/20 px-3 py-3">
+  <div className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3">
     <p className="text-xs text-muted">Pojavili se / nisu se pojavili</p>
     <p className="mt-1 text-2xl font-semibold leading-tight">
       <span style={{ color: "var(--success)" }}>{showedUp}</span>
@@ -83,7 +83,7 @@ export function StatsServiceList({
         {items.map((item) => (
           <li
             key={item.id}
-            className="flex items-center justify-between gap-3 rounded-xl border border-accent-muted/20 px-3 py-3 text-sm"
+            className="flex items-center justify-between gap-3 rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-sm"
           >
             <span className="min-w-0">
               <span className="font-medium text-foreground">{item.name}</span>

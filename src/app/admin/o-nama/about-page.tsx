@@ -165,7 +165,7 @@ export function AboutAdminPage({
   if (!data && loadError) {
     return (
       <AdminPageFrame title="O nama">
-        <p className="rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
+        <p className="rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
           {loadError}
         </p>
       </AdminPageFrame>
@@ -181,12 +181,12 @@ export function AboutAdminPage({
       subtitle="Slike lokala, tekst i tim za klijentsku stranicu."
     >
       {message ? (
-        <p className="mb-4 rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
+        <p className="mb-4 rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
           {message}
         </p>
       ) : null}
 
-      <div className="mb-8 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-muted/25 px-4 py-3 sm:px-5">
+      <div className="mb-8 flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-surface border-accent-muted/25 px-4 py-3 sm:px-5">
         <p className="min-w-0 text-sm font-medium text-foreground">
           Prikaži „O nama“ stranicu
         </p>
@@ -198,7 +198,7 @@ export function AboutAdminPage({
       </div>
 
       <div className="grid min-w-0 gap-8">
-        <div className="min-w-0 overflow-hidden rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-xl font-semibold">Slike lokala</h2>
@@ -256,7 +256,7 @@ export function AboutAdminPage({
           )}
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <h2 className="text-xl font-semibold">Tekst O nama</h2>
             <button
@@ -295,7 +295,7 @@ export function AboutAdminPage({
           )}
         </div>
 
-        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-muted/25 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-surface border-accent-muted/25 px-4 py-3 sm:px-5">
           <p className="min-w-0 text-sm font-medium text-foreground">
             Prikaži „Zaposleni“ deo
           </p>
@@ -306,7 +306,7 @@ export function AboutAdminPage({
           />
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold">Zaposleni</h2>
@@ -329,7 +329,7 @@ export function AboutAdminPage({
               {employees.map((employee) => (
                 <li
                   key={employee.id}
-                  className="rounded-xl border border-accent-muted/20 p-3"
+                  className="rounded-xl border bg-surface border-accent-muted/20 p-3"
                 >
                   <div className="flex flex-wrap gap-4">
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-accent-muted/30 bg-background">

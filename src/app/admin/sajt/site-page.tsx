@@ -71,7 +71,7 @@ export function SitePage({
         ) : null}
 
         {message ? (
-          <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm text-foreground">
+          <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm text-foreground">
             {message}
           </p>
         ) : null}

@@ -86,7 +86,7 @@ export function AdminWeekChart({
     : null;
 
   return (
-    <figure className="rounded-2xl border border-accent-muted/20 bg-background/40 px-1 pb-1 pt-2 sm:px-2 sm:pb-2 sm:pt-3">
+    <figure className="rounded-2xl border border-accent-muted/20 bg-surface px-1 pb-1 pt-2 sm:px-2 sm:pb-2 sm:pt-3">
       <h2 className="px-2 text-base font-semibold sm:text-lg">{title}</h2>
       <div ref={frameRef} className="mt-1">
         <svg

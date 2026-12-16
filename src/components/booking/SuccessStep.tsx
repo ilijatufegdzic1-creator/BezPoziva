@@ -22,7 +22,7 @@ export function SuccessStep({
       <p className="text-muted">
         Salon će potvrditi termin. Hvala na rezervaciji.
       </p>
-      <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface/80 px-4 py-4 text-left text-sm">
+      <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface px-4 py-4 text-left text-sm">
         {selectedName ? (
           <p>
             <span className="text-muted">Usluga: </span>

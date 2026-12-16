@@ -144,7 +144,7 @@ export function LoyaltySettingsCard({
   const showForm = enabled && editing;
 
   return (
-    <section className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+    <section className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Program lojalnosti</h2>

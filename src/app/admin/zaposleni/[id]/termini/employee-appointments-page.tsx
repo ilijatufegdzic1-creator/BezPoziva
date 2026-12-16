@@ -88,7 +88,7 @@ function EmployeePeriodStats({ employeeId }: { employeeId: string }) {
   }, [requestKey, from, to, employeeId]);
 
   return (
-    <div className="mt-4 rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+    <div className="mt-4 rounded-2xl border border-accent-muted/20 bg-surface p-4">
       <h2 className="text-lg font-semibold">Statistika</h2>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <div className="grid gap-1 text-sm">
@@ -289,7 +289,7 @@ export function EmployeeAppointmentsPage({
       </div>
 
       {message ? (
-        <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm">
+        <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm">
           {message}
         </p>
       ) : null}

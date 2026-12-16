@@ -197,7 +197,7 @@ export function SettingsPage({
       subtitle="Radno vreme, zaposleni, opšte informacije i usluge."
     >
       <div className="grid gap-8 lg:gap-10">
-        <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h2 className="text-xl font-semibold">Katalog</h2>
             <PendingLink
@@ -210,7 +210,7 @@ export function SettingsPage({
           <p className="mt-1 text-sm text-muted">Usluge</p>
         </div>
 
-        <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <h2 className="text-xl font-semibold">Neradni dani</h2>
             <button
@@ -241,7 +241,7 @@ export function SettingsPage({
                 .map((dateKey) => (
                   <li
                     key={dateKey}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-accent-muted/20 px-3 py-2 text-sm"
+                    className="flex items-center justify-between gap-3 rounded-xl border bg-surface border-accent-muted/20 px-3 py-2 text-sm"
                   >
                     <span>{formatClosedDateLabel(dateKey)}</span>
                     <button
@@ -337,7 +337,7 @@ export function SettingsPage({
           ) : null}
         </div>
 
-        <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <h2 className="text-xl font-semibold">Radno vreme</h2>
             <button
@@ -361,7 +361,7 @@ export function SettingsPage({
           ) : null}
         </div>
 
-        <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <h2 className="mb-3 text-lg font-semibold">Zaposleni</h2>
           <p className="mb-3 text-sm text-muted">
             Ako radite sami, unesite sebe kao zaposlenog.
@@ -370,7 +370,7 @@ export function SettingsPage({
             {employees.map((item) => (
               <article
                 key={item.id}
-                className="rounded-xl border border-accent-muted/20 p-4"
+                className="rounded-xl border bg-surface border-accent-muted/20 p-4"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
@@ -447,7 +447,7 @@ export function SettingsPage({
           </div>
         </div>
 
-        <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+        <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Opšte informacije</h2>
             <button
@@ -530,7 +530,7 @@ export function SettingsPage({
       </div>
 
       {message ? (
-        <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm text-foreground">
+        <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm text-foreground">
           {message}
         </p>
       ) : null}

@@ -220,7 +220,7 @@ export function ManageAppointmentPage({
       </p>
       <h1 className="mt-3 text-2xl font-semibold">Vaš termin</h1>
 
-      <div className="mt-6 rounded-2xl border border-accent-muted/25 bg-surface/80 p-4 text-sm">
+      <div className="mt-6 rounded-2xl border border-accent-muted/25 bg-surface p-4 text-sm">
         <p className="font-medium">
           {formatTime(start)} – {formatTime(end)} · {appointment.serviceName}
         </p>

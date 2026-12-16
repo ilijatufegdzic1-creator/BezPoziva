@@ -165,7 +165,9 @@ export const deriveTheme = (
     accentHover: toHex(mix(ac, cream, 0.28)),
     accentMuted: toHex(mix(ac, bg, 0.38)),
     accentText: toHex(accentText),
-    surface: toHex(mix(bg, cream, lightBackground ? 0.08 : 0.045)),
+    // Cards: a shade lighter than the page on light themes too, so they stand
+    // apart from the background and its glow.
+    surface: toHex(lightBackground ? mix(bg, [255, 255, 255], 0.5) : mix(bg, cream, 0.045)),
     onAccent: toHex(onAccent),
     glow: toHex(mix(bg, ac, 0.22)),
   };

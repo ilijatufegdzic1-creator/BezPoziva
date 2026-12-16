@@ -424,7 +424,7 @@ export function RescheduleModal({
               pick={pick}
             />
           ) : (
-            <p className="rounded-xl border border-dashed border-accent-muted/30 px-4 py-6 text-center text-sm text-muted">
+            <p className="rounded-xl border bg-surface border-dashed border-accent-muted/30 px-4 py-6 text-center text-sm text-muted">
               {ready ? status : failed || "Učitavanje dana…"}
             </p>
           )}

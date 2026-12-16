@@ -204,7 +204,7 @@ export function ServicesPage({
       </div>
 
       {message ? (
-        <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm">
+        <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm">
           {message}
         </p>
       ) : null}

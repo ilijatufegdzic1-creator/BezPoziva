@@ -201,7 +201,7 @@ export function PendingReservationsPage({
           {!loaded && !message ? (
             <AdminSkeleton rows={4} />
           ) : appointments.length === 0 ? (
-            <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
+            <p className="rounded-xl border bg-surface border-accent-muted/20 p-3 text-sm text-muted">
               Nema rezervacija koje čekaju potvrdu.
             </p>
           ) : (
@@ -219,7 +219,7 @@ export function PendingReservationsPage({
               return (
                 <article
                   key={item.id}
-                  className="rounded-xl border border-accent-muted/20 p-4 text-sm"
+                  className="rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">
@@ -325,7 +325,7 @@ export function PendingReservationsPage({
         </div>
 
         {message ? (
-          <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm">
+          <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm">
             {message}
           </p>
         ) : null}

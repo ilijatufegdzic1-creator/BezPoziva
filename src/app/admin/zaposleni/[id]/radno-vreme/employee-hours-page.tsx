@@ -100,7 +100,7 @@ export function EmployeeHoursPage({
 
         <div>
           <h2 className="mb-3 text-lg font-semibold">Radno vreme lokala</h2>
-          <div className="rounded-xl border border-accent-muted/20 p-4">
+          <div className="rounded-xl border bg-surface border-accent-muted/20 p-4">
             {loadFailed ? (
               <p className="text-sm text-danger">{message}</p>
             ) : salonHours.length === 0 ? (
@@ -128,7 +128,7 @@ export function EmployeeHoursPage({
         <div className="mt-10">
           <h2 className="mb-3 text-lg font-semibold">Usluge</h2>
           {services.length === 0 ? (
-            <p className="rounded-xl border border-accent-muted/20 p-4 text-sm text-muted">
+            <p className="rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm text-muted">
               Nema usluga.
             </p>
           ) : (
@@ -141,7 +141,7 @@ export function EmployeeHoursPage({
         </div>
 
         {message ? (
-          <p className="mt-4 rounded-xl border border-accent-muted/20 p-4 text-sm">
+          <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm">
             {message}
           </p>
         ) : null}
@@ -194,7 +194,7 @@ function ServiceToggles({
         return (
           <div
             key={key || "all"}
-            className="rounded-xl border border-accent-muted/20 p-3"
+            className="rounded-xl border bg-surface border-accent-muted/20 p-3"
           >
             {showGroups ? (
               <p className="mb-1 px-3 text-xs font-medium uppercase tracking-wide text-accent-text">

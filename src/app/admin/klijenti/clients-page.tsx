@@ -235,15 +235,15 @@ export function ClientsPage({
         {showSkeleton ? (
           <AdminSkeleton rows={6} />
         ) : error && list.length === 0 ? (
-          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-danger">
+          <p className="rounded-xl border bg-surface border-accent-muted/20 p-3 text-sm text-danger">
             {error}
           </p>
         ) : emptyBrowse ? (
-          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
+          <p className="rounded-xl border bg-surface border-accent-muted/20 p-3 text-sm text-muted">
             Nema još klijenata.
           </p>
         ) : emptySearch ? (
-          <p className="rounded-xl border border-accent-muted/20 p-3 text-sm text-muted">
+          <p className="rounded-xl border bg-surface border-accent-muted/20 p-3 text-sm text-muted">
             Nema klijenata za tu pretragu.
           </p>
         ) : (
@@ -340,7 +340,7 @@ function ClientCard({
 
   return (
     <li
-      className={`rounded-xl border text-sm transition-colors ${
+      className={`rounded-xl border bg-surface text-sm transition-colors ${
         open ? "border-accent/70" : "border-accent-muted/20"
       }`}
     >

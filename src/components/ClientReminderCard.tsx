@@ -35,7 +35,7 @@ export function ClientReminderCard({
   };
 
   return (
-    <div className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
+    <div className="rounded-xl border bg-surface border-accent-muted/25 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Podsetnik klijentima</h2>
         <button

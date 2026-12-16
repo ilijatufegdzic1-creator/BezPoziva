@@ -159,7 +159,7 @@ export function ServiceStep({
                     key={item.id}
                     className={`rounded-2xl border px-3 py-3 transition ${
                       checked
-                        ? "border-accent bg-accent-muted/10"
+                        ? "border-accent bg-accent-tint"
                         : "border-accent-muted/20 bg-surface"
                     }`}
                   >
@@ -235,7 +235,7 @@ export function ServiceStep({
       </div>
 
       {comboError ? (
-        <p className="mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm">
+        <p className="mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm">
           {comboError}
         </p>
       ) : null}

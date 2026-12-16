@@ -181,7 +181,7 @@ export function PromoSection({
   return (
     <>
       <div id="promocija" className="order-2 scroll-mt-24 lg:scroll-mt-6">
-        <div className="relative rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+        <div className="relative rounded-2xl border border-accent-muted/20 bg-surface p-4">
           {promoHasContent ? (
             <div className="absolute right-4 top-4 z-10 flex gap-2">
               <button
@@ -253,7 +253,7 @@ export function PromoSection({
                   {promoDealSummary.map((deal) => (
                     <li
                       key={deal.id}
-                      className="rounded-xl border border-accent-muted/20 px-3 py-2 text-sm"
+                      className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-2 text-sm"
                     >
                       <p className="font-medium">{deal.name}</p>
                       <p className="mt-1">

@@ -32,6 +32,11 @@
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  /* Tinted card backgrounds, mixed into the surface so they stay opaque and
+     the page glow does not show through them. */
+  --color-accent-tint: color-mix(in srgb, var(--accent-muted) 12%, var(--surface));
+  --color-danger-tint: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --color-success-tint: color-mix(in srgb, var(--success) 10%, var(--surface));
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 

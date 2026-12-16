@@ -29,7 +29,7 @@ export function ServiceListItem({
   const [editing, setEditing] = useState(false);
 
   return (
-    <article className="grid gap-3 rounded-xl border border-accent-muted/20 p-4">
+    <article className="grid gap-3 rounded-xl border bg-surface border-accent-muted/20 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium">{item.name}</p>

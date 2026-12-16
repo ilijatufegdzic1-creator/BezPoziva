@@ -67,7 +67,7 @@ const BreakdownSection = ({
               type="button"
               aria-expanded={open}
               onClick={() => toggle(item.id)}
-              className="rounded-xl border border-accent-muted/20 px-3 py-3 text-left transition hover:border-accent"
+              className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-left transition hover:border-accent"
             >
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-medium">{item.name}</h3>
@@ -386,7 +386,7 @@ export function StatsPage({
       ) : null}
 
       {viewMode === "day" ? (
-        <div className="rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+        <div className="rounded-2xl border border-accent-muted/20 bg-surface p-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">Pogledaj za dan</h2>
             <button
@@ -425,7 +425,7 @@ export function StatsPage({
           ) : null}
           {selectedDay && dayStats ? (
             dayEmpty ? (
-              <p className="mt-4 rounded-xl border border-accent-muted/20 px-3 py-3 text-sm text-muted">
+              <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-sm text-muted">
                 Nema podataka za ovaj dan.
               </p>
             ) : (
@@ -443,7 +443,7 @@ export function StatsPage({
         </div>
       ) : (
         <div className="grid gap-6">
-          <div className="rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+          <div className="rounded-2xl border border-accent-muted/20 bg-surface p-4">
             <h2 className="text-lg font-semibold">Period</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {RANGE_OPTIONS.map((option) => (
@@ -514,18 +514,18 @@ export function StatsPage({
           </div>
 
           {!stats && activeError ? (
-            <p className="rounded-xl border border-danger/30 px-3 py-3 text-sm text-danger">
+            <p className="rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
               {activeError}
             </p>
           ) : !stats ? (
             <AdminSkeleton rows={6} />
           ) : periodEmpty ? (
-            <p className="rounded-xl border border-accent-muted/20 px-3 py-3 text-sm text-muted">
+            <p className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-sm text-muted">
               Nema podataka za ovaj period.
             </p>
           ) : (
             <>
-              <div className="rounded-2xl border border-accent-muted/20 bg-background/40 p-4">
+              <div className="rounded-2xl border border-accent-muted/20 bg-surface p-4">
                 <h2 className="mb-3 text-lg font-semibold">Trend</h2>
                 <div className="grid gap-3">
                   <AdminWeekChart

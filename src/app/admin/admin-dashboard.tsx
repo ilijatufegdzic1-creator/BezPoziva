@@ -108,7 +108,7 @@ export function AdminDashboard({
         ) : null}
 
         {message ? (
-          <p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3 py-3 text-sm text-danger">
+          <p className="mt-4 rounded-xl border border-danger/30 bg-danger-tint px-3 py-3 text-sm text-danger">
             {message}
           </p>
         ) : null}
