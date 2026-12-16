@@ -1,14 +1,17 @@
 "use server";
 
 import {
+  type Appointment,
   type AppointmentStatus,
   addCalendarDays,
   appointmentServiceIds,
+  BOOKING_FIELD_LIMITS,
   canMarkNoShow,
   earliestCalendarMonthStartIso,
   employeeCanTake,
   hasCapacity,
   isClosedDay,
+  isValidEmail,
   MAX_APPOINTMENT_DURATION,
   MIN_APPOINTMENT_DURATION,
   normalizeDateKey,
@@ -50,6 +53,7 @@ import {
   moveAppointment,
   offeringCandidateIds,
   placementProblem,
+  type SchedulingCatalog,
 } from "@/lib/scheduling";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
@@ -140,16 +144,39 @@ export const getAdminNavPendingCount = async () => {
     return 0;
   }
 };
+/** Which employee does which service, for the new-appointment form. */
+const getEmployeeServiceLinks = async (workspaceId: string) => {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("employees")
+    .select("id, employee_services(service_id)")
+    .eq("workspace_id", workspaceId);
+  if (error) throw new Error(error.message);
+  return (
+    (data ?? []) as Array<{
+      id: string;
+      employee_services: Array<{ service_id: string }> | null;
+    }>
+  ).flatMap((row) =>
+    (row.employee_services ?? []).map((link) => ({
+      employeeId: row.id,
+      serviceId: link.service_id,
+    })),
+  );
+};
+
 export const getReservationsCalendar = async () => {
   const { workspaceId } = await adminScope();
-  const [employees, services, appointments, schedule] = await Promise.all([
-    getEmployees(workspaceId),
-    getServices(workspaceId),
-    getCalendarAppointments(workspaceId),
-    readStaffSchedule(workspaceId),
-  ]);
+  const [employees, services, appointments, schedule, employeeServices] =
+    await Promise.all([
+      getEmployees(workspaceId),
+      getServices(workspaceId),
+      getCalendarAppointments(workspaceId),
+      readStaffSchedule(workspaceId),
+      getEmployeeServiceLinks(workspaceId),
+    ]);
 
-  return { employees, services, appointments, schedule };
+  return { employees, services, appointments, schedule, employeeServices };
 };
 
 export const getPendingReservations = async () => {
@@ -183,12 +210,14 @@ export const getPendingReservations = async () => {
 export const getEmployeeAppointments = async (employeeId: string) => {
   const { workspaceId, remapEmployee } = await adminScope();
   const id = remapEmployee(employeeId);
-  const [employees, services, appointments, schedule] = await Promise.all([
-    getEmployees(workspaceId),
-    getServices(workspaceId),
-    getCalendarAppointments(workspaceId, id),
-    readStaffSchedule(workspaceId),
-  ]);
+  const [employees, services, appointments, schedule, employeeServices] =
+    await Promise.all([
+      getEmployees(workspaceId),
+      getServices(workspaceId),
+      getCalendarAppointments(workspaceId, id),
+      readStaffSchedule(workspaceId),
+      getEmployeeServiceLinks(workspaceId),
+    ]);
   const employee = employees.find((item) => item.id === id);
   if (!employee) return null;
 
@@ -198,6 +227,7 @@ export const getEmployeeAppointments = async (employeeId: string) => {
     services,
     appointments,
     schedule,
+    employeeServices,
   };
 };
 export type ReservationsCalendarData = Awaited<
@@ -741,41 +771,277 @@ export const confirmReservation = async (
   }
 
   if (isOwner) {
-    try {
-      const [{ data: employee }, appearance, serviceName, manageUrl, loyalty] =
-        await Promise.all([
-          supabase
-            .from("employees")
-            .select("name")
-            .eq("id", assignedStaffId)
-            .maybeSingle(),
-          readSiteAppearance(workspaceId),
-          serviceNamesByIds(supabase, serviceIds),
-          manageAppointmentUrl(manageToken),
-          guestEmailLoyalty(supabase, workspaceId, row.phone as string),
-        ]);
-      const salon = appearance.salonName || "Salon";
-      await notifyGuestEmail({
-        to: row.email as string,
-        subject: `${salon}: termin je potvrđen`,
-        text: formatConfirmedGuestEmail({
-          clientName: row.client_name as string,
-          phone: row.phone as string,
-          email: (row.email as string | null) ?? "",
-          serviceName,
-          startTime: row.start_time as string,
-          note: (row.note as string | null) ?? "",
-          staffName: (employee?.name as string | undefined) ?? undefined,
-          manageUrl,
-          loyalty,
-        }),
-        replyTo: appearance.contactEmail,
-        fromName: appearance.salonName,
-      });
-    } catch {
-      // Reservation is already confirmed.
-    }
+    await sendConfirmedEmail(supabase, workspaceId, {
+      staffId: assignedStaffId,
+      serviceIds,
+      manageToken,
+      clientName: row.client_name as string,
+      phone: row.phone as string,
+      email: (row.email as string | null) ?? "",
+      startTime: row.start_time as string,
+      note: (row.note as string | null) ?? "",
+    });
   }
 
   return { ok: true as const };
+};
+
+/** The "your appointment is confirmed" email; a failed send is ignored. */
+const sendConfirmedEmail = async (
+  supabase: ReturnType<typeof createAdminClient>,
+  workspaceId: string,
+  input: {
+    staffId: string;
+    serviceIds: string[];
+    manageToken: string;
+    clientName: string;
+    phone: string;
+    email: string;
+    startTime: string;
+    note: string;
+  },
+) => {
+  if (!input.email.trim()) return;
+  try {
+    const [{ data: employee }, appearance, serviceName, manageUrl, loyalty] =
+      await Promise.all([
+        supabase
+          .from("employees")
+          .select("name")
+          .eq("id", input.staffId)
+          .maybeSingle(),
+        readSiteAppearance(workspaceId),
+        serviceNamesByIds(supabase, input.serviceIds),
+        manageAppointmentUrl(input.manageToken),
+        guestEmailLoyalty(supabase, workspaceId, input.phone),
+      ]);
+    const salon = appearance.salonName || "Salon";
+    await notifyGuestEmail({
+      to: input.email,
+      subject: `${salon}: termin je potvrđen`,
+      text: formatConfirmedGuestEmail({
+        clientName: input.clientName,
+        phone: input.phone,
+        email: input.email,
+        serviceName,
+        startTime: input.startTime,
+        note: input.note,
+        staffName: (employee?.name as string | undefined) ?? undefined,
+        manageUrl,
+        loyalty,
+      }),
+      replyTo: appearance.contactEmail,
+      fromName: appearance.salonName,
+    });
+  } catch {
+    // The appointment is already saved.
+  }
+};
+
+export type NewAppointmentInput = {
+  staffId: string;
+  serviceIds: string[];
+  /** Salon date, YYYY-MM-DD. */
+  date: string;
+  /** Start, HH:MM on the five-minute grid. */
+  slot: string;
+  minutes: number;
+  clientName: string;
+  phone?: string;
+  email?: string;
+  note?: string;
+  /**
+   * Save it even where it overlaps another appointment or leaves working
+   * hours: the owner saw the warning and chose to.
+   */
+  force?: boolean;
+};
+
+/**
+ * An appointment the salon writes in itself (a walk-in, a phone call): it is
+ * confirmed at once. Only the name is required. Today's earlier hours are
+ * allowed, so a client already in the chair can be recorded too.
+ */
+export const createAdminAppointment = async (input: NewAppointmentInput) => {
+  const dateKey = normalizeDateKey(input.date);
+  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  const slot = input.slot.trim();
+  if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
+    return {
+      ok: false as const,
+      error: "Izaberite vreme u koracima od 5 minuta.",
+    };
+  }
+  if (!isValidDuration(input.minutes)) {
+    return { ok: false as const, error: DURATION_ERROR };
+  }
+  const clientName = input.clientName.trim();
+  const phone = (input.phone ?? "").trim();
+  const email = (input.email ?? "").trim();
+  const note = (input.note ?? "").trim();
+  if (!clientName) return { ok: false as const, error: "Upišite ime klijenta." };
+  if (
+    clientName.length > BOOKING_FIELD_LIMITS.clientName ||
+    phone.length > BOOKING_FIELD_LIMITS.phone ||
+    email.length > BOOKING_FIELD_LIMITS.email ||
+    note.length > BOOKING_FIELD_LIMITS.note
+  ) {
+    return { ok: false as const, error: "Neko polje je predugačko." };
+  }
+  if (email && !isValidEmail(email)) {
+    return { ok: false as const, error: "Unesite ispravan email ili ga ostavite prazno." };
+  }
+  if (dateKey < todayInSalon()) {
+    return { ok: false as const, error: "Taj dan je prošao." };
+  }
+
+  const scope = await adminWriteScope({ publicData: false });
+  const { supabase, workspaceId, isOwner, remapEmployee, remapService } = scope;
+  const staffId = remapEmployee(input.staffId.trim());
+  const serviceIds = [
+    ...new Set(input.serviceIds.map((id) => remapService(id.trim())).filter(Boolean)),
+  ];
+  if (!staffId) return { ok: false as const, error: "Izaberite zaposlenog." };
+  if (serviceIds.length === 0) {
+    return { ok: false as const, error: "Izaberite uslugu." };
+  }
+
+  let catalog: SchedulingCatalog;
+  try {
+    catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: error instanceof Error ? error.message : "Greška pri proveri termina.",
+    };
+  }
+  const staff = catalog.employees.find((item) => item.id === staffId);
+  if (!staff) return { ok: false as const, error: "Nepoznat zaposleni." };
+  if (!serviceIds.every((id) => catalog.services.some((item) => item.id === id))) {
+    return { ok: false as const, error: "Nepoznata usluga." };
+  }
+  if (!serviceIds.every((id) => staff.serviceIds.includes(id))) {
+    return { ok: false as const, error: "Zaposleni ne radi sve izabrane usluge." };
+  }
+
+  const start = toDateTime(dateKey, slot);
+  if (Number.isNaN(start.getTime())) {
+    return { ok: false as const, error: "Izaberite termin." };
+  }
+  const end = new Date(start.getTime() + input.minutes * 60 * 1000);
+  if (toDateKey(new Date(end.getTime() - 1)) !== dateKey) {
+    return { ok: false as const, error: "Termin mora da se završi istog dana." };
+  }
+  if (isClosedDay(dateKey, catalog.closedDays)) {
+    return { ok: false as const, error: "Salon ne radi tog dana." };
+  }
+
+  const { data: overlaps, error: overlapError } = await supabase
+    .from("appointments")
+    .select("client_name, start_time, end_time")
+    .eq("workspace_id", workspaceId)
+    .eq("staff_id", staffId)
+    .not("status", "in", "(cancelled,no_show)")
+    .lt("start_time", end.toISOString())
+    .gt("end_time", start.toISOString())
+    .order("start_time")
+    .limit(5);
+  if (overlapError) return { ok: false as const, error: overlapError.message };
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+  if (
+    (overlaps ?? []).some(
+      (item) => new Date(item.start_time as string).getTime() === startMs,
+    )
+  ) {
+    return { ok: false as const, error: SAME_START_ERROR };
+  }
+  if (!input.force) {
+    const problems: string[] = [];
+    if (!employeeCanTake(staff, dateKey, start, end)) {
+      problems.push(`${staff.name} ne radi u to vreme.`);
+    }
+    if (overlaps && overlaps.length > 0) {
+      const shared = overlaps.map((item) => {
+        const from = Math.max(startMs, new Date(item.start_time as string).getTime());
+        const to = Math.min(endMs, new Date(item.end_time as string).getTime());
+        return `${item.client_name as string} (${Math.round((to - from) / 60000)} min)`;
+      });
+      problems.push(`Preklapa se sa: ${shared.join(", ")}.`);
+    }
+    if (problems.length > 0) {
+      // `conflict` lets the dialog offer to save it anyway.
+      return { ok: false as const, conflict: true as const, error: problems.join(" ") };
+    }
+  }
+
+  const id = crypto.randomUUID();
+  const manageToken = createManageToken();
+  const { error: insertError } = await supabase.from("appointments").insert({
+    id,
+    workspace_id: workspaceId,
+    client_name: clientName,
+    phone: phone ? normalizePhone(phone) || phone : "",
+    email,
+    service_id: serviceIds[0],
+    staff_id: staffId,
+    start_time: start.toISOString(),
+    end_time: end.toISOString(),
+    note,
+    status: "confirmed",
+    manage_token: manageToken,
+  });
+  if (insertError) {
+    if (insertError.code === "23505") {
+      const text = `${insertError.message} ${insertError.details ?? ""}`;
+      return {
+        ok: false as const,
+        error: /email_start/i.test(text)
+          ? email
+            ? "Ovaj klijent već ima termin u to vreme."
+            : "U to vreme već postoji termin bez emaila. Pomerite početak za 5 minuta ili upišite email."
+          : SAME_START_ERROR,
+      };
+    }
+    return { ok: false as const, error: insertError.message };
+  }
+  const { error: linkError } = await supabase.from("appointment_services").insert(
+    serviceIds.map((serviceId, index) => ({
+      appointment_id: id,
+      service_id: serviceId,
+      sort_order: index,
+    })),
+  );
+  if (linkError) {
+    await supabase.from("appointments").delete().eq("id", id);
+    return { ok: false as const, error: linkError.message };
+  }
+
+  if (isOwner && email) {
+    await sendConfirmedEmail(supabase, workspaceId, {
+      staffId,
+      serviceIds,
+      manageToken,
+      clientName,
+      phone,
+      email,
+      startTime: start.toISOString(),
+      note,
+    });
+  }
+
+  const appointment: Appointment = {
+    id,
+    clientName,
+    phone: phone ? normalizePhone(phone) || phone : "",
+    email,
+    serviceId: serviceIds[0] ?? "",
+    serviceIds,
+    staffId,
+    startTime: start.toISOString(),
+    endTime: end.toISOString(),
+    note,
+    status: "confirmed",
+  };
+  return { ok: true as const, appointment };
 };

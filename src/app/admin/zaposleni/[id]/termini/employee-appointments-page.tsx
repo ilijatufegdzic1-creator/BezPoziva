@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  createAdminAppointment,
   getEmployeeAppointments,
   getRescheduleDay,
+  type NewAppointmentInput,
   rescheduleAppointment,
   type RescheduleOptions,
   updateAppointmentDuration,
@@ -164,6 +166,9 @@ export function EmployeeAppointmentsPage({
   const [schedule, setSchedule] = useState<StaffSchedule>(
     initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
   );
+  const [employeeServices, setEmployeeServices] = useState(
+    initial?.employeeServices ?? [],
+  );
   const [message, setMessage] = useState(loadError);
   const [missing, setMissing] = useState(initial === null && !loadError);
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
@@ -187,6 +192,7 @@ export function EmployeeAppointmentsPage({
       setEmployees(data.employees);
       setServices(data.services);
       setSchedule(data.schedule);
+      setEmployeeServices(data.employeeServices);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;
@@ -242,6 +248,15 @@ export function EmployeeAppointmentsPage({
     return { ok: true as const };
   };
 
+  const handleCreate = async (input: NewAppointmentInput) => {
+    const result = await createAdminAppointment(input);
+    if (!result.ok) return result;
+    setMessage("");
+    setAppointments((current) => [...current, result.appointment]);
+    void load();
+    return { ok: true as const };
+  };
+
   if (missing) {
     return (
       <AdminPageFrame title="Termini">
@@ -284,6 +299,8 @@ export function EmployeeAppointmentsPage({
             onLoadDay={getRescheduleDay}
             onReschedule={handleReschedule}
             onUpdateDuration={handleDuration}
+            employeeServices={employeeServices}
+            onCreate={handleCreate}
           />
         )}
       </div>

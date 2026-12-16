@@ -1,0 +1,640 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { NewAppointmentInput } from "@/app/admin/actions/appointments";
+import {
+  type Appointment,
+  type Service,
+  BOOKING_FIELD_LIMITS,
+  MAX_APPOINTMENT_DURATION,
+  MIN_APPOINTMENT_DURATION,
+  combinedDuration,
+  formatTime,
+  toDateKey,
+  weekdayInSalon,
+} from "@/lib/booking";
+import {
+  type StaffSchedule,
+  formatGap,
+  minutesToTime,
+  timeToMinutes,
+} from "@/lib/day-grid";
+import type { StaffColorFor } from "@/lib/staff-colors";
+import { dayTitle } from "@/components/AdminCalendarPicker";
+import { Dialog } from "@/components/Dialog";
+
+type EmployeeRef = { id: string; name: string };
+
+export type NewAppointmentResult =
+  | { ok: true }
+  | { ok: false; error: string; conflict?: boolean };
+
+const DAY_MINUTES = 24 * 60;
+
+const CHIP_ON = "border-accent bg-accent-muted/20 text-foreground";
+const CHIP_OFF =
+  "border-accent-muted/40 text-muted hover:bg-accent-muted/20 hover:text-foreground";
+const FIELD =
+  "w-full min-w-0 rounded-xl border border-accent-muted/30 bg-background px-3 py-2.5 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-accent sm:text-sm";
+const LABEL = "mb-1.5 block text-sm text-muted";
+
+const WARN = "var(--warning)";
+
+const parseMinutes = (raw: string) => {
+  const value = Number.parseInt(raw, 10);
+  return Number.isInteger(value) &&
+    String(value) === raw.trim() &&
+    value >= MIN_APPOINTMENT_DURATION &&
+    value <= MAX_APPOINTMENT_DURATION &&
+    value % 5 === 0
+    ? value
+    : null;
+};
+
+/** "09:40" from a time field, or null when it is empty or off the 5-minute grid. */
+const parseStart = (raw: string) => {
+  if (!/^\d{2}:\d{2}$/.test(raw)) return null;
+  const minutes = timeToMinutes(raw);
+  return Number.isFinite(minutes) && minutes >= 0 && minutes < DAY_MINUTES && minutes % 5 === 0
+    ? minutes
+    : null;
+};
+
+const workingRange = (schedule: StaffSchedule, staffId: string, dateKey: string) => {
+  const day = schedule.hoursByEmployee[staffId]?.find(
+    (item) => item.day === weekdayInSalon(dateKey),
+  );
+  if (!day?.enabled) return null;
+  const start = timeToMinutes(day.start);
+  const end = timeToMinutes(day.end);
+  return start < end ? { start, end } : null;
+};
+
+/** An appointment's minutes on `dateKey` (salon time), or null on another day. */
+const rangeOn = (item: Appointment, dateKey: string) => {
+  const startDate = new Date(item.startTime);
+  if (toDateKey(startDate) !== dateKey) return null;
+  const start = timeToMinutes(formatTime(startDate));
+  const length = Math.round(
+    (new Date(item.endTime).getTime() - startDate.getTime()) / 60000,
+  );
+  return { start, end: Math.min(DAY_MINUTES, start + Math.max(0, length)) };
+};
+
+/**
+ * Every free stretch in the employee's working hours that day, however short
+ * (at least five minutes). On today only what is still ahead.
+ */
+const freeStretches = (
+  working: { start: number; end: number },
+  booked: Array<{ start: number; end: number }>,
+  from: number,
+) => {
+  const gaps: Array<{ start: number; end: number }> = [];
+  let cursor = Math.max(working.start, from);
+  for (const block of [...booked].sort((a, b) => a.start - b.start)) {
+    if (block.start > cursor) {
+      gaps.push({ start: cursor, end: Math.min(block.start, working.end) });
+    }
+    cursor = Math.max(cursor, block.end);
+    if (cursor >= working.end) break;
+  }
+  if (cursor < working.end) gaps.push({ start: cursor, end: working.end });
+  return gaps.filter((gap) => gap.end - gap.start >= 5);
+};
+
+/**
+ * Writes in an appointment that did not come through online booking: a
+ * walk-in or a phone call. It is confirmed at once. The day comes from the
+ * calendar; the time and the employee too when it was opened from a free
+ * stretch. Overlaps and time outside working hours are allowed after a
+ * warning, as when moving an appointment.
+ */
+export function AdminNewAppointmentDialog({
+  dateKey,
+  nowMinutes,
+  initialStart,
+  initialStaffId,
+  employees,
+  services,
+  employeeServices,
+  schedule,
+  appointments,
+  colorFor,
+  onSave,
+  onClose,
+}: {
+  dateKey: string;
+  /** Minutes since midnight when the day is today, else null. */
+  nowMinutes: number | null;
+  initialStart: number | null;
+  initialStaffId: string | null;
+  employees: EmployeeRef[];
+  services: Service[];
+  employeeServices: Array<{ employeeId: string; serviceId: string }>;
+  schedule: StaffSchedule;
+  /** What is already booked, for the overlap warning. */
+  appointments: Appointment[];
+  colorFor: StaffColorFor;
+  onSave: (
+    input: Omit<NewAppointmentInput, "date">,
+  ) => Promise<NewAppointmentResult>;
+  onClose: () => void;
+}) {
+  const [staffId, setStaffId] = useState(
+    initialStaffId && employees.some((item) => item.id === initialStaffId)
+      ? initialStaffId
+      : employees.length === 1
+        ? (employees[0]?.id ?? "")
+        : "",
+  );
+  const [serviceIds, setServiceIds] = useState<string[]>([]);
+  const [startText, setStartText] = useState(() => {
+    if (initialStart !== null) return minutesToTime(initialStart);
+    if (nowMinutes !== null) return minutesToTime(Math.floor(nowMinutes / 5) * 5);
+    const working = initialStaffId
+      ? workingRange(schedule, initialStaffId, dateKey)
+      : null;
+    return minutesToTime(working?.start ?? 9 * 60);
+  });
+  const [minutesText, setMinutesText] = useState("");
+  const [minutesTouched, setMinutesTouched] = useState(false);
+  const [clientName, setClientName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  /** The server found a clash the calendar did not show (a pending booking). */
+  const [serverConflict, setServerConflict] = useState("");
+
+  const offered = useMemo(() => {
+    if (!staffId) return [] as Service[];
+    const ids = new Set(
+      employeeServices
+        .filter((item) => item.employeeId === staffId)
+        .map((item) => item.serviceId),
+    );
+    return services.filter((item) => ids.has(item.id));
+  }, [employeeServices, services, staffId]);
+
+  const chosen = serviceIds
+    .map((id) => services.find((item) => item.id === id))
+    .filter((item): item is Service => Boolean(item));
+  const serviceMinutes = combinedDuration(chosen);
+  const shownMinutesText =
+    minutesTouched || serviceMinutes === 0 ? minutesText : String(serviceMinutes);
+  const minutes = parseMinutes(shownMinutesText);
+  const start = parseStart(startText);
+  const end = start !== null && minutes !== null ? start + minutes : null;
+
+  const edited = () => {
+    setError("");
+    setServerConflict("");
+  };
+
+  const pickStaff = (id: string) => {
+    setStaffId(id);
+    // Keep only what the new person also does.
+    const ids = new Set(
+      employeeServices.filter((item) => item.employeeId === id).map((item) => item.serviceId),
+    );
+    setServiceIds((current) => current.filter((serviceId) => ids.has(serviceId)));
+    edited();
+  };
+
+  const toggleService = (id: string) => {
+    setServiceIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+    edited();
+  };
+
+  /** The chosen employee's free time that day, listed under the start field. */
+  const free = useMemo(() => {
+    if (!staffId) return null;
+    const working = workingRange(schedule, staffId, dateKey);
+    if (!working) return { working: null, gaps: [] };
+    const booked = appointments
+      .filter((item) => item.staffId === staffId)
+      .map((item) => rangeOn(item, dateKey))
+      .filter((item): item is { start: number; end: number } => Boolean(item));
+    // On today the list starts at the next five minutes.
+    const from = nowMinutes === null ? 0 : Math.ceil(nowMinutes / 5) * 5;
+    return { working, gaps: freeStretches(working, booked, from) };
+  }, [appointments, dateKey, nowMinutes, schedule, staffId]);
+
+  // The same checks the server makes, against what the calendar holds.
+  const warning = useMemo(() => {
+    if (!staffId || start === null || end === null) return "";
+    const parts: string[] = [];
+    const working = workingRange(schedule, staffId, dateKey);
+    const name = employees.find((item) => item.id === staffId)?.name ?? "";
+    if (!working) {
+      parts.push(`${name} ne radi ovog dana.`);
+    } else if (start < working.start || end > working.end) {
+      parts.push(
+        `Van radnog vremena (${minutesToTime(working.start)}–${minutesToTime(working.end)}).`,
+      );
+    }
+    const clashes = appointments
+      .filter(
+        (item) =>
+          item.staffId === staffId && toDateKey(new Date(item.startTime)) === dateKey,
+      )
+      .map((item) => {
+        const from = timeToMinutes(formatTime(new Date(item.startTime)));
+        const to = from + Math.round(
+          (new Date(item.endTime).getTime() - new Date(item.startTime).getTime()) / 60000,
+        );
+        const shared = Math.min(end, to) - Math.max(start, from);
+        return shared > 0 ? `${item.clientName} (${shared} min)` : "";
+      })
+      .filter(Boolean);
+    if (clashes.length > 0) parts.push(`Preklapa se sa: ${clashes.join(", ")}.`);
+    return parts.join(" ");
+  }, [appointments, dateKey, employees, end, schedule, staffId, start]);
+
+  const shownWarning = serverConflict || warning;
+  const past = nowMinutes !== null && start !== null && end !== null && end <= nowMinutes;
+
+  let blocker = "";
+  if (!staffId) blocker = "Izaberite zaposlenog.";
+  else if (offered.length === 0) blocker = "Ovaj zaposleni nema dodeljene usluge.";
+  else if (chosen.length === 0) blocker = "Izaberite uslugu.";
+  else if (start === null) blocker = "Upišite početak (u koracima od 5 minuta).";
+  else if (minutes === null) blocker = "Trajanje: od 15 do 480 minuta, u koracima od 5.";
+  else if (end !== null && end > DAY_MINUTES) blocker = "Termin mora da se završi istog dana.";
+  else if (!clientName.trim()) blocker = "Upišite ime klijenta.";
+
+  const canSave = !blocker && !saving;
+
+  const handleSave = async () => {
+    if (!canSave || start === null || minutes === null) return;
+    setSaving(true);
+    setError("");
+    const result = await onSave({
+      staffId,
+      serviceIds,
+      slot: minutesToTime(start),
+      minutes,
+      clientName,
+      phone,
+      email,
+      note,
+      force: Boolean(shownWarning),
+    });
+    if (!result.ok) {
+      setSaving(false);
+      if (result.conflict) setServerConflict(result.error);
+      else setError(result.error);
+      return;
+    }
+    onClose();
+  };
+
+  const showStaffPicker = employees.length > 1;
+
+  return (
+    <Dialog
+      onClose={onClose}
+      labelledBy="new-appointment-title"
+      allowEscape={!saving}
+      backdropClassName="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-2 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4"
+      className="animate-modal-panel flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
+    >
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-accent-muted/20 px-5 py-3">
+        <div className="min-w-0">
+          <h3 id="new-appointment-title" className="text-lg font-semibold leading-tight">
+            Novi termin
+          </h3>
+          <p className="mt-0.5 truncate text-sm text-muted">{dayTitle(dateKey)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={saving}
+          aria-label="Zatvori"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-accent-muted/40 text-muted transition hover:bg-accent-muted/20 hover:text-foreground disabled:opacity-40"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="size-4"
+          >
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </header>
+
+      <form
+        id="new-appointment-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSave();
+        }}
+        className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 py-4"
+      >
+        {showStaffPicker ? (
+          <fieldset>
+            <legend className={LABEL}>Zaposleni</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {employees.map((employee) => (
+                <button
+                  key={employee.id}
+                  type="button"
+                  onClick={() => pickStaff(employee.id)}
+                  aria-pressed={staffId === employee.id}
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition ${
+                    staffId === employee.id ? CHIP_ON : CHIP_OFF
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: colorFor(employee.id) }}
+                  />
+                  <span className="truncate">{employee.name}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {staffId ? (
+          <fieldset>
+            <legend className={LABEL}>Usluga</legend>
+            {offered.length === 0 ? (
+              <p className="text-sm text-muted">
+                Ovaj zaposleni nema dodeljene usluge. Dodelite ih u podešavanjima.
+              </p>
+            ) : (
+              <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                {offered.map((service) => {
+                  const on = serviceIds.includes(service.id);
+                  return (
+                    <button
+                      key={service.id}
+                      type="button"
+                      onClick={() => toggleService(service.id)}
+                      aria-pressed={on}
+                      className={`max-w-full rounded-full border px-3 py-1.5 text-left text-sm transition ${
+                        on ? CHIP_ON : CHIP_OFF
+                      }`}
+                    >
+                      <span className="truncate">{service.name}</span>{" "}
+                      <span className="text-xs tabular-nums text-muted">
+                        {service.duration} min
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="new-appointment-start" className={LABEL}>
+              Početak
+            </label>
+            <input
+              id="new-appointment-start"
+              type="time"
+              step={300}
+              required
+              value={startText}
+              onChange={(event) => {
+                setStartText(event.target.value);
+                edited();
+              }}
+              className={`${FIELD} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="new-appointment-minutes" className={LABEL}>
+              Trajanje (min)
+            </label>
+            <input
+              id="new-appointment-minutes"
+              type="number"
+              inputMode="numeric"
+              min={MIN_APPOINTMENT_DURATION}
+              max={MAX_APPOINTMENT_DURATION}
+              step={5}
+              placeholder={serviceMinutes ? String(serviceMinutes) : "30"}
+              value={shownMinutesText}
+              onChange={(event) => {
+                setMinutesText(event.target.value);
+                setMinutesTouched(true);
+                edited();
+              }}
+              className={`${FIELD} tabular-nums`}
+            />
+          </div>
+          <p className="col-span-2 -mt-1 text-xs text-muted">
+            {end !== null && end <= DAY_MINUTES && start !== null
+              ? `${minutesToTime(start)}–${minutesToTime(end)}`
+              : " "}
+            {minutesTouched && serviceMinutes > 0 && minutes !== serviceMinutes ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMinutesTouched(false);
+                  edited();
+                }}
+                className="ml-2 transition hover:text-accent-text"
+              >
+                · Usluga traje {serviceMinutes} min, vrati
+              </button>
+            ) : null}
+          </p>
+          <div className="col-span-2">
+            <p className="mb-1.5 text-sm text-muted">Slobodno tog dana</p>
+            {!free ? (
+              <p className="text-xs text-muted">
+                Izaberite zaposlenog da vidite slobodne termine.
+              </p>
+            ) : !free.working ? (
+              <p className="text-xs text-muted">Ne radi ovog dana.</p>
+            ) : free.gaps.length === 0 ? (
+              <p className="text-xs text-muted">
+                {nowMinutes !== null
+                  ? "Nema više slobodnog vremena danas."
+                  : "Nema slobodnog vremena ovog dana."}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {free.gaps.map((gap) => {
+                  const on = start !== null && start >= gap.start && start < gap.end;
+                  return (
+                    <button
+                      key={gap.start}
+                      type="button"
+                      onClick={() => {
+                        setStartText(minutesToTime(gap.start));
+                        edited();
+                      }}
+                      aria-pressed={on}
+                      aria-label={`Početak u ${minutesToTime(gap.start)}, slobodno do ${minutesToTime(gap.end)}`}
+                      className={`rounded-full border px-3 py-1.5 text-sm tabular-nums transition ${
+                        on ? CHIP_ON : CHIP_OFF
+                      }`}
+                    >
+                      {minutesToTime(gap.start)}–{minutesToTime(gap.end)}{" "}
+                      <span className="text-xs text-muted">
+                        {formatGap(gap.end - gap.start)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-3">
+          <div>
+            <label htmlFor="new-appointment-name" className={LABEL}>
+              Ime klijenta
+            </label>
+            <input
+              id="new-appointment-name"
+              type="text"
+              autoComplete="off"
+              required
+              maxLength={BOOKING_FIELD_LIMITS.clientName}
+              value={clientName}
+              onChange={(event) => {
+                setClientName(event.target.value);
+                setError("");
+              }}
+              className={FIELD}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="new-appointment-phone" className={LABEL}>
+                Telefon <span className="text-muted/70">(nije obavezno)</span>
+              </label>
+              <input
+                id="new-appointment-phone"
+                type="tel"
+                autoComplete="off"
+                maxLength={BOOKING_FIELD_LIMITS.phone}
+                value={phone}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setError("");
+                }}
+                className={FIELD}
+              />
+            </div>
+            <div>
+              <label htmlFor="new-appointment-email" className={LABEL}>
+                Email <span className="text-muted/70">(nije obavezno)</span>
+              </label>
+              <input
+                id="new-appointment-email"
+                type="email"
+                autoComplete="off"
+                maxLength={BOOKING_FIELD_LIMITS.email}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError("");
+                }}
+                className={FIELD}
+              />
+            </div>
+          </div>
+          {email.trim() ? (
+            <p className="-mt-1 text-xs text-muted">
+              Klijent dobija potvrdu i podsetnik na ovaj email.
+            </p>
+          ) : null}
+          <div>
+            <label htmlFor="new-appointment-note" className={LABEL}>
+              Napomena <span className="text-muted/70">(nije obavezno)</span>
+            </label>
+            <textarea
+              id="new-appointment-note"
+              rows={2}
+              maxLength={BOOKING_FIELD_LIMITS.note}
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value);
+                setError("");
+              }}
+              className={`${FIELD} resize-none`}
+            />
+          </div>
+        </div>
+      </form>
+
+      <footer className="shrink-0 border-t border-accent-muted/20 px-5 py-3">
+        {error ? (
+          <p role="alert" className="mb-2 text-sm text-danger">
+            {error}
+          </p>
+        ) : shownWarning ? (
+          <p role="status" className="mb-2 flex items-start gap-2 text-sm leading-5">
+            <span
+              aria-hidden
+              className="mt-1.5 size-2 shrink-0 rounded-full"
+              style={{ backgroundColor: WARN }}
+            />
+            <span>{shownWarning}</span>
+          </p>
+        ) : blocker ? (
+          <p className="mb-2 text-sm text-muted">{blocker}</p>
+        ) : past ? (
+          <p className="mb-2 text-sm text-muted">
+            Ovo vreme je već prošlo, termin će svejedno biti upisan.
+          </p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="h-11 rounded-full border border-accent-muted/30 px-4 text-sm transition hover:border-accent disabled:opacity-40"
+          >
+            Odustani
+          </button>
+          <button
+            type="submit"
+            form="new-appointment-form"
+            disabled={!canSave}
+            className={`h-11 rounded-full px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              shownWarning
+                ? "border-2 text-foreground hover:brightness-110"
+                : "bg-accent text-on-accent hover:bg-accent-hover"
+            }`}
+            style={
+              shownWarning
+                ? {
+                    borderColor: WARN,
+                    backgroundColor: `color-mix(in srgb, ${WARN} 22%, transparent)`,
+                  }
+                : undefined
+            }
+          >
+            {saving ? (
+              <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : shownWarning ? (
+              "Upiši svejedno"
+            ) : (
+              "Upiši termin"
+            )}
+          </button>
+        </div>
+      </footer>
+    </Dialog>
+  );
+}

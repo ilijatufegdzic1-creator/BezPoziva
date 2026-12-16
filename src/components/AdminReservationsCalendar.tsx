@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type {
+  NewAppointmentInput,
   RescheduleDayResult,
   RescheduleOptions,
 } from "@/app/admin/actions/appointments";
@@ -17,12 +18,19 @@ import {
   buildDayGrid,
   EMPTY_STAFF_SCHEDULE,
   formatGap,
+  type MinuteRange,
   type StaffSchedule,
   summarizeDay,
   termsLabel,
+  UNASSIGNED_COLUMN_ID,
 } from "@/lib/day-grid";
 import { staffColorResolver } from "@/lib/staff-colors";
+import { useSalonNow } from "@/lib/use-salon-now";
 import { AdminAppointmentDialog } from "@/components/AdminAppointmentDialog";
+import {
+  AdminNewAppointmentDialog,
+  type NewAppointmentResult,
+} from "@/components/AdminNewAppointmentDialog";
 import {
   AdminCalendarPicker,
   Chevron,
@@ -56,6 +64,10 @@ type AdminReservationsCalendarProps = {
     appointmentId: string,
     minutes: number,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Which employee does which service, for the new-appointment form. */
+  employeeServices?: Array<{ employeeId: string; serviceId: string }>;
+  /** Writes in a new appointment; without it nothing can be added here. */
+  onCreate?: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
 };
 
 /** "list" and "grid" are the user's pick; "auto" follows the space there is. */
@@ -92,8 +104,16 @@ export function AdminReservationsCalendar({
   onLoadDay,
   onReschedule,
   onUpdateDuration,
+  employeeServices = [],
+  onCreate,
 }: AdminReservationsCalendarProps) {
   const today = todayInSalon();
+  const now = useSalonNow();
+  const [newAppointment, setNewAppointment] = useState<{
+    date: string;
+    start: number | null;
+    staffId: string | null;
+  } | null>(null);
   const earliestKey = earliestCalendarMonthStart();
   const [selectedDate, setSelectedDate] = useState(today);
   const [viewMode, setViewMode] = useState<ViewMode>("auto");
@@ -152,6 +172,30 @@ export function AdminReservationsCalendar({
   );
   const summary = useMemo(() => (grid ? summarizeDay(grid) : null), [grid]);
   const closed = schedule.closedDays.includes(selectedDate);
+  const canAdd = Boolean(onCreate) && selectedDate >= today && !closed;
+
+  /** Opens the new-appointment form, from the button or a free stretch. */
+  const openNew = (range: MinuteRange | null, columnId: string | null) => {
+    const staffId =
+      columnId && columnId !== UNASSIGNED_COLUMN_ID ? columnId : shownEmployeeId;
+    let start = range?.start ?? null;
+    // A free stretch that began earlier today starts now, not in the past.
+    if (
+      range &&
+      start !== null &&
+      selectedDate === now.dateKey &&
+      start < now.minutes &&
+      range.end > now.minutes
+    ) {
+      start = Math.ceil(now.minutes / 5) * 5;
+    }
+    setDetailsId(null);
+    setNewAppointment({ date: selectedDate, start, staffId });
+  };
+  const addFromList = canAdd
+    ? (range: MinuteRange) => openNew(range, grid?.columns[0]?.id ?? null)
+    : undefined;
+  const addFromGrid = canAdd ? openNew : undefined;
 
   // Looked up live so the dialog follows edits (duration) and closes itself
   // once the appointment is gone (cancelled, no-show).
@@ -215,6 +259,26 @@ export function AdminReservationsCalendar({
               {dayTitle(selectedDate)}
             </p>
             <div className="flex shrink-0 items-center gap-1.5">
+              {canAdd ? (
+                <button
+                  type="button"
+                  onClick={() => openNew(null, null)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
+                >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    className="size-4"
+                  >
+                    <path d="M10 4v12M4 10h12" />
+                  </svg>
+                  Novi termin
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => selectDate(addCalendarDays(selectedDate, -1))}
@@ -328,6 +392,7 @@ export function AdminReservationsCalendar({
                       showStaff={multi}
                       colorFor={colorFor}
                       onOpen={(appointment) => setDetailsId(appointment.id)}
+                      onAdd={addFromList}
                     />
                   </div>
                 ) : null}
@@ -340,6 +405,7 @@ export function AdminReservationsCalendar({
                       colorFor={colorFor}
                       showStaffColors={multi}
                       onOpen={(appointment) => setDetailsId(appointment.id)}
+                      onAdd={addFromGrid}
                     />
                   </div>
                 ) : null}
@@ -410,6 +476,26 @@ export function AdminReservationsCalendar({
             onReschedule(rescheduleAppointment.id, dateKey, slot, options)
           }
           onClose={() => setRescheduleId(null)}
+        />
+      ) : null}
+      {newAppointment && onCreate ? (
+        <AdminNewAppointmentDialog
+          dateKey={newAppointment.date}
+          nowMinutes={newAppointment.date === now.dateKey ? now.minutes : null}
+          initialStart={newAppointment.start}
+          initialStaffId={newAppointment.staffId}
+          employees={
+            focusEmployeeId
+              ? employees.filter((item) => item.id === focusEmployeeId)
+              : employees
+          }
+          services={services}
+          employeeServices={employeeServices}
+          schedule={schedule}
+          appointments={appointments}
+          colorFor={colorFor}
+          onSave={(input) => onCreate({ ...input, date: newAppointment.date })}
+          onClose={() => setNewAppointment(null)}
         />
       ) : null}
     </div>

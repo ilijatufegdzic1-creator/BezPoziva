@@ -247,6 +247,7 @@ function ColumnBody({
   pick,
   pickLabel,
   onOpen,
+  onAdd,
 }: {
   column: GridColumn;
   grid: DayGrid;
@@ -258,6 +259,7 @@ function ColumnBody({
   /** The placed appointment's time, written on it in the first column only. */
   pickLabel: boolean;
   onOpen?: (appointment: Appointment) => void;
+  onAdd?: (range: MinuteRange, columnId: string) => void;
 }) {
   const px = (minutes: number) => minutes * scale;
   const height = px(grid.end - grid.start);
@@ -292,20 +294,57 @@ function ColumnBody({
           ]
         : shade(grid.start, grid.end, "all")}
 
-      {column.gaps
-        .filter((gap) => gap.end - gap.start >= MIN_GAP_LABEL)
-        .map((gap) => (
-          <div
-            key={`gap-${gap.start}`}
-            aria-hidden
-            className="pointer-events-none absolute inset-x-1 flex items-center justify-center"
-            style={{ top: px(gap.start - grid.start), height: px(gap.end - gap.start) }}
-          >
-            <span className="rounded bg-surface px-1.5 text-[11px] leading-4 text-muted/80">
-              slobodno {formatGap(gap.end - gap.start)}
-            </span>
-          </div>
-        ))}
+      {onAdd && !pick
+        ? column.gaps.map((gap) => {
+            const labelled = gap.end - gap.start >= MIN_GAP_LABEL;
+            return (
+              <button
+                key={`gap-${gap.start}`}
+                type="button"
+                aria-label={`Novi termin, ${column.name}, slobodno ${minutesToTime(gap.start)}–${minutesToTime(gap.end)}`}
+                title="Novi termin"
+                onClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  // Where it was tapped, on the quarter hour, inside the gap.
+                  const at =
+                    gap.start + Math.floor((event.clientY - box.top) / scale / 15) * 15;
+                  onAdd(
+                    { start: Math.max(gap.start, Math.min(at, gap.end - 15)), end: gap.end },
+                    column.id,
+                  );
+                }}
+                className="group absolute inset-x-1 flex items-center justify-center rounded-md transition hover:bg-accent-muted/15 focus-visible:outline-2 focus-visible:outline-accent"
+                style={{ top: px(gap.start - grid.start), height: px(gap.end - gap.start) }}
+              >
+                {labelled ? (
+                  <span className="rounded bg-surface px-1.5 text-[11px] leading-4 text-muted/80 group-hover:text-accent-text">
+                    <span className="group-hover:hidden">
+                      slobodno {formatGap(gap.end - gap.start)}
+                    </span>
+                    <span className="hidden group-hover:inline">+ Novi termin</span>
+                  </span>
+                ) : (
+                  <span className="hidden text-[11px] leading-3 text-accent-text group-hover:inline">
+                    +
+                  </span>
+                )}
+              </button>
+            );
+          })
+        : column.gaps
+            .filter((gap) => gap.end - gap.start >= MIN_GAP_LABEL)
+            .map((gap) => (
+              <div
+                key={`gap-${gap.start}`}
+                aria-hidden
+                className="pointer-events-none absolute inset-x-1 flex items-center justify-center"
+                style={{ top: px(gap.start - grid.start), height: px(gap.end - gap.start) }}
+              >
+                <span className="rounded bg-surface px-1.5 text-[11px] leading-4 text-muted/80">
+                  slobodno {formatGap(gap.end - gap.start)}
+                </span>
+              </div>
+            ))}
 
       {column.blocks.map((block) => {
         const { appointment } = block;
@@ -396,6 +435,7 @@ export function AdminDayGrid({
   scale = PX_PER_MINUTE,
   pick,
   onOpen,
+  onAdd,
 }: {
   dateKey: string;
   grid: DayGrid;
@@ -407,6 +447,8 @@ export function AdminDayGrid({
   scale?: number;
   pick?: GridPick;
   onOpen?: (appointment: Appointment) => void;
+  /** Makes free stretches clickable: a new appointment from there. */
+  onAdd?: (range: MinuteRange, columnId: string) => void;
 }) {
   const px = (minutes: number) => minutes * scale;
   const headRef = useRef<HTMLDivElement>(null);
@@ -521,6 +563,7 @@ export function AdminDayGrid({
               pick={pick}
               pickLabel={index === 0}
               onOpen={onOpen}
+              onAdd={onAdd}
             />
           ))}
         </div>

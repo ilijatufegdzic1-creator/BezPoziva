@@ -5,6 +5,7 @@ import { type Appointment, type Service, appointmentServiceLabel } from "@/lib/b
 import {
   type AgendaRow,
   type DayGrid,
+  type MinuteRange,
   buildDayAgenda,
   formatGap,
   minutesToTime,
@@ -37,6 +38,7 @@ export function AdminDayAgenda({
   showStaff,
   colorFor,
   onOpen,
+  onAdd,
 }: {
   dateKey: string;
   grid: DayGrid;
@@ -45,6 +47,8 @@ export function AdminDayAgenda({
   showStaff: boolean;
   colorFor: StaffColorFor;
   onOpen: (appointment: Appointment) => void;
+  /** Makes the free rows clickable: a new appointment from there. */
+  onAdd?: (range: MinuteRange) => void;
 }) {
   const now = useSalonNow();
   const rows = buildDayAgenda(grid);
@@ -81,19 +85,38 @@ export function AdminDayAgenda({
           ) : null;
 
         if (row.kind === "gap") {
+          const label = (
+            <>
+              <span>
+                Slobodno {minutesToTime(row.start)}–{minutesToTime(row.end)}
+              </span>
+              <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                {formatGap(row.end - row.start)}
+                {onAdd ? (
+                  <span className="font-medium text-accent-text">+ Upiši</span>
+                ) : null}
+              </span>
+            </>
+          );
+          const gapClass =
+            "flex w-full items-center justify-between gap-3 rounded-lg border bg-surface border-dashed border-accent-muted/30 px-3 py-1.5 text-left text-xs text-muted";
           return (
             <Fragment key={`gap-${row.start}`}>
               {line}
               <li className={ROW}>
                 <span />
-                <p className="flex items-center justify-between gap-3 rounded-lg border bg-surface border-dashed border-accent-muted/30 px-3 py-1.5 text-xs text-muted">
-                  <span>
-                    Slobodno {minutesToTime(row.start)}–{minutesToTime(row.end)}
-                  </span>
-                  <span className="shrink-0 tabular-nums">
-                    {formatGap(row.end - row.start)}
-                  </span>
-                </p>
+                {onAdd ? (
+                  <button
+                    type="button"
+                    onClick={() => onAdd({ start: row.start, end: row.end })}
+                    aria-label={`Novi termin, slobodno ${minutesToTime(row.start)}–${minutesToTime(row.end)}`}
+                    className={`${gapClass} transition hover:border-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+                  >
+                    {label}
+                  </button>
+                ) : (
+                  <p className={gapClass}>{label}</p>
+                )}
               </li>
             </Fragment>
           );

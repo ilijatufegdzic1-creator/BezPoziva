@@ -2,8 +2,10 @@
 
 import { useCallback, useRef, useState } from "react";
 import {
+  createAdminAppointment,
   getReservationsCalendar,
   getRescheduleDay,
+  type NewAppointmentInput,
   rescheduleAppointment,
   type RescheduleOptions,
   updateAppointmentDuration,
@@ -38,6 +40,9 @@ export function ReservationsPage({
   const [schedule, setSchedule] = useState<StaffSchedule>(
     initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
   );
+  const [employeeServices, setEmployeeServices] = useState(
+    initial?.employeeServices ?? [],
+  );
   const [message, setMessage] = useState(loadError);
   const [messageTone, setMessageTone] = useState<"error" | "success">(
     loadError ? "error" : "success",
@@ -56,6 +61,7 @@ export function ReservationsPage({
       setEmployees(data.employees);
       setServices(data.services);
       setSchedule(data.schedule);
+      setEmployeeServices(data.employeeServices);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;
@@ -120,6 +126,16 @@ export function ReservationsPage({
     return { ok: true as const };
   };
 
+  const handleCreate = async (input: NewAppointmentInput) => {
+    const result = await createAdminAppointment(input);
+    if (!result.ok) return result;
+    setMessageTone("success");
+    setMessage("Termin je upisan.");
+    setAppointments((current) => [...current, result.appointment]);
+    void load();
+    return { ok: true as const };
+  };
+
   return (
     <AdminPageFrame title="Rezervisani termini">
       {!loaded && !message ? (
@@ -135,6 +151,8 @@ export function ReservationsPage({
           onLoadDay={getRescheduleDay}
           onReschedule={handleReschedule}
           onUpdateDuration={handleDuration}
+          employeeServices={employeeServices}
+          onCreate={handleCreate}
         />
       )}
 
