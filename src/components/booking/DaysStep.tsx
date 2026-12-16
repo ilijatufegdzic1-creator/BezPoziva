@@ -141,7 +141,7 @@ export function DaysStep({
             </p>
           ) : availableSlots.length === 0 ? (
             <p className="rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm">
-              Nema slobodnih slotova za ovaj dan i izabrane usluge.
+              Trenutno nema slobodnih termina za ovaj dan i izabrane usluge.
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

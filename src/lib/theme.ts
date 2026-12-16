@@ -134,14 +134,16 @@ export const deriveTheme = (
 
   const foreground = accentAsText
     ? ac
-    : ensureContrast(lightBackground ? mix(bg, ink, 0.85) : cream, bg, 4.5);
+    : ensureContrast(lightBackground ? mix(bg, ink, 0.95) : cream, bg, 4.5);
 
+  // Secondary text on a light background is a dark grey (or a dark shade of
+  // the accent), not a pale one: it must read as clearly as body text.
   const mutedSeed = accentAsText
-    ? mix(bg, ac, 0.7)
+    ? mix(bg, ac, 0.85)
     : lightBackground
-      ? mix(bg, [90, 90, 90], 0.55)
+      ? mix(bg, ink, 0.7)
       : mix(cream, bg, 0.38);
-  const muted = ensureContrast(mutedSeed, bg, 3);
+  const muted = ensureContrast(mutedSeed, bg, lightBackground ? 4.5 : 3);
 
   const onAccent = ensureContrast(
     luminance(ac) > 0.45 ? ink : cream,

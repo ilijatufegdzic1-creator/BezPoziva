@@ -34,7 +34,20 @@ describe("deriveTheme text colour", () => {
     const theme = deriveTheme("#F5E8CC", "#55263D");
     expect(theme.foreground).toBe("#55263d");
     const bg = parseHex(theme.background)!;
-    expect(contrastRatio(parseHex(theme.muted)!, bg)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(parseHex(theme.muted)!, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps secondary text dark on light backgrounds", () => {
+    for (const [background, accent] of [
+      ["#f3ebe1", "#8b5e3c"],
+      ["#ffffff", "#d7b867"],
+      ["#f5e8cc", "#55263d"],
+    ]) {
+      const theme = deriveTheme(background, accent);
+      const bg = parseHex(background)!;
+      expect(contrastRatio(parseHex(theme.muted)!, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(parseHex(theme.foreground)!, bg)).toBeGreaterThanOrEqual(7);
+    }
   });
 
   it("keeps neutral text when the accent is not dark enough", () => {
