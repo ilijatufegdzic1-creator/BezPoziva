@@ -147,7 +147,7 @@ export function LoyaltySettingsCard({
     <section className="rounded-xl border border-accent-muted/25 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Loyalty program</h2>
+          <h2 className="text-lg font-semibold">Program lojalnosti</h2>
           {active && !editing ? (
             <div className="mt-1 space-y-0.5 text-sm text-muted">
               {loyaltySummaryLines(saved).map((line) => (
@@ -169,7 +169,7 @@ export function LoyaltySettingsCard({
           <AccentSwitch
             checked={enabled}
             onChange={handleToggle}
-            label="Loyalty program"
+            label="Program lojalnosti"
           />
         </div>
       </div>
@@ -307,7 +307,7 @@ export function LoyaltySettingsCard({
 
       {confirmingOff ? (
         <ConfirmDialog
-          title="Da li ste sigurni da želite da ugasite Loyalty program?"
+          title="Da li ste sigurni da želite da ugasite program lojalnosti?"
           description="Klijenti neće skupljati nove poene dok program ne uključite ponovo. Postojeći poeni i podešavanja ostaju sačuvani."
           confirmLabel="Ugasi program"
           onConfirm={confirmDisable}

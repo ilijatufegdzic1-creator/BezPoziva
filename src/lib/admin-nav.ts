@@ -43,7 +43,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       },
       {
         href: "/admin/klijenti",
-        label: "Klijenti i Loyalty program",
+        label: "Klijenti i program lojalnosti",
         shortLabel: "Klijenti",
         match: startsWith("/admin/klijenti"),
       },

@@ -386,7 +386,7 @@ function ClientCard({
           ) : null}
           {loyalty ? (
             <div className="mt-3 border-t border-accent-muted/30 pt-2.5">
-              <p className="font-medium text-foreground">Loyalty</p>
+              <p className="font-medium text-foreground">Program lojalnosti</p>
               <p className="mt-1">
                 Pečati: {loyalty.points}/{loyalty.goal}
                 {" · "}Iskorišćene nagrade: {loyalty.redeemedCount}

@@ -6,7 +6,7 @@ export const LOYALTY_MAX_GOAL = 20;
 export const LOYALTY_MAX_REWARD = 120;
 export const LOYALTY_MAX_TITLE = 60;
 export const LOYALTY_MAX_TEXT = 600;
-export const LOYALTY_DEFAULT_TITLE = "🎁 Loyalty program";
+export const LOYALTY_DEFAULT_TITLE = "🎁 Program lojalnosti";
 
 export type LoyaltySettings = {
   enabled: boolean;
@@ -159,7 +159,7 @@ export const loyaltyGuestLines = (settings: LoyaltySettings) => {
 export const loyaltyEmailLines = (loyalty: ClientLoyalty) => {
   const stamps = `Pečati: ${loyalty.points}/${loyalty.goal}`;
   const lines = [
-    "Loyalty",
+    "Program lojalnosti",
     `${stamps} · Iskorišćene nagrade: ${loyalty.redeemedCount}${
       loyalty.ready ? " · Nagrada spremna" : ""
     }`,
