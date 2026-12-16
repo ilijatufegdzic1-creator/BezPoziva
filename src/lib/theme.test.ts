@@ -29,6 +29,27 @@ describe("statusColors", () => {
   });
 });
 
+describe("deriveTheme text colour", () => {
+  it("uses a dark accent for text on a light background", () => {
+    const theme = deriveTheme("#F5E8CC", "#55263D");
+    expect(theme.foreground).toBe("#55263d");
+    const bg = parseHex(theme.background)!;
+    expect(contrastRatio(parseHex(theme.muted)!, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps neutral text when the accent is not dark enough", () => {
+    expect(deriveTheme("#f3ebe1", "#8b5e3c").foreground).toBe(
+      deriveTheme("#f3ebe1", "#d7b867").foreground,
+    );
+  });
+
+  it("keeps light text on a dark background, even with a light accent", () => {
+    expect(deriveTheme("#0f0a0d", "#f499a1").foreground).toBe(
+      deriveTheme("#0f0a0d", "#d7b867").foreground,
+    );
+  });
+});
+
 describe("themeCssVars", () => {
   it("carries the status colours along with the salon's own", () => {
     const vars = themeCssVars(deriveTheme("#f3ebe1", "#8b5e3c")) as Record<string, string>;

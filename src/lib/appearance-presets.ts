@@ -8,7 +8,7 @@ import {
   DEFAULT_HERO_SRC,
 } from "@/lib/theme";
 
-export type AppearancePresetId = "zlatni" | "puder" | "krem";
+export type AppearancePresetId = "zlatni" | "puder" | "krem" | "sljiva";
 
 export type AppearancePreset = {
   id: AppearancePresetId;
@@ -47,6 +47,16 @@ export const APPEARANCE_PRESETS: AppearancePreset[] = [
     headingFont: "cormorant",
     bodyFont: "lora",
     heroSrc: "/presets/hero-krem.jpg",
+  },
+  {
+    // The marketing site's cream and plum; the beauty demo's look.
+    id: "sljiva",
+    label: "Šljiva",
+    background: "#f5e8cc",
+    accent: "#55263d",
+    headingFont: "playfair",
+    bodyFont: "nunito-sans",
+    heroSrc: "/presets/hero-puder.jpg",
   },
 ];
 

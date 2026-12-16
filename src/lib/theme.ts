@@ -117,6 +117,9 @@ const ensureContrast = (fg: Rgb, bg: Rgb, minRatio: number): Rgb => {
       : towardDark;
 };
 
+/** Contrast at which the accent is also used for text (WCAG AAA for body text). */
+export const ACCENT_AS_TEXT_CONTRAST = 7;
+
 export const deriveTheme = (
   background = DEFAULT_BACKGROUND,
   accent = DEFAULT_ACCENT,
@@ -124,16 +127,20 @@ export const deriveTheme = (
   const bg = parseHex(background) ?? parseHex(DEFAULT_BACKGROUND)!;
   const ac = parseHex(accent) ?? parseHex(DEFAULT_ACCENT)!;
   const lightBackground = isLight(bg);
+  // A dark accent on a light background reads well enough to carry the text
+  // too, so the site keeps the accent's hue instead of a neutral dark grey.
+  const accentAsText =
+    lightBackground && contrastRatio(ac, bg) >= ACCENT_AS_TEXT_CONTRAST;
 
-  const foreground = ensureContrast(
-    lightBackground ? mix(bg, ink, 0.85) : cream,
-    bg,
-    4.5,
-  );
+  const foreground = accentAsText
+    ? ac
+    : ensureContrast(lightBackground ? mix(bg, ink, 0.85) : cream, bg, 4.5);
 
-  const mutedSeed = lightBackground
-    ? mix(bg, [90, 90, 90], 0.55)
-    : mix(cream, bg, 0.38);
+  const mutedSeed = accentAsText
+    ? mix(bg, ac, 0.7)
+    : lightBackground
+      ? mix(bg, [90, 90, 90], 0.55)
+      : mix(cream, bg, 0.38);
   const muted = ensureContrast(mutedSeed, bg, 3);
 
   const onAccent = ensureContrast(

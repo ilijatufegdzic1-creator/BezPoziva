@@ -167,7 +167,7 @@ export function AppearanceSection({
           <div className="grid gap-6 overflow-visible rounded-xl border border-accent-muted/20 bg-background p-4">
             <div className="grid gap-3">
               <p className="text-sm font-medium">Preseti</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {APPEARANCE_PRESETS.map((preset) => {
                   const selected = selectedPresetId === preset.id;
                   return (
@@ -187,7 +187,18 @@ export function AppearanceSection({
                         alt=""
                         className="h-20 w-full rounded-lg object-cover sm:h-16"
                       />
-                      <span className="mt-1.5 block text-center text-xs">
+                      <span className="mt-1.5 flex items-center justify-center gap-1.5 text-xs">
+                        {/* Two presets can share a photo; the colours tell them apart. */}
+                        <span
+                          aria-hidden
+                          className="flex size-4 items-center justify-center rounded-full border border-accent-muted/40"
+                          style={{ backgroundColor: preset.background }}
+                        >
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: preset.accent }}
+                          />
+                        </span>
                         {preset.label}
                       </span>
                     </button>
