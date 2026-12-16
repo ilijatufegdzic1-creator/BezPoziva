@@ -172,6 +172,8 @@ export function AdminReservationsCalendar({
   );
   const summary = useMemo(() => (grid ? summarizeDay(grid) : null), [grid]);
   const closed = schedule.closedDays.includes(selectedDate);
+  // The form picks its own day, so the button is always there; free stretches
+  // offer a new appointment only where one can still go.
   const canAdd = Boolean(onCreate) && selectedDate >= today && !closed;
 
   /** Opens the new-appointment form, from the button or a free stretch. */
@@ -259,7 +261,7 @@ export function AdminReservationsCalendar({
               {dayTitle(selectedDate)}
             </p>
             <div className="flex shrink-0 items-center gap-1.5">
-              {canAdd ? (
+              {onCreate ? (
                 <button
                   type="button"
                   onClick={() => openNew(null, null)}
@@ -480,8 +482,7 @@ export function AdminReservationsCalendar({
       ) : null}
       {newAppointment && onCreate ? (
         <AdminNewAppointmentDialog
-          dateKey={newAppointment.date}
-          nowMinutes={newAppointment.date === now.dateKey ? now.minutes : null}
+          initialDate={newAppointment.date}
           initialStart={newAppointment.start}
           initialStaffId={newAppointment.staffId}
           employees={
@@ -494,7 +495,12 @@ export function AdminReservationsCalendar({
           schedule={schedule}
           appointments={appointments}
           colorFor={colorFor}
-          onSave={(input) => onCreate({ ...input, date: newAppointment.date })}
+          onSave={async (input) => {
+            const result = await onCreate(input);
+            // Show the day it went to.
+            if (result.ok) selectDate(input.date);
+            return result;
+          }}
           onClose={() => setNewAppointment(null)}
         />
       ) : null}

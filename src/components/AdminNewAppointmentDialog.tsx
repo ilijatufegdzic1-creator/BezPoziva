@@ -20,7 +20,8 @@ import {
   timeToMinutes,
 } from "@/lib/day-grid";
 import type { StaffColorFor } from "@/lib/staff-colors";
-import { dayTitle } from "@/components/AdminCalendarPicker";
+import { useSalonNow } from "@/lib/use-salon-now";
+import { AdminCalendarPicker } from "@/components/AdminCalendarPicker";
 import { Dialog } from "@/components/Dialog";
 
 type EmployeeRef = { id: string; name: string };
@@ -105,14 +106,14 @@ const freeStretches = (
 
 /**
  * Writes in an appointment that did not come through online booking: a
- * walk-in or a phone call. It is confirmed at once. The day comes from the
- * calendar; the time and the employee too when it was opened from a free
- * stretch. Overlaps and time outside working hours are allowed after a
- * warning, as when moving an appointment.
+ * walk-in or a phone call. It is confirmed at once. The day starts as the one
+ * open in the calendar and can be changed at the top; the time and the
+ * employee come along too when it was opened from a free stretch. Overlaps
+ * and time outside working hours are allowed after a warning, as when moving
+ * an appointment.
  */
 export function AdminNewAppointmentDialog({
-  dateKey,
-  nowMinutes,
+  initialDate,
   initialStart,
   initialStaffId,
   employees,
@@ -124,23 +125,23 @@ export function AdminNewAppointmentDialog({
   onSave,
   onClose,
 }: {
-  dateKey: string;
-  /** Minutes since midnight when the day is today, else null. */
-  nowMinutes: number | null;
+  initialDate: string;
   initialStart: number | null;
   initialStaffId: string | null;
   employees: EmployeeRef[];
   services: Service[];
   employeeServices: Array<{ employeeId: string; serviceId: string }>;
   schedule: StaffSchedule;
-  /** What is already booked, for the overlap warning. */
+  /** What is already booked: counts per day, free time and the overlap warning. */
   appointments: Appointment[];
   colorFor: StaffColorFor;
-  onSave: (
-    input: Omit<NewAppointmentInput, "date">,
-  ) => Promise<NewAppointmentResult>;
+  onSave: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
   onClose: () => void;
 }) {
+  const now = useSalonNow();
+  const [today] = useState(now.dateKey);
+  const [date, setDate] = useState(initialDate < today ? today : initialDate);
+  const nowMinutes = date === now.dateKey ? now.minutes : null;
   const [staffId, setStaffId] = useState(
     initialStaffId && employees.some((item) => item.id === initialStaffId)
       ? initialStaffId
@@ -148,15 +149,21 @@ export function AdminNewAppointmentDialog({
         ? (employees[0]?.id ?? "")
         : "",
   );
-  const [serviceIds, setServiceIds] = useState<string[]>([]);
-  const [startText, setStartText] = useState(() => {
-    if (initialStart !== null) return minutesToTime(initialStart);
-    if (nowMinutes !== null) return minutesToTime(Math.floor(nowMinutes / 5) * 5);
-    const working = initialStaffId
-      ? workingRange(schedule, initialStaffId, dateKey)
-      : null;
+  /**
+   * The start suggested for a day while nobody has set one: now on today,
+   * otherwise when the employee starts work (9:00 without one).
+   */
+  const suggestedStart = (day: string, staff: string) => {
+    if (day === now.dateKey) return minutesToTime(Math.floor(now.minutes / 5) * 5);
+    const working = staff ? workingRange(schedule, staff, day) : null;
     return minutesToTime(working?.start ?? 9 * 60);
-  });
+  };
+  const [serviceIds, setServiceIds] = useState<string[]>([]);
+  const [startText, setStartText] = useState(() =>
+    initialStart !== null ? minutesToTime(initialStart) : suggestedStart(date, staffId),
+  );
+  /** Set once a time was typed or picked: changing the day keeps it then. */
+  const [startTouched, setStartTouched] = useState(initialStart !== null);
   const [minutesText, setMinutesText] = useState("");
   const [minutesTouched, setMinutesTouched] = useState(false);
   const [clientName, setClientName] = useState("");
@@ -200,8 +207,28 @@ export function AdminNewAppointmentDialog({
       employeeServices.filter((item) => item.employeeId === id).map((item) => item.serviceId),
     );
     setServiceIds((current) => current.filter((serviceId) => ids.has(serviceId)));
+    if (!startTouched) setStartText(suggestedStart(date, id));
     edited();
   };
+
+  const pickDay = (day: string) => {
+    setDate(day);
+    if (!startTouched) setStartText(suggestedStart(day, staffId));
+    edited();
+  };
+
+  /** Appointments per day, of the chosen employee (everyone's before a pick). */
+  const counts = useMemo(() => {
+    const next = new Map<string, number>();
+    for (const item of appointments) {
+      if (staffId && item.staffId !== staffId) continue;
+      const key = toDateKey(new Date(item.startTime));
+      next.set(key, (next.get(key) ?? 0) + 1);
+    }
+    return next;
+  }, [appointments, staffId]);
+
+  const closed = schedule.closedDays.includes(date);
 
   const toggleService = (id: string) => {
     setServiceIds((current) =>
@@ -213,22 +240,22 @@ export function AdminNewAppointmentDialog({
   /** The chosen employee's free time that day, listed under the start field. */
   const free = useMemo(() => {
     if (!staffId) return null;
-    const working = workingRange(schedule, staffId, dateKey);
+    const working = closed ? null : workingRange(schedule, staffId, date);
     if (!working) return { working: null, gaps: [] };
     const booked = appointments
       .filter((item) => item.staffId === staffId)
-      .map((item) => rangeOn(item, dateKey))
+      .map((item) => rangeOn(item, date))
       .filter((item): item is { start: number; end: number } => Boolean(item));
     // On today the list starts at the next five minutes.
     const from = nowMinutes === null ? 0 : Math.ceil(nowMinutes / 5) * 5;
     return { working, gaps: freeStretches(working, booked, from) };
-  }, [appointments, dateKey, nowMinutes, schedule, staffId]);
+  }, [appointments, closed, date, nowMinutes, schedule, staffId]);
 
   // The same checks the server makes, against what the calendar holds.
   const warning = useMemo(() => {
-    if (!staffId || start === null || end === null) return "";
+    if (!staffId || closed || start === null || end === null) return "";
     const parts: string[] = [];
-    const working = workingRange(schedule, staffId, dateKey);
+    const working = workingRange(schedule, staffId, date);
     const name = employees.find((item) => item.id === staffId)?.name ?? "";
     if (!working) {
       parts.push(`${name} ne radi ovog dana.`);
@@ -240,7 +267,7 @@ export function AdminNewAppointmentDialog({
     const clashes = appointments
       .filter(
         (item) =>
-          item.staffId === staffId && toDateKey(new Date(item.startTime)) === dateKey,
+          item.staffId === staffId && toDateKey(new Date(item.startTime)) === date,
       )
       .map((item) => {
         const from = timeToMinutes(formatTime(new Date(item.startTime)));
@@ -253,13 +280,14 @@ export function AdminNewAppointmentDialog({
       .filter(Boolean);
     if (clashes.length > 0) parts.push(`Preklapa se sa: ${clashes.join(", ")}.`);
     return parts.join(" ");
-  }, [appointments, dateKey, employees, end, schedule, staffId, start]);
+  }, [appointments, closed, date, employees, end, schedule, staffId, start]);
 
   const shownWarning = serverConflict || warning;
   const past = nowMinutes !== null && start !== null && end !== null && end <= nowMinutes;
 
   let blocker = "";
-  if (!staffId) blocker = "Izaberite zaposlenog.";
+  if (closed) blocker = "Salon ne radi ovog dana.";
+  else if (!staffId) blocker = "Izaberite zaposlenog.";
   else if (offered.length === 0) blocker = "Ovaj zaposleni nema dodeljene usluge.";
   else if (chosen.length === 0) blocker = "Izaberite uslugu.";
   else if (start === null) blocker = "Upišite početak (u koracima od 5 minuta).";
@@ -274,6 +302,7 @@ export function AdminNewAppointmentDialog({
     setSaving(true);
     setError("");
     const result = await onSave({
+      date,
       staffId,
       serviceIds,
       slot: minutesToTime(start),
@@ -304,12 +333,12 @@ export function AdminNewAppointmentDialog({
       className="animate-modal-panel flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
     >
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-accent-muted/20 px-5 py-3">
-        <div className="min-w-0">
-          <h3 id="new-appointment-title" className="text-lg font-semibold leading-tight">
-            Novi termin
-          </h3>
-          <p className="mt-0.5 truncate text-sm text-muted">{dayTitle(dateKey)}</p>
-        </div>
+        <h3
+          id="new-appointment-title"
+          className="min-w-0 self-center text-lg font-semibold leading-tight"
+        >
+          Novi termin
+        </h3>
         <button
           type="button"
           onClick={onClose}
@@ -330,6 +359,20 @@ export function AdminNewAppointmentDialog({
           </svg>
         </button>
       </header>
+
+      <section
+        aria-label="Dan"
+        className="@container/cal shrink-0 border-b border-accent-muted/20 px-5 py-3"
+      >
+        <AdminCalendarPicker
+          today={today}
+          selectedDate={date}
+          minDate={today}
+          counts={counts}
+          wideMonth={false}
+          onSelect={pickDay}
+        />
+      </section>
 
       <form
         id="new-appointment-form"
@@ -411,6 +454,7 @@ export function AdminNewAppointmentDialog({
               value={startText}
               onChange={(event) => {
                 setStartText(event.target.value);
+                setStartTouched(true);
                 edited();
               }}
               className={`${FIELD} tabular-nums`}
@@ -461,7 +505,9 @@ export function AdminNewAppointmentDialog({
                 Izaberite zaposlenog da vidite slobodne termine.
               </p>
             ) : !free.working ? (
-              <p className="text-xs text-muted">Ne radi ovog dana.</p>
+              <p className="text-xs text-muted">
+                {closed ? "Salon ne radi ovog dana." : "Ne radi ovog dana."}
+              </p>
             ) : free.gaps.length === 0 ? (
               <p className="text-xs text-muted">
                 {nowMinutes !== null
@@ -478,6 +524,7 @@ export function AdminNewAppointmentDialog({
                       type="button"
                       onClick={() => {
                         setStartText(minutesToTime(gap.start));
+                        setStartTouched(true);
                         edited();
                       }}
                       aria-pressed={on}
