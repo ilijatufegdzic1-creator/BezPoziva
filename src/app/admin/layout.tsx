@@ -34,7 +34,9 @@ export default async function AdminLayout({
   return (
     <div
       id="appearance-root"
-      className="min-h-dvh bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)] text-foreground"
+      // Phones get the plain card colour the desktop panel has; the accent
+      // glow only frames that panel on wide screens.
+      className="min-h-dvh bg-surface text-foreground lg:bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)]"
       style={{
         ...themeCssVars(appearance.theme),
         ...fontCssVars(appearance.headingFont, appearance.bodyFont),

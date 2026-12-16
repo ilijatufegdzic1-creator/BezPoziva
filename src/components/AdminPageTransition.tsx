@@ -24,7 +24,9 @@ export function AdminPageTransition({ children }: { children: ReactNode }) {
       path: pathname,
       direction:
         pathDepth(pathname) < pathDepth(transition.path) ? "back" : "forward",
-      animate: true,
+      // /admin is the sign-in page and a redirect to the calendar: entering
+      // the admin from it is not a move between pages, so nothing slides.
+      animate: transition.path !== "/admin" && pathname !== "/admin",
     };
     setTransition(current);
   }

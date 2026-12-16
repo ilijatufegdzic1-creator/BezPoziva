@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { ButtonSpinner } from "@/components/BusyButton";
 import { Dialog } from "@/components/Dialog";
 import {
   OFFER_ADMIN_LINK_LABEL,
@@ -12,6 +13,19 @@ import {
   OFFER_TITLE,
 } from "@/lib/offer";
 
+/** The link's label, swapped for a spinner while the next page loads. */
+function SiteLinkLabel({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span className="inline-flex items-center justify-center gap-2">
+      <ButtonSpinner />
+      Otvaram…
+    </span>
+  ) : (
+    label
+  );
+}
+
 type OfferModalProps = {
   onClose: () => void;
   variant?: "public" | "admin";
@@ -21,7 +35,9 @@ export function OfferModal({ onClose, variant = "public" }: OfferModalProps) {
   const isAdmin = variant === "admin";
   const siteLink = isAdmin
     ? { href: "/", label: OFFER_CLIENT_LINK_LABEL }
-    : { href: "/admin", label: OFFER_ADMIN_LINK_LABEL };
+    : // Straight to the calendar: /admin would only redirect there, showing an
+      // empty frame first. A guest without a session is sent to /admin anyway.
+      { href: "/admin/termini", label: OFFER_ADMIN_LINK_LABEL };
 
   return (
     <Dialog
@@ -56,7 +72,7 @@ export function OfferModal({ onClose, variant = "public" }: OfferModalProps) {
           href={siteLink.href}
           className="block rounded-full bg-accent px-4 py-3 text-center text-sm font-medium text-on-accent transition hover:bg-accent-hover"
         >
-          {siteLink.label}
+          <SiteLinkLabel label={siteLink.label} />
         </Link>
         <a
           href={OFFER_REQUEST_HREF}
