@@ -43,8 +43,27 @@ export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
 
 /** Default prices of one plan period, as listed on the marketing site. */
 export const DEFAULT_PRICE_EUR: Record<SalonPlan, number> = {
-  monthly: 40,
-  yearly: 400,
+  monthly: 30,
+  yearly: 300,
+};
+
+/** A new salon uses the site free for this many days, with no card or payment. */
+export const TRIAL_DAYS = 30;
+/** Note on the 0 € subscription row that marks the free period on the card. */
+export const TRIAL_NOTE = "Probni period";
+
+/** How a new salon's subscription starts. */
+export type SalonStart = "trial" | "paid" | "later";
+
+/** True while every subscription row is the free period: nothing paid yet. */
+export const onTrial = (
+  payments: ReadonlyArray<{ kind: PaymentKind; amountEur: number; note: string | null }>,
+) => {
+  const subscriptions = payments.filter((payment) => payment.kind === "subscription");
+  return (
+    subscriptions.some((payment) => payment.note === TRIAL_NOTE) &&
+    subscriptions.every((payment) => payment.amountEur === 0)
+  );
 };
 
 export const EXPIRING_SOON_DAYS = 7;
@@ -79,6 +98,9 @@ export const addMonths = (dateKey: string, months: number) => {
     Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(day, lastDay)),
   );
 };
+
+export const addDays = (dateKey: string, count: number) =>
+  fromUtc(toUtc(dateKey) + count * 86_400_000);
 
 /**
  * Where "paid until" lands after one more period is paid. A salon that pays

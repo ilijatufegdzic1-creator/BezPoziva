@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  TRIAL_NOTE,
+  addDays,
   addMonths,
   commissionTotals,
+  onTrial,
   daysUntil,
   formatDateKey,
   formatEur,
@@ -13,6 +16,23 @@ import {
   paymentState,
   paymentStateLabel,
 } from "@/lib/business";
+
+describe("trial", () => {
+  it("adds days across month and year ends", () => {
+    expect(addDays("2026-12-16", 30)).toBe("2027-01-15");
+    expect(addDays("2027-02-15", 30)).toBe("2027-03-17");
+  });
+
+  it("is on trial until a real subscription payment comes in", () => {
+    const trial = { kind: "subscription" as const, amountEur: 0, note: TRIAL_NOTE };
+    const paid = { kind: "subscription" as const, amountEur: 30, note: "" };
+    const domain = { kind: "domain" as const, amountEur: 10, note: "" };
+    expect(onTrial([trial])).toBe(true);
+    expect(onTrial([trial, domain])).toBe(true);
+    expect(onTrial([paid, trial])).toBe(false);
+    expect(onTrial([])).toBe(false);
+  });
+});
 
 describe("dates", () => {
   it("recognises date keys", () => {

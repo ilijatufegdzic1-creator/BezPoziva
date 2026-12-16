@@ -6,7 +6,11 @@ import {
   type DomainKind,
   type PaymentKind,
   type SalonPlan,
+  type SalonStart,
   type SalonStatus,
+  TRIAL_DAYS,
+  TRIAL_NOTE,
+  addDays,
   isDateKey,
   nextPaidUntil,
 } from "@/lib/business";
@@ -67,8 +71,11 @@ export type CreateSalonInput = {
   template: SalonTemplate;
   plan: SalonPlan;
   priceEur: number;
-  /** Records the first subscription payment and starts the paid period today. */
-  firstPaymentReceived: boolean;
+  /**
+   * trial: a 0 € row marks TRIAL_DAYS free from today. paid: the first
+   * subscription payment, paid period from today. later: nothing yet.
+   */
+  start: SalonStart;
   agentId: string | null;
   commissionEur: number | null;
   contactName: string;
@@ -108,9 +115,12 @@ export const createSalon = async (
   }
   if (!validAmount(input.priceEur)) return fail("Cena nije ispravna.");
   const today = todayInSalon();
-  const paidUntil = input.firstPaymentReceived
-    ? nextPaidUntil(input.plan, null, today)
-    : null;
+  const paidUntil =
+    input.start === "paid"
+      ? nextPaidUntil(input.plan, null, today)
+      : input.start === "trial"
+        ? addDays(today, TRIAL_DAYS)
+        : null;
   const agentId =
     input.agentId && isWorkspaceId(input.agentId) ? input.agentId : null;
   const commission =
@@ -182,10 +192,10 @@ export const createSalon = async (
       .insert({
         workspace_id: id,
         kind: "subscription",
-        amount_eur: input.priceEur,
+        amount_eur: input.start === "trial" ? 0 : input.priceEur,
         paid_on: today,
         covers_until: paidUntil,
-        note: "Prva uplata",
+        note: input.start === "trial" ? TRIAL_NOTE : "Prva uplata",
       });
     if (paymentError) console.error("[createSalon] payment", paymentError);
   }

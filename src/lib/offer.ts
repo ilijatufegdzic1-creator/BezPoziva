@@ -13,11 +13,8 @@ export const OFFER_SUBTITLE =
 export const OFFER_DEMO_ADMIN_NOTE =
   'Dugme "Admin" neće stajati kod Vas na sajtu, ono je tu radi olakšavanje navigacije na ovoj demo verziji.';
 
-export const OFFER_SETUP_PRICE = "100 €";
-export const OFFER_SETUP_WAIVED = "0 €";
-export const OFFER_MONTHLY_PRICE = "40 €";
-export const OFFER_YEARLY_PRICE = "400 €";
-export const OFFER_YEARLY_FULL = "480 €";
+export const OFFER_MONTHLY_PRICE = "30 €";
+export const OFFER_YEARLY_PRICE = "300 €";
 
 export const OFFER_OUTCOMES = [
   {

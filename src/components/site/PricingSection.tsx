@@ -5,17 +5,12 @@ import { CheckIcon } from "@/components/site/CheckIcon";
 import { Section, SectionHeading } from "@/components/site/Section";
 import { SiteButton } from "@/components/site/SiteButton";
 import { MARKETING_CTA_EVENT, MARKETING_HERO, MARKETING_PRICING } from "@/lib/marketing";
-import {
-  OFFER_DOMAIN_NOTE,
-  OFFER_MONTHLY_PRICE,
-  OFFER_SETUP_PRICE,
-  OFFER_YEARLY_PRICE,
-} from "@/lib/offer";
+import { OFFER_DOMAIN_NOTE, OFFER_MONTHLY_PRICE, OFFER_YEARLY_PRICE } from "@/lib/offer";
 
 const euros = (price: string) => Number.parseInt(price, 10);
-const FIRST_YEAR_MONTHLY = euros(OFFER_MONTHLY_PRICE) * 12 + euros(OFFER_SETUP_PRICE);
-const FIRST_YEAR_YEARLY = euros(OFFER_YEARLY_PRICE);
-const SAVING = FIRST_YEAR_MONTHLY - FIRST_YEAR_YEARLY;
+const YEAR_MONTHLY = euros(OFFER_MONTHLY_PRICE) * 12;
+const YEAR_YEARLY = euros(OFFER_YEARLY_PRICE);
+const SAVING = YEAR_MONTHLY - YEAR_YEARLY;
 
 const toggleButton = (active: boolean) =>
   `site-focus flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-base font-semibold transition-colors ${
@@ -76,27 +71,20 @@ export function PricingSection() {
             </span>
             <span className="text-lg text-background/80">{yearly ? "godišnje" : "mesečno"}</span>
           </p>
-          <p key={yearly ? "y-setup" : "m-setup"} className="site-swap site-body mt-4">
-            {yearly ? (
-              <>
-                Izrada sajta je gratis{" "}
-                <span className="text-background/65 line-through">{OFFER_SETUP_PRICE}</span>
-              </>
-            ) : (
-              <>+ {OFFER_SETUP_PRICE} izrada sajta, jednom</>
-            )}
+          <p className="site-body mt-4">{MARKETING_PRICING.setupFree}</p>
+          <p className="site-body mt-6 rounded-2xl bg-background/10 px-4 py-3">
+            <strong className="font-semibold">{MARKETING_PRICING.trialTitle}</strong>{" "}
+            <span className="text-background/80">{MARKETING_PRICING.trialBody}</span>
           </p>
           <p
             key={yearly ? "y-year" : "m-year"}
-            className="site-swap site-body mt-6 rounded-2xl bg-background/10 px-4 py-3"
+            className="site-swap site-body mt-4 text-background/80"
           >
-            Prva godina:{" "}
-            <strong className="font-semibold">
-              {yearly ? FIRST_YEAR_YEARLY : FIRST_YEAR_MONTHLY} €
+            Godina ukupno:{" "}
+            <strong className="font-semibold text-background">
+              {yearly ? YEAR_YEARLY : YEAR_MONTHLY} €
             </strong>
-            {yearly ? (
-              <span className="text-background/75"> umesto {FIRST_YEAR_MONTHLY} €</span>
-            ) : null}
+            {yearly ? <span> umesto {YEAR_MONTHLY} €</span> : null}
           </p>
           <div className="mt-8 lg:mt-auto lg:pt-10">
             <SiteButton
@@ -109,7 +97,7 @@ export function PricingSection() {
             >
               {MARKETING_HERO.primaryCta}
             </SiteButton>
-            <p className="mt-4 text-base text-background/80">{MARKETING_PRICING.refund}</p>
+            <p className="mt-4 text-base text-background/80">{MARKETING_PRICING.trial}</p>
           </div>
         </div>
 

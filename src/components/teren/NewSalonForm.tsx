@@ -23,8 +23,10 @@ import {
   DEFAULT_PRICE_EUR,
   DOMAIN_KIND_LABEL,
   PLAN_LABEL,
+  TRIAL_DAYS,
   type DomainKind,
   type SalonPlan,
+  type SalonStart,
   parseEur,
 } from "@/lib/business";
 import { isValidSlug, slugHost, slugify } from "@/lib/tenant-host";
@@ -40,6 +42,24 @@ export type NewSalonPrefill = {
   /** Shown above the form: where this salon came from. */
   sourceLabel: string;
 };
+
+const STARTS: { id: SalonStart; title: string; body: string }[] = [
+  {
+    id: "trial",
+    title: `Probni period ${TRIAL_DAYS} dana`,
+    body: `Besplatno ${TRIAL_DAYS} dana od danas, bez uplate. Pred kraj se salon pojavi u pregledu i u večernjoj poruci.`,
+  },
+  {
+    id: "paid",
+    title: "Prva uplata je stigla",
+    body: "Upisuje uplatu sa današnjim datumom i računa „plaćeno do” od danas.",
+  },
+  {
+    id: "later",
+    title: "Uneću kasnije",
+    body: "Uplatu ili period unosite na kartici salona.",
+  },
+];
 
 const TEMPLATES: { id: SalonTemplate; title: string; body: string }[] = [
   {
@@ -168,7 +188,7 @@ export function NewSalonForm({
     String(DEFAULT_PRICE_EUR[prefill.plan ?? "monthly"]),
   );
   const [priceEdited, setPriceEdited] = useState(false);
-  const [firstPayment, setFirstPayment] = useState(false);
+  const [start, setStart] = useState<SalonStart>("trial");
   const [agentId, setAgentId] = useState(prefill.agentId);
   const [commission, setCommission] = useState("");
   const [contactName, setContactName] = useState(prefill.contactName);
@@ -198,7 +218,7 @@ export function NewSalonForm({
           template,
           plan,
           priceEur,
-          firstPaymentReceived: firstPayment,
+          start,
           agentId: agentId || null,
           commissionEur: agentId ? commissionEur : null,
           contactName,
@@ -325,22 +345,26 @@ export function NewSalonForm({
             />
           </Field>
         </div>
-        <label className="mt-4 flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-5 accent-[var(--accent)]"
-            checked={firstPayment}
-            onChange={(event) => setFirstPayment(event.target.checked)}
-          />
-          <span>
-            <span className="font-medium">Prva uplata je stigla</span>
-            <span className="block text-muted">
-              Upisuje uplatu sa današnjim datumom i računa „plaćeno do” od
-              danas. Ako nije štiklirano, uplatu unosite kasnije na kartici
-              salona.
-            </span>
-          </span>
-        </label>
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">Početak</legend>
+          <div className="mt-1.5 grid gap-2">
+            {STARTS.map((item) => (
+              <label key={item.id} className="flex items-start gap-3 text-sm">
+                <input
+                  type="radio"
+                  name="start"
+                  className="mt-0.5 size-5 accent-[var(--accent)]"
+                  checked={start === item.id}
+                  onChange={() => setStart(item.id)}
+                />
+                <span>
+                  <span className="font-medium">{item.title}</span>
+                  <span className="block text-muted">{item.body}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </Panel>
 
       <Panel title="Ko ga je doveo">

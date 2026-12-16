@@ -89,7 +89,7 @@ export const MARKETING_HERO = {
   lead: "Napravimo Vam sajt za 48h. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
   primaryCta: "Zatraži sajt",
   secondaryCta: "Pogledajte demo",
-  assurances: ["Gotovo za 48h", "Bez ugovora", "Povraćaj novca 30 dana"],
+  assurances: ["Gotovo za 48h", "Bez ugovora", "30 dana besplatno"],
 } as const;
 
 /** The messages shown next to the screenshots; same wording as the real ones. */
@@ -360,7 +360,10 @@ export const MARKETING_PRICING = {
       body: "Brinemo da sajt radi i tu smo kad zapne.",
     },
   ],
-  refund: "Ako niste zadovoljni, u prvih 30 dana vraćamo ceo iznos.",
+  setupFree: "Izrada sajta je besplatna.",
+  trialTitle: "Prvih 30 dana besplatno.",
+  trialBody: "Bez kartice i bez obaveze, plaćate tek ako nastavite.",
+  trial: "Ako posle 30 dana ne nastavite, sajt se pauzira i ništa ne dugujete.",
 } as const;
 
 export const MARKETING_FAQ_TITLE = "Česta pitanja";
@@ -404,14 +407,14 @@ export const MARKETING_FAQ = [
     a: "Nema ugovora ni obaveze. Ako ne produžite pretplatu, zakazivanje se pauzira. Podatke o klijentima i terminima dobijate na zahtev.",
   },
   {
-    q: "Šta ako mi se ne svidi posle uplate?",
-    a: "Ako niste zadovoljni, u prvih 30 dana vraćamo ceo iznos.",
+    q: "Kako radi besplatni period?",
+    a: "Prvih 30 dana od kad je sajt gotov koristite ga besplatno, sa svim funkcijama. Ne tražimo karticu ni uplatu unapred. Ako Vam se sviđa, nastavljate za 30 € mesečno ili 300 € godišnje. Ako ne, sajt se pauzira i ništa ne dugujete.",
   },
 ] as const;
 
 export const MARKETING_FINAL_CTA = {
   title: "Spremni da Vaši klijenti zakazuju sami?",
-  lead: "Javite se, sajt je gotov za 48h. Ako Vam se ne svidi, u prvih 30 dana vraćamo novac.",
+  lead: "Javite se, sajt je gotov za 48h. Prvih 30 dana je besplatno, bez kartice i bez obaveze.",
 } as const;
 
 
@@ -424,6 +427,7 @@ export const MARKETING_CONTACT = {
     "Javljamo Vam se telefonom ili porukom u najkraćem roku.",
     "Pošaljete nam usluge, cene i radno vreme.",
     "Za 48h sajt je gotov i možete da podelite link.",
+    "Prvih 30 dana koristite ga besplatno, a onda odlučite da li nastavljate.",
   ],
   sent: "Stiglo je. Javljamo se uskoro.",
   sentLead: "Javljamo Vam se telefonom ili porukom u najkraćem roku. U međuvremenu možete da isprobate demo.",

@@ -11,12 +11,7 @@ import {
   MARKETING_PRICING,
   MARKETING_SITE_URL,
 } from "@/lib/marketing";
-import {
-  OFFER_DOMAIN_NOTE,
-  OFFER_MONTHLY_PRICE,
-  OFFER_SETUP_PRICE,
-  OFFER_YEARLY_PRICE,
-} from "@/lib/offer";
+import { OFFER_DOMAIN_NOTE, OFFER_MONTHLY_PRICE, OFFER_YEARLY_PRICE } from "@/lib/offer";
 
 /**
  * /llms.txt (llmstxt.org): a plain summary of BezPoziva for AI tools. Built
@@ -43,12 +38,14 @@ const llmsText = () => {
     "",
     "## Cena",
     "",
-    `- Mesečno: ${OFFER_MONTHLY_PRICE}, uz jednokratnu izradu sajta od ${OFFER_SETUP_PRICE}.`,
-    `- Godišnje: ${OFFER_YEARLY_PRICE}, izrada sajta je besplatna.`,
+    `- Mesečno: ${OFFER_MONTHLY_PRICE}.`,
+    `- Godišnje: ${OFFER_YEARLY_PRICE}.`,
+    `- ${MARKETING_PRICING.setupFree}`,
+    `- ${MARKETING_PRICING.trialTitle} ${MARKETING_PRICING.trialBody} ${MARKETING_PRICING.trial}`,
     `- ${MARKETING_PRICING.lead}`,
     `- Uključeno: ${MARKETING_PRICING.included.map((item) => item.title.toLowerCase()).join(", ")}.`,
     `- ${OFFER_DOMAIN_NOTE}`,
-    `- Bez ugovora. ${MARKETING_PRICING.refund}`,
+    "- Bez ugovora.",
     "",
     "## Česta pitanja",
     "",

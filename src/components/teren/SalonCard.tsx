@@ -44,6 +44,7 @@ import {
   formatDateKey,
   formatEur,
   nextPaidUntil,
+  onTrial,
   parseEur,
 } from "@/lib/business";
 import type { Commission, Salon, SalonPayment } from "@/lib/business-data";
@@ -58,8 +59,6 @@ const statusTone: Record<SalonStatus, Tone> = {
 
 const smallButtonClass =
   "rounded-full border border-foreground/20 px-3 py-1 text-xs font-medium transition hover:border-accent hover:text-accent disabled:opacity-60";
-
-const SETUP_PRICE_EUR = 100;
 
 // Header: links and status ---------------------------------------------------------
 
@@ -234,7 +233,8 @@ function Payments({
         {" · "}
         {salon.paidUntil ? (
           <>
-            plaćeno do <strong>{formatDateKey(salon.paidUntil)}</strong>{" "}
+            {onTrial(payments) ? "probni period do" : "plaćeno do"}{" "}
+            <strong>{formatDateKey(salon.paidUntil)}</strong>{" "}
             <Badge
               tone={
                 salon.paymentState === "overdue"
@@ -269,11 +269,7 @@ function Payments({
                   const next = event.target.value as PaymentKind;
                   setKind(next);
                   setAmount(
-                    next === "subscription"
-                      ? String(salon.priceEur || "")
-                      : next === "setup"
-                        ? String(SETUP_PRICE_EUR)
-                        : "",
+                    next === "subscription" ? String(salon.priceEur || "") : "",
                   );
                 }}
               >
