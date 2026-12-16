@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/daily-review",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

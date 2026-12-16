@@ -192,6 +192,7 @@ export const MARKETING_FEATURES: readonly {
     points: [
       "Pre nego što potvrdite, termin možete da pomerite ili da mu promenite trajanje, u dva dodira.",
       "Klijent u emailu dobija link preko kog sam otkazuje ili traži novi termin.",
+      "Pred termin klijentu stiže podsetnik emailom, 24h ili 2h ranije, kako Vi izaberete.",
       "Obaveštenja stižu preko Telegrama, besplatne aplikacije koju Vam mi podesimo.",
     ],
   },
@@ -348,7 +349,7 @@ export const MARKETING_PRICING = {
     },
     {
       title: "Obaveštenja",
-      body: "Poruka Vama na telefon, email klijentu kad potvrdite.",
+      body: "Poruka Vama na telefon, email klijentu kad potvrdite i podsetnik pred termin.",
     },
     {
       title: "Hosting i čuvanje podataka",
@@ -389,6 +390,10 @@ export const MARKETING_FAQ = [
   {
     q: "Već imam Instagram, šta će mi sajt?",
     a: "Instagram ostaje, tamo Vas klijenti nalaze. Link ka sajtu stavite u opis profila, pa umesto da Vam pišu u poruke, sami izaberu termin. Vi samo potvrdite.",
+  },
+  {
+    q: "Da li klijenti dobijaju podsetnik pred termin?",
+    a: "Da, emailom, 24h ili 2h pre termina, kako izaberete u podešavanjima. U podsetniku je i link za otkazivanje, pa Vam se termin oslobodi na vreme umesto da klijent samo ne dođe. Podsetnik možete i da isključite.",
   },
   {
     q: "Mogu li da koristim svoj domen?",

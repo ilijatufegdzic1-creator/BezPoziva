@@ -5,6 +5,7 @@ import {
   CLOSED_DAY_PAST_MESSAGE,
   todayInSalon,
 } from "@/lib/booking";
+import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder";
 import {
   adminScope,
   adminWriteScope,
@@ -57,7 +58,7 @@ export const getSettingsAdmin = async () => {
     readClosedDays(workspaceId),
     supabase
       .from("site_settings")
-      .select("salon_name, contact_phone, contact_email, address")
+      .select("salon_name, contact_phone, contact_email, address, client_reminder")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
     readSalonAccess(),
@@ -74,6 +75,7 @@ export const getSettingsAdmin = async () => {
       contactEmail: settings.data?.contact_email?.trim() ?? "",
       address: settings.data?.address?.trim() ?? "",
     },
+    clientReminder: parseClientReminder(settings.data?.client_reminder),
   };
 };
 export type SettingsAdminData = Awaited<ReturnType<typeof getSettingsAdmin>>;
@@ -200,6 +202,31 @@ export const updateSalonContact = async (
   if (error) return { ok: false as const, error: error.message };
   revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
+};
+
+export const updateClientReminder = async (value: ClientReminder) => {
+  if (value !== "off" && value !== "2h" && value !== "24h") {
+    return { ok: false as const, error: "Nepoznata opcija podsetnika." };
+  }
+  const { supabase, workspaceId } = await adminWriteScope();
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({
+      client_reminder: value,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", workspaceId)
+    .select("client_reminder")
+    .maybeSingle();
+
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) {
+    return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
+  }
+  return {
+    ok: true as const,
+    clientReminder: parseClientReminder(data.client_reminder),
+  };
 };
 
 export const updateAllowMultiService = async (allowMultiService: boolean) => {

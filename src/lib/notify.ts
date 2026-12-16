@@ -56,6 +56,36 @@ export const formatConfirmedGuestEmail = (
     ...(input.loyalty ? ["", ...loyaltyEmailLines(input.loyalty)] : []),
   ].join("\n");
 
+export const formatReminderGuestEmail = (input: {
+  serviceName: string;
+  startTime: string;
+  staffName?: string;
+  address?: string;
+  salonPhone?: string;
+  manageUrl?: string;
+}) => {
+  const lines = [
+    "Podsetnik za Vaš termin.",
+    "",
+    `Usluga: ${input.serviceName}`,
+    `Termin: ${formatVisitWhen(input.startTime)}`,
+  ];
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  const address = input.address?.trim();
+  if (address) lines.push(`Adresa: ${address}`);
+  const phone = input.salonPhone?.trim();
+  if (phone) lines.push(`Telefon salona: ${phone}`);
+  const manageUrl = input.manageUrl?.trim();
+  if (manageUrl) {
+    lines.push(
+      "",
+      "Ako ne možete da dođete, otkažite ili zatražite drugi termin:",
+      manageUrl,
+    );
+  }
+  return lines.join("\n");
+};
+
 export const formatTelegramBooking = (
   title: string,
   input: BookingNoticeInput,
@@ -188,6 +218,7 @@ export const emailFromSalon = (from: string, salonName?: string) => {
   return `"${name}" <${address.trim()}>`;
 };
 
+/** True once Resend has accepted the email. Never throws. */
 export const notifyGuestEmail = async (input: {
   to: string;
   subject: string;
@@ -200,18 +231,20 @@ export const notifyGuestEmail = async (input: {
     const apiKey = process.env.RESEND_API_KEY?.trim();
     const from = process.env.RESEND_FROM?.trim();
     const to = input.to.trim();
-    if (!apiKey || !from || !to) return;
+    if (!apiKey || !from || !to) return false;
 
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: emailFromSalon(from, input.fromName),
       to,
       subject: input.subject,
       text: input.text,
       ...(replyTo ? { replyTo } : {}),
     });
+    return !error;
   } catch {
     // Confirming a reservation must never fail because email is down.
+    return false;
   }
 };

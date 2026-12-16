@@ -22,6 +22,7 @@ import {
 } from "@/lib/booking";
 import { AdminHoursEditor } from "@/components/AdminHoursEditor";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
+import { ClientReminderCard } from "@/components/ClientReminderCard";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
@@ -517,6 +518,13 @@ export function SettingsPage({
             </div>
           ) : null}
         </div>
+
+        {initial ? (
+          <ClientReminderCard
+            initial={initial.clientReminder}
+            onMessage={setMessage}
+          />
+        ) : null}
 
         {initial?.access ? <SalonAccessSettings access={initial.access} /> : null}
       </div>

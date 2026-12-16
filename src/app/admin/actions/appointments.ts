@@ -5,7 +5,6 @@ import {
   addCalendarDays,
   appointmentServiceIds,
   canMarkNoShow,
-  combinedServiceName,
   earliestCalendarMonthStartIso,
   employeeCanTake,
   hasCapacity,
@@ -56,21 +55,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { formatConfirmedGuestEmail, notifyGuestEmail } from "@/lib/notify";
 import { createManageToken, manageAppointmentUrl } from "@/lib/manage-token";
-
-const linkedServiceIds = async (
-  supabase: ReturnType<typeof createAdminClient>,
-  appointmentId: string,
-  fallbackId: string,
-) => {
-  const { data, error } = await supabase
-    .from("appointment_services")
-    .select("service_id, sort_order")
-    .eq("appointment_id", appointmentId)
-    .order("sort_order");
-  if (error) throw new Error(error.message);
-  const ids = (data ?? []).map((item) => item.service_id as string);
-  return ids.length > 0 ? ids : [fallbackId];
-};
+import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 
 const employeeIdsOfferingAll = async (
   supabase: ReturnType<typeof createAdminClient>,
@@ -93,31 +78,6 @@ const employeeIdsOfferingAll = async (
     .map(([id]) => id);
 };
 
-const serviceNamesByIds = async (
-  supabase: ReturnType<typeof createAdminClient>,
-  serviceIds: string[],
-) => {
-  if (serviceIds.length === 0) return "Usluga";
-  const { data, error } = await supabase
-    .from("services")
-    .select("id, name")
-    .in("id", serviceIds);
-  if (error) throw new Error(error.message);
-  const names = serviceIds
-    .map((id) => (data ?? []).find((item) => item.id === id)?.name)
-    .filter((name): name is string => Boolean(name));
-  return combinedServiceName(
-    names.map((name, index) => ({
-      id: serviceIds[index] ?? String(index),
-      name,
-      duration: 0,
-      price: "",
-      sortOrder: index,
-      category: "",
-      details: "",
-    })),
-  );
-};
 const getAppointmentsByStatus = async (
   workspaceId: string,
   status: AppointmentStatus,

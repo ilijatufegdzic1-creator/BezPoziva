@@ -53,7 +53,7 @@ export const OFFER_SUBSCRIPTION_ITEMS = [
   },
   {
     title: "Notifikacije",
-    body: "Poruka na telefon čim stigne zahtev i email klijentu kad potvrdite.",
+    body: "Poruka na telefon čim stigne zahtev, email klijentu kad potvrdite i podsetnik pred termin.",
   },
   {
     title: "Održavanje",
