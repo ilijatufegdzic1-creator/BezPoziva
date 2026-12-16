@@ -997,9 +997,7 @@ export const createAdminAppointment = async (input: NewAppointmentInput) => {
       return {
         ok: false as const,
         error: /email_start/i.test(text)
-          ? email
-            ? "Ovaj klijent već ima termin u to vreme."
-            : "U to vreme već postoji termin bez emaila. Pomerite početak za 5 minuta ili upišite email."
+          ? "Ovaj klijent već ima termin u to vreme."
           : SAME_START_ERROR,
       };
     }
