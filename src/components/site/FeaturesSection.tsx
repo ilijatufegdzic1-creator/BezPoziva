@@ -115,8 +115,8 @@ const EXTRA_VISUALS: Partial<Record<MarketingExtraId, ReactNode>> = {
         className="site-phone-peek w-[30%]"
       />
       <PhoneFrame
-        shot="pocetna-puder"
-        alt="Isti sajt u puder izgledu"
+        shot="pocetna-sljiva"
+        alt="Isti sajt u izgledu Šljiva"
         sizes="(max-width: 64rem) 28vw, 180px"
         crop="900 / 1300"
         className="site-phone-peek w-[30%]"
