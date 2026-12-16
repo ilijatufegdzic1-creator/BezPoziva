@@ -195,7 +195,7 @@ begin
           )
           values (
             v_id, v_ws, v_client.client_name, v_client.phone, v_client.email,
-            v_service.id::text, v_emp.id, v_start, v_end, '', v_status,
+            v_service.id, v_emp.id, v_start, v_end, '', v_status,
             v_now - make_interval(mins => (20 + floor(random() * 2000))::integer)
           )
           on conflict do nothing;
