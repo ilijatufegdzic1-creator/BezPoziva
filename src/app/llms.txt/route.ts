@@ -45,7 +45,6 @@ const llmsText = () => {
     `- ${MARKETING_PRICING.lead}`,
     `- Uključeno: ${MARKETING_PRICING.included.map((item) => item.title.toLowerCase()).join(", ")}.`,
     `- ${OFFER_DOMAIN_NOTE}`,
-    "- Bez ugovora.",
     "",
     "## Česta pitanja",
     "",

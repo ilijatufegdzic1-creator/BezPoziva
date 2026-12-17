@@ -89,7 +89,7 @@ export const MARKETING_HERO = {
   lead: "Napravimo Vam sajt za 48h. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
   primaryCta: "Zatraži sajt",
   secondaryCta: "Pogledajte demo",
-  assurances: ["Gotovo za 48h", "Bez ugovora", "30 dana besplatno"],
+  assurances: ["Gotovo za 48h", "30 dana besplatno"],
 } as const;
 
 /** The messages shown next to the screenshots; same wording as the real ones. */
@@ -441,7 +441,7 @@ export const MARKETING_FAQ = [
   },
   {
     q: "Šta ako želim da odustanem?",
-    a: "Nema ugovora ni obaveze. Ako ne produžite pretplatu, zakazivanje se pauzira. Podatke o klijentima i terminima dobijate na zahtev.",
+    a: "Ako ne produžite pretplatu, zakazivanje se pauzira. Podatke o klijentima i terminima dobijate na zahtev.",
   },
   {
     q: "Kako radi besplatni period?",
