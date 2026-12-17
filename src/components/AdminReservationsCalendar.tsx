@@ -60,10 +60,6 @@ type AdminReservationsCalendarProps = {
     slot: string,
     options: RescheduleOptions,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
-  onUpdateDuration: (
-    appointmentId: string,
-    minutes: number,
-  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** Which employee does which service, for the new-appointment form. */
   employeeServices?: Array<{ employeeId: string; serviceId: string }>;
   /** Writes in a new appointment; without it nothing can be added here. */
@@ -103,7 +99,6 @@ export function AdminReservationsCalendar({
   onNoShow,
   onLoadDay,
   onReschedule,
-  onUpdateDuration,
   employeeServices = [],
   onCreate,
 }: AdminReservationsCalendarProps) {
@@ -443,7 +438,6 @@ export function AdminReservationsCalendar({
             setDetailsId(null);
             setCancelId(detailsAppointment.id);
           }}
-          onUpdateDuration={onUpdateDuration}
         />
       ) : null}
       {cancelId ? (

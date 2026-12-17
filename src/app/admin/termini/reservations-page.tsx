@@ -8,7 +8,6 @@ import {
   type NewAppointmentInput,
   rescheduleAppointment,
   type RescheduleOptions,
-  updateAppointmentDuration,
   updateAppointmentStatus,
   type ReservationsCalendarData,
 } from "@/app/admin/actions/appointments";
@@ -18,7 +17,6 @@ import { AdminSkeleton } from "@/components/AdminSkeleton";
 import {
   withMovedAppointment,
   withoutAppointment,
-  withResizedAppointment,
 } from "@/lib/appointments-local";
 import { type Appointment, type Service } from "@/lib/booking";
 import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
@@ -116,16 +114,6 @@ export function ReservationsPage({
     return { ok: true as const };
   };
 
-  const handleDuration = async (id: string, minutes: number) => {
-    const result = await updateAppointmentDuration(id, minutes);
-    if (!result.ok) return result;
-    setMessageTone("success");
-    setMessage("Trajanje je sačuvano.");
-    setAppointments((current) => withResizedAppointment(current, id, minutes));
-    void load();
-    return { ok: true as const };
-  };
-
   const handleCreate = async (input: NewAppointmentInput) => {
     const result = await createAdminAppointment(input);
     if (!result.ok) return result;
@@ -150,7 +138,6 @@ export function ReservationsPage({
           onNoShow={(id) => void handleNoShow(id)}
           onLoadDay={getRescheduleDay}
           onReschedule={handleReschedule}
-          onUpdateDuration={handleDuration}
           employeeServices={employeeServices}
           onCreate={handleCreate}
         />
