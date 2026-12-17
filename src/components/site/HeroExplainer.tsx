@@ -1,16 +1,7 @@
-"use client";
-
-import { useState, type CSSProperties } from "react";
 import { PhoneFrame } from "@/components/site/DeviceFrame";
+import { FlowPlayer } from "@/components/site/FlowPlayer";
+import { SCREEN, STACK, TAP, scene } from "@/components/site/flow";
 import { MARKETING_FLOW, MARKETING_SAMPLE_REQUEST } from "@/lib/marketing";
-
-/** `at` moves the start inside the scene, as a part of the scene's length. */
-const scene = (index: number, at = 0) =>
-  ({ "--scene": index, "--at": at }) as CSSProperties;
-
-const TAP = "site-flow-tap absolute rounded-full border-2 border-accent bg-accent/30";
-const SCREEN = "site-flow-late absolute inset-0 flex flex-col text-left";
-const STACK = "grid [&>*]:col-start-1 [&>*]:row-start-1";
 
 const PlaneIcon = () => (
   <svg viewBox="0 0 24 24" className="h-[1.1em] w-[1.1em]" fill="none">
@@ -216,85 +207,50 @@ function DoneScreen() {
 /**
  * One booking in four scenes, all on the phone's screen: the client picks the
  * services and the time, the request arrives in the owner's Telegram, the
- * owner confirms with a tap, the client reads the confirmation. The motion is
- * CSS only; this component exists for the pause button.
+ * owner confirms with a tap, the client reads the confirmation.
  */
 export function HeroExplainer() {
-  const [paused, setPaused] = useState(false);
   const { phones } = MARKETING_FLOW;
 
   return (
-    <div data-paused={paused} className="site-flow mx-auto w-full max-w-[24rem] lg:max-w-[27rem]">
-      <div className="relative pb-2">
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-10 top-16 rounded-[2.5rem] bg-glow"
-        />
-
-        <div role="img" aria-label={MARKETING_FLOW.label} className="relative">
-          <div aria-hidden="true" className="mx-auto w-[74%] max-w-[18rem]">
-            <p className={`${STACK} mb-3 justify-items-center text-sm font-semibold`}>
-              <span className="site-flow-client rounded-full bg-on-accent px-3.5 py-1 ring-1 ring-accent-muted/35">
-                {phones.client}
-              </span>
-              <span
-                style={scene(1)}
-                className="site-flow-owner site-flow-late rounded-full bg-surface px-3.5 py-1 text-background"
-              >
-                {phones.owner}
-              </span>
-            </p>
-            <PhoneFrame
-              shot="klijent-usluge"
-              alt=""
-              eager
-              className="site-flow-phone"
-              sizes="(max-width: 48rem) 74vw, 290px"
-            >
-              <div className="site-flow-screens absolute inset-0">
-                <span
-                  style={scene(0, 0.14)}
-                  className={`${TAP} bottom-[2.2%] left-1/2 -ml-[1.5em] h-[3em] w-[3em]`}
-                />
-                <PickScreen />
-                <ChatScreen />
-                <DoneScreen />
-              </div>
-            </PhoneFrame>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={paused}
-          aria-label={paused ? "Pusti animaciju" : "Pauziraj animaciju"}
-          onClick={() => setPaused((value) => !value)}
-          className="site-focus absolute left-1 top-[4.5rem] flex h-11 w-11 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/[0.08] hover:text-foreground motion-reduce:hidden"
-        >
-          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-            {paused ? (
-              <path d="M6.5 4.3v11.4c0 .6.7 1 1.2.6l8.4-5.7a.75.75 0 0 0 0-1.2L7.7 3.7c-.5-.4-1.2 0-1.2.6Z" />
-            ) : (
-              <path d="M6 4h2.5a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5v-11A.5.5 0 0 1 6 4Zm5.5 0H14a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5h-2.5a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5Z" />
-            )}
-          </svg>
-        </button>
-      </div>
-
-      <ol className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-base">
-        {MARKETING_FLOW.steps.map((step, index) => (
-          <li key={step} className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              style={scene(index)}
-              className="site-flow-step flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground/12 text-sm font-semibold"
-            >
-              {index + 1}
+    <FlowPlayer
+      label={MARKETING_FLOW.label}
+      steps={MARKETING_FLOW.steps}
+      className="mx-auto w-full max-w-[24rem] lg:max-w-[27rem]"
+    >
+      <div aria-hidden="true" className="pb-2">
+        <div className="absolute inset-x-0 bottom-10 top-16 rounded-[2.5rem] bg-glow" />
+        <div className="relative mx-auto w-[74%] max-w-[18rem]">
+          <p className={`${STACK} mb-3 justify-items-center text-sm font-semibold`}>
+            <span className="site-flow-client rounded-full bg-on-accent px-3.5 py-1 ring-1 ring-accent-muted/35">
+              {phones.client}
             </span>
-            {step}
-          </li>
-        ))}
-      </ol>
-    </div>
+            <span
+              style={scene(1)}
+              className="site-flow-owner site-flow-late rounded-full bg-surface px-3.5 py-1 text-background"
+            >
+              {phones.owner}
+            </span>
+          </p>
+          <PhoneFrame
+            shot="klijent-usluge"
+            alt=""
+            eager
+            className="site-flow-phone"
+            sizes="(max-width: 48rem) 74vw, 290px"
+          >
+            <div className="site-flow-screens absolute inset-0">
+              <span
+                style={scene(0, 0.14)}
+                className={`${TAP} bottom-[2.2%] left-1/2 -ml-[1.5em] h-[3em] w-[3em]`}
+              />
+              <PickScreen />
+              <ChatScreen />
+              <DoneScreen />
+            </div>
+          </PhoneFrame>
+        </div>
+      </div>
+    </FlowPlayer>
   );
 }

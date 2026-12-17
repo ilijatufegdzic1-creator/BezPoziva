@@ -1,7 +1,6 @@
 import adminCekaju from "./shots/admin-cekaju.png";
 import adminKlijenti from "./shots/admin-klijenti.png";
 import adminPomeri from "./shots/admin-pomeri.png";
-import adminRaspored from "./shots/admin-raspored.png";
 import adminRasporedDesktop from "./shots/admin-raspored-desktop.png";
 import adminStatistikaPregled from "./shots/admin-statistika-pregled.png";
 import klijentTermin from "./shots/klijent-termin.png";
@@ -21,7 +20,6 @@ export const SHOTS = {
   "klijent-termin": klijentTermin,
   "admin-cekaju": adminCekaju,
   "admin-pomeri": adminPomeri,
-  "admin-raspored": adminRaspored,
   "admin-raspored-desktop": adminRasporedDesktop,
   "admin-statistika-pregled": adminStatistikaPregled,
   "admin-klijenti": adminKlijenti,

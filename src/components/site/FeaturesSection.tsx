@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { MessageCard } from "@/components/site/MessageCard";
+import { MoveExplainer } from "@/components/site/MoveExplainer";
 import { Section, SectionHeading } from "@/components/site/Section";
 import {
   MARKETING_EXTRAS,
@@ -60,20 +61,15 @@ const FEATURE_VISUALS: Record<MarketingFeatureId, ReactNode> = {
     </Stage>
   ),
   raspored: (
-    <Stage className="pb-0 sm:pb-0">
-      <div className="relative pb-10">
+    <Stage>
+      <div className="relative">
         <BrowserFrame
           shot="admin-raspored-desktop"
           alt="Raspored dana u adminu na računaru: kolona za svakog zaposlenog"
-          className="mr-[12%]"
+          sizes="(max-width: 64rem) 70vw, 380px"
+          className="absolute left-0 top-16 hidden w-[80%] sm:block"
         />
-        <PhoneFrame
-          shot="admin-raspored"
-          alt="Isti raspored dana na telefonu"
-          sizes="(max-width: 64rem) 30vw, 170px"
-          crop="900 / 1640"
-          className="absolute bottom-0 right-0 w-[31%]"
-        />
+        <MoveExplainer />
       </div>
     </Stage>
   ),

@@ -162,6 +162,79 @@ export const MARKETING_FLOW = {
   },
 } as const;
 
+/**
+ * The second explainer: a day in the admin and one appointment moved. The
+ * wording follows the admin (AdminReservationsCalendar, AdminAppointmentDialog,
+ * RescheduleModal). Times are minutes from midnight.
+ */
+export const MARKETING_MOVE_FLOW = {
+  label:
+    "Primer pomeranja termina: u rasporedu dana dodirnete termin, otvorite izmenu, prevučete ga sa 10:30 na 12:00 i potvrdite.",
+  steps: ["Otvorite raspored", "Dodirnete termin", "Prevučete na novo vreme", "Potvrdite"],
+  title: "Rezervisani termini",
+  week: [
+    ["Pon", "14", "26"],
+    ["Uto", "15", "22"],
+    ["Sre", "16", "31"],
+    ["Čet", "17", "35"],
+    ["Pet", "18", "35"],
+    ["Sub", "19", "24"],
+    ["Ned", "20", ""],
+  ],
+  day: "16",
+  date: "Sreda, 16. decembar",
+  views: { list: "Lista", grid: "Raspored" },
+  nav: ["Termini", "Čekaju", "Statistika", "Klijenti", "Više"],
+  staff: [
+    { id: "mila", name: "Mila", hours: "09:00–18:00" },
+    { id: "sara", name: "Sara", hours: "09:00–18:00" },
+    { id: "nina", name: "Nina", hours: "09:00–18:00" },
+  ],
+  appointments: [
+    { staff: "mila", client: "Katarina Popović", service: "Izlivanje noktiju gelom", start: 540, minutes: 90 },
+    { staff: "sara", client: "Aleksandra Nikolić", service: "Depilacija nogu", start: 540, minutes: 40 },
+    { staff: "nina", client: "Nataša Ilić", service: "Presoterapija", start: 540, minutes: 90 },
+    { staff: "sara", client: "Hana Milenković", service: "Higijenski tretman lica", start: 600, minutes: 45 },
+    { staff: "nina", client: "Biljana Savić", service: "Depilacija pazuha", start: 630, minutes: 40 },
+    { staff: "sara", client: "Iva Stojanović", service: "Depilacija nogu", start: 660, minutes: 40 },
+    { staff: "nina", client: "Gordana Živković", service: "Masaža leđa", start: 720, minutes: 60 },
+    { staff: "sara", client: "Teodora Lazić", service: "Laminacija obrva", start: 750, minutes: 60 },
+    { staff: "mila", client: "Jovana Ristić", service: "Pedikir", start: 810, minutes: 60 },
+  ],
+  /** The appointment that is moved, and where it lands. */
+  moved: {
+    staff: "mila",
+    client: "Milica Tomić",
+    service: "Manikir gel lak",
+    phone: "0641234567",
+    start: 630,
+    minutes: 60,
+    /** Starts shown on the block while it is dragged, the last is where it stays. */
+    path: [630, 660, 690, 720],
+  },
+  details: {
+    status: "Potvrđeno",
+    staff: "Kod",
+    phone: "Tel",
+    length: "Trajanje",
+    edit: "Izmeni",
+    noShow: "Nije se pojavio",
+    cancel: "Otkaži termin",
+    close: "Zatvori",
+  },
+  sheet: {
+    title: "Pomeri termin",
+    now: "Sada: Sreda, 16. decembar u 10:30",
+    before: "Slobodno. Posle ostaje još 2 h.",
+    after: "Slobodno. Posle ostaje još 30 min.",
+    start: "Početak",
+    length: "Trajanje (min)",
+    back: "Odustani",
+    confirm: "Pomeri",
+  },
+  done: "Termin je pomeren.",
+} as const;
+
 export const MARKETING_INDUSTRIES_TITLE = "Za sve koji rade po terminima";
 
 export const MARKETING_INDUSTRIES = [

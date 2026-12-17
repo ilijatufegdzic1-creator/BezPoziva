@@ -46,6 +46,17 @@ export function PhoneFrame({
   );
 }
 
+/** A phone body around a screen drawn in HTML, in the proportions of the screenshots. */
+export function PhoneScreen({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={`site-phone ${className ?? ""}`}>
+      <div className="relative overflow-hidden rounded-[inherit]" style={{ aspectRatio: "900 / 1950" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** A wide screenshot inside a browser window. */
 export function BrowserFrame({
   shot,
