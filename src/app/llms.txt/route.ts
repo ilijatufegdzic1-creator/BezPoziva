@@ -25,7 +25,7 @@ const llmsText = () => {
   return [
     `# ${BRAND_NAME}`,
     "",
-    `> ${BRAND_NAME} je aplikacija i softver za online zakazivanje termina za salone u Srbiji. Salon za 48h dobija gotov sajt na kome klijenti sami biraju uslugu, zaposlenog i slobodan termin, a vlasnik termine potvrđuje sa telefona.`,
+    `> ${BRAND_NAME} je aplikacija i softver za online zakazivanje termina za salone u Srbiji. Salon za 24h dobija gotov sajt na kome klijenti sami biraju uslugu, zaposlenog i slobodan termin, a vlasnik termine potvrđuje sa telefona.`,
     "",
     `Za koga: ${industries} i svi drugi koji rade po terminima. Klijent zakazuje bez aplikacije i bez naloga, a salon termine vodi iz admina na telefonu ili računaru. Obaveštenja o novim rezervacijama stižu salonu preko Telegrama, a klijent dobija email kad salon potvrdi termin i podsetnik 24h ili 2h pre termina.`,
     "",

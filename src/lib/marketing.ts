@@ -65,7 +65,7 @@ export const MARKETING_META_TITLE =
   "BezPoziva | Aplikacija i softver za zakazivanje termina za salone";
 
 export const MARKETING_META_DESCRIPTION =
-  "Aplikacija i softver za online zakazivanje termina za frizerske, kozmetičke i druge salone. Sajt je gotov za 48h: klijenti sami biraju uslugu i slobodan termin, a Vi potvrđujete sa telefona.";
+  "Aplikacija i softver za online zakazivanje termina za frizerske, kozmetičke i druge salone. Sajt je gotov za 24h: klijenti sami biraju uslugu i slobodan termin, a Vi potvrđujete sa telefona.";
 
 export const LEAD_FIELD_LIMITS = {
   name: 80,
@@ -86,10 +86,10 @@ export const MARKETING_QUICK_CONTACT = {
 export const MARKETING_HERO = {
   eyebrow: "Za salone koji rade po terminima",
   title: "Sajt za Vaš salon na kome klijenti sami zakazuju",
-  lead: "Napravimo Vam sajt za 48h. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
+  lead: "Napravimo Vam sajt za 24h. Klijenti biraju uslugu i slobodan termin u bilo koje doba, a Vi sve potvrđujete i vodite sa telefona. Bez poziva i bez dopisivanja.",
   primaryCta: "Zatraži sajt",
   secondaryCta: "Pogledajte demo",
-  assurances: ["Gotovo za 48h", "30 dana besplatno"],
+  assurances: ["Gotovo za 24h", "30 dana besplatno"],
 } as const;
 
 /** The messages shown next to the screenshots; same wording as the real ones. */
@@ -322,7 +322,7 @@ export const MARKETING_EXTRAS: readonly {
 
 export const MARKETING_STEPS = {
   eyebrow: "Kako do sajta",
-  title: "Od poruke do gotovog sajta za 48h",
+  title: "Od poruke do gotovog sajta za 24h",
   lead: "Ne morate ništa da znate o sajtovima. Vi nam kažete šta radite, mi sve podesimo.",
   items: [
     {
@@ -331,7 +331,7 @@ export const MARKETING_STEPS = {
     },
     {
       title: "Mi napravimo sajt",
-      body: "Za 48h sve je podešeno: usluge, zaposleni, izgled i obaveštenja na Vašem telefonu.",
+      body: "Za 24h sve je podešeno: usluge, zaposleni, izgled i obaveštenja na Vašem telefonu.",
     },
     {
       title: "Podelite link",
@@ -413,7 +413,7 @@ export const MARKETING_FAQ = [
   },
   {
     q: "Koliko brzo mogu da krenem?",
-    a: "Sajt je gotov za 48h od trenutka kad nam pošaljete usluge, cene i radno vreme.",
+    a: "Sajt je gotov za 24h od trenutka kad nam pošaljete usluge, cene i radno vreme.",
   },
   {
     q: "Kako klijenti zakazuju?",
@@ -451,7 +451,7 @@ export const MARKETING_FAQ = [
 
 export const MARKETING_FINAL_CTA = {
   title: "Spremni da Vaši klijenti zakazuju sami?",
-  lead: "Javite se, sajt je gotov za 48h. Prvih 30 dana je besplatno, bez kartice i bez obaveze.",
+  lead: "Javite se, sajt je gotov za 24h. Prvih 30 dana je besplatno, bez kartice i bez obaveze.",
 } as const;
 
 
@@ -463,7 +463,7 @@ export const MARKETING_CONTACT = {
   steps: [
     "Javljamo Vam se telefonom ili porukom u najkraćem roku.",
     "Pošaljete nam usluge, cene i radno vreme.",
-    "Za 48h sajt je gotov i možete da podelite link.",
+    "Za 24h sajt je gotov i možete da podelite link.",
     "Prvih 30 dana koristite ga besplatno, a onda odlučite da li nastavljate.",
   ],
   sent: "Stiglo je. Javljamo se uskoro.",
