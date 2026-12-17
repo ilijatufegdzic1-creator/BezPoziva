@@ -385,9 +385,35 @@ h3,
 }
 
 /*
- * Hero explainer: one booking told in four scenes of 4s. Without motion the
- * first message stays on screen and the numbered steps carry the story.
+ * Hero explainer: one booking told in four scenes on the phone's screen. The
+ * screens are sized in em of a font that follows the phone's width, so they
+ * scale with it. Without motion the first screen stays and the numbered steps
+ * carry the story.
  */
+.site-flow {
+  --flow-scene: 4.5s;
+  --flow-loop: calc(var(--flow-scene) * 4);
+}
+
+.site-flow-phone > div {
+  container-type: inline-size;
+}
+
+.site-flow-screens {
+  font-size: 0.8rem;
+  font-size: 5cqw;
+  line-height: 1.4;
+}
+
+/* The salon's own page colours, as in the screenshot under these screens. */
+.site-flow-salon {
+  background: linear-gradient(200deg, #d8c6b5, #efe0ca 28%, #f5e8d0 48%);
+}
+
+.site-flow-chatbg {
+  background: color-mix(in srgb, var(--accent-muted) 26%, var(--glow));
+}
+
 .site-flow-late {
   opacity: 0;
 }
@@ -397,78 +423,272 @@ h3,
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .site-flow-card {
-    animation: site-flow-card 16s linear infinite backwards;
-    animation-delay: calc(var(--scene) * 4s);
+  .site-flow-tap,
+  .site-flow-pick,
+  .site-flow-chosen,
+  .site-flow-chat,
+  .site-flow-client,
+  .site-flow-owner,
+  .site-flow-msg,
+  .site-flow-press,
+  .site-flow-swap-out,
+  .site-flow-swap-in,
+  .site-flow-keys,
+  .site-flow-done,
+  .site-flow-pop,
+  .site-flow-step {
+    animation-duration: var(--flow-loop);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-fill-mode: backwards;
+    animation-delay: calc((var(--scene, 0) + var(--at, 0)) * var(--flow-scene));
   }
 
   .site-flow-tap {
-    animation: site-flow-tap 16s ease-out infinite backwards;
-    animation-delay: calc(var(--scene) * 4s);
+    animation-name: site-flow-tap;
+    animation-timing-function: ease-out;
   }
 
-  .site-flow-confirm {
-    animation: site-flow-confirm 16s linear infinite backwards;
-    animation-delay: calc(var(--scene) * 4s);
+  .site-flow-pick {
+    animation-name: site-flow-pick;
+  }
+
+  .site-flow-chosen {
+    animation-name: site-flow-chosen;
+  }
+
+  .site-flow-chat {
+    animation-name: site-flow-chat;
+  }
+
+  .site-flow-client {
+    animation-name: site-flow-client;
+  }
+
+  .site-flow-owner {
+    animation-name: site-flow-owner;
+  }
+
+  .site-flow-msg {
+    animation-name: site-flow-msg;
+  }
+
+  .site-flow-press {
+    animation-name: site-flow-press;
+  }
+
+  .site-flow-swap-out,
+  .site-flow-keys {
+    animation-name: site-flow-swap-out;
+  }
+
+  .site-flow-swap-in {
+    animation-name: site-flow-swap-in;
+  }
+
+  .site-flow-done {
+    animation-name: site-flow-done;
+  }
+
+  .site-flow-pop {
+    animation-name: site-flow-pop;
   }
 
   .site-flow-step {
-    animation: site-flow-step 16s linear infinite;
-    animation-delay: calc(var(--scene) * 4s);
+    animation-name: site-flow-step;
+    animation-fill-mode: none;
   }
 
-  [data-paused="true"] .site-flow-card,
-  [data-paused="true"] .site-flow-tap,
-  [data-paused="true"] .site-flow-confirm,
-  [data-paused="true"] .site-flow-step {
+  .site-flow[data-paused="true"] * {
     animation-play-state: paused;
   }
 }
 
-@keyframes site-flow-card {
-  0% {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  3%,
-  22% {
-    opacity: 1;
-    transform: none;
-  }
-  25%,
-  100% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-
+/* Every keyframe is a share of the whole loop: one scene is 25%. */
 @keyframes site-flow-tap {
-  0%,
-  10% {
+  0% {
     opacity: 0;
     transform: scale(0.5);
   }
-  13% {
-    opacity: 0.9;
+  1.5% {
+    opacity: 0.95;
     transform: scale(1);
   }
-  19%,
+  5%,
   100% {
     opacity: 0;
-    transform: scale(1.8);
+    transform: scale(1.9);
   }
 }
 
-@keyframes site-flow-confirm {
+/* The day and time screen slides over the services after the first tap. */
+@keyframes site-flow-pick {
   0%,
-  13% {
-    background-color: transparent;
-    color: inherit;
+  7.5% {
+    opacity: 0;
+    transform: translateX(10%);
   }
-  14.5%,
+  10%,
+  27% {
+    opacity: 1;
+    transform: none;
+  }
+  27.01%,
   100% {
-    background-color: var(--accent);
-    color: var(--on-accent);
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes site-flow-chosen {
+  0%,
+  15.6% {
+    border-color: color-mix(in srgb, var(--accent-muted) 30%, transparent);
+    background-color: color-mix(in srgb, var(--on-accent) 70%, transparent);
+    color: var(--foreground);
+  }
+  16.4%,
+  100% {
+    border-color: var(--surface);
+    background-color: var(--surface);
+    color: var(--background);
+  }
+}
+
+/* The chat stays for two scenes, until the last screen has covered it. */
+@keyframes site-flow-chat {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  52% {
+    opacity: 1;
+  }
+  52.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes site-flow-client {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  27%,
+  75% {
+    opacity: 0;
+  }
+  77%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes site-flow-owner {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  50% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes site-flow-msg {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(1.4em);
+  }
+  6%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The confirm button under the tap, then the message as the bot rewrites it. */
+@keyframes site-flow-press {
+  0%,
+  6.4% {
+    background-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+    color: var(--foreground);
+  }
+  7%,
+  30% {
+    background-color: var(--surface);
+    color: var(--background);
+  }
+  31%,
+  100% {
+    background-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+    color: var(--foreground);
+  }
+}
+
+@keyframes site-flow-swap-out {
+  0%,
+  9% {
+    opacity: 1;
+  }
+  10.5%,
+  30% {
+    opacity: 0;
+  }
+  31%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes site-flow-swap-in {
+  0%,
+  9.5% {
+    opacity: 0;
+  }
+  11%,
+  30% {
+    opacity: 1;
+  }
+  31%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes site-flow-done {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  25% {
+    opacity: 1;
+  }
+  27%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes site-flow-pop {
+  0%,
+  2.5% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  5% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  6.5%,
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 

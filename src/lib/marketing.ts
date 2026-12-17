@@ -107,21 +107,58 @@ export const MARKETING_FLOW = {
   label:
     "Primer jednog zakazivanja: klijent izabere uslugu i termin, Vama stigne poruka, potvrdite jednim dodirom i klijent dobije email.",
   steps: ["Klijent zakaže", "Vama stiže poruka", "Vi potvrdite", "Klijent dobija email"],
-  pending: {
-    label: "Čeka potvrdu",
-    time: "11:30 – 13:30",
-    service: "Manikir gel lak + Pedikir",
-    client: "Jelena Marković · utorak, 22. decembar",
-    confirm: "Potvrdi",
-    cancel: "Otkaži",
+  salon: "Studio LUNA",
+  /** Whose phone the scene shows. */
+  phones: { client: "Telefon klijenta", owner: "Vaš telefon" },
+  /** The day and time step of the salon's site, after the services are chosen. */
+  pick: {
+    back: "Nazad",
+    title: "Izaberite dan",
+    summary: "Manikir gel lak + Pedikir · 120 min",
+    month: "dec",
+    days: [
+      ["PON", "21"],
+      ["UTO", "22"],
+      ["SRE", "23"],
+      ["ČET", "24"],
+      ["PET", "25"],
+    ],
+    day: "22",
+    slotsTitle: "Dostupni termini",
+    date: "utorak, 22. decembar",
+    slots: ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "17:00"],
+    slot: "11:30",
   },
-  email: {
-    title: "Studio LUNA: termin je potvrđen",
+  /** The bot's chat; buttons and titles as in lib/telegram-actions.ts. */
+  chat: {
+    name: "BezPoziva",
+    status: "bot",
+    day: "Danas",
+    /** A request from the day before, already answered. */
+    earlier: {
+      day: "Juče",
+      rows: [
+        ["Ime", "Ana Petrović"],
+        ["Usluga", "Manikir gel lak"],
+        ["Termin", "sreda, 23. decembar 16:00"],
+      ],
+    },
+    confirm: "✅ Potvrdi",
+    cancel: "✖️ Otkaži",
+    confirmed: "✅ Potvrđeno",
+    input: "Poruka",
+  },
+  /** The email the client gets once the salon confirms. */
+  done: {
+    from: "Email",
+    when: "sada",
+    title: "Termin je potvrđen",
     rows: [
       ["Usluga", "Manikir gel lak + Pedikir"],
       ["Termin", "utorak, 22. decembar 11:30"],
       ["Zaposleni", "Mila"],
     ],
+    manage: "Otkaži ili zatraži promenu termina",
   },
 } as const;
 

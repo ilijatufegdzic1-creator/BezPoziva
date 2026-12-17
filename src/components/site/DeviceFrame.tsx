@@ -1,9 +1,11 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import { SHOTS, type ShotId } from "@/components/site/shots";
 
 /**
  * A screenshot inside a plain phone body. `crop` shows only the top part of
- * the screen (as a width / height ratio) when the rest is empty.
+ * the screen (as a width / height ratio) when the rest is empty. `children`
+ * are drawn over the screenshot, inside the screen.
  */
 export function PhoneFrame({
   shot,
@@ -12,6 +14,7 @@ export function PhoneFrame({
   crop,
   eager = false,
   sizes = "(max-width: 48rem) 64vw, 300px",
+  children,
 }: {
   shot: ShotId;
   alt: string;
@@ -19,6 +22,7 @@ export function PhoneFrame({
   crop?: string;
   eager?: boolean;
   sizes?: string;
+  children?: ReactNode;
 }) {
   return (
     <div className={`site-phone ${className ?? ""}`}>
@@ -36,6 +40,7 @@ export function PhoneFrame({
             crop ? "absolute inset-0 h-full w-full object-cover object-top" : "block h-auto w-full"
           }
         />
+        {children}
       </div>
     </div>
   );
