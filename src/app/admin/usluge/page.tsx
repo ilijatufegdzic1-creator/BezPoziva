@@ -9,6 +9,7 @@ export default async function Page() {
       initialServices={data?.services}
       initialCategories={data?.categories}
       initialAllowMultiService={data?.allowMultiService}
+      initialPromoServiceIds={data?.promoServiceIds}
       loadError={error}
     />
   );

@@ -9,24 +9,24 @@ import {
   categoryNameError,
   getServiceCategories,
   getServices,
+  readSiteAppearance,
 } from "@/lib/admin/catalog";
 
 export const getServicesAdmin = async () => {
-  const { supabase, workspaceId } = await adminScope();
-  const [services, categories, settings] = await Promise.all([
+  const { workspaceId } = await adminScope();
+  const [services, categories, appearance] = await Promise.all([
     getServices(workspaceId),
     getServiceCategories(workspaceId),
-    supabase
-      .from("site_settings")
-      .select("allow_multi_service")
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
+    readSiteAppearance(workspaceId),
   ]);
-  if (settings.error) throw new Error(settings.error.message);
   return {
     services,
     categories,
-    allowMultiService: settings.data?.allow_multi_service !== false,
+    allowMultiService: appearance.allowMultiService,
+    // Services whose price clients now see lowered by the running promotion.
+    promoServiceIds: appearance.promoActive
+      ? appearance.promoDeals.map((deal) => deal.serviceId)
+      : [],
   };
 };
 export const createService = async (input: {
@@ -143,6 +143,60 @@ export const updateService = async (input: {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
+  return { ok: true as const };
+};
+
+/** Several prices in one go: the price list after a rise. */
+export const updateServicePrices = async (
+  items: Array<{ id: string; price: string }>,
+) => {
+  const { supabase, workspaceId, remapService } = await adminWriteScope();
+  const prices = items.map((item) => ({
+    id: remapService(item.id),
+    price: item.price.trim(),
+  }));
+  if (prices.some((item) => !item.price)) {
+    return { ok: false as const, error: "Unesite cenu." };
+  }
+  const results = await Promise.all(
+    prices.map((item) =>
+      supabase
+        .from("services")
+        .update({ price: item.price })
+        .eq("id", item.id)
+        .eq("workspace_id", workspaceId),
+    ),
+  );
+  const failed = results.find((result) => result.error);
+  if (failed?.error) return { ok: false as const, error: failed.error.message };
+  return { ok: true as const };
+};
+
+/** The order clients see: services as listed, and types as listed. */
+export const reorderServiceList = async (input: {
+  serviceIds: string[];
+  categoryIds: string[];
+}) => {
+  const { supabase, workspaceId, remapService, remapCategory } =
+    await adminWriteScope();
+  const results = await Promise.all([
+    ...input.serviceIds.map((id, index) =>
+      supabase
+        .from("services")
+        .update({ sort_order: index + 1 })
+        .eq("id", remapService(id))
+        .eq("workspace_id", workspaceId),
+    ),
+    ...input.categoryIds.map((id, index) =>
+      supabase
+        .from("service_categories")
+        .update({ sort_order: index + 1 })
+        .eq("id", remapCategory(id))
+        .eq("workspace_id", workspaceId),
+    ),
+  ]);
+  const failed = results.find((result) => result.error);
+  if (failed?.error) return { ok: false as const, error: failed.error.message };
   return { ok: true as const };
 };
 
