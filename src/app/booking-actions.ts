@@ -77,11 +77,13 @@ const loadBusyIntervals = async (
   }));
 };
 
+/** Closed days from today on; past ones cannot affect a booking. */
 const loadClosedDays = async (admin: AdminClient, workspaceId: string) => {
   const { data, error } = await admin
     .from("salon_closed_days")
     .select("closed_date")
-    .eq("workspace_id", workspaceId);
+    .eq("workspace_id", workspaceId)
+    .gte("closed_date", todayInSalon());
   if (error) throw new Error(error.message);
   return (data ?? [])
     .map((item) => String(item.closed_date).slice(0, 10))
@@ -126,10 +128,13 @@ const loadCatalogRows = async (workspaceId: string) => {
  * `cached` reads staff, services and hours from the per-workspace cache;
  * busy slots and closed days are always read fresh. Booking validation passes
  * `cached: false` so a slot is never checked against stale working hours.
+ *
+ * `availability: false` leaves busy slots and closed days out (empty lists):
+ * the landing view shows neither, so the home page does not wait for them.
  */
 const loadBookingCatalog = async (
   workspaceId: string,
-  { cached }: { cached: boolean },
+  { cached, availability = true }: { cached: boolean; availability?: boolean },
 ) => {
   const admin = createAdminClient();
   const [rows, appointments, closedDays] = await Promise.all([
@@ -138,8 +143,8 @@ const loadBookingCatalog = async (
           loadCatalogRows(workspaceId),
         )
       : loadCatalogRows(workspaceId),
-    loadBusyIntervals(admin, workspaceId),
-    loadClosedDays(admin, workspaceId),
+    availability ? loadBusyIntervals(admin, workspaceId) : [],
+    availability ? loadClosedDays(admin, workspaceId) : [],
   ]);
 
   return {
@@ -171,11 +176,22 @@ export const getBookingAvailability = async () => {
 const BOOKING_PAUSED_MESSAGE =
   "Online zakazivanje trenutno nije dostupno. Pozovite salon da zakažete termin.";
 
-export const getBookingSnapshot = async () => {
+/**
+ * Everything the public home page and the booking flow need. Pass
+ * `withAvailability: false` when only the landing view is shown: busy slots
+ * and closed days then come later from getBookingAvailability, and
+ * `availabilityLoaded` tells the client it still has to ask for them.
+ */
+export const getBookingSnapshot = async ({
+  withAvailability = true,
+}: { withAvailability?: boolean } = {}) => {
   const workspaceId = await getPublicWorkspaceId();
   const [site, catalog, appearance, siteRows] = await Promise.all([
     getSiteWorkspace(),
-    loadBookingCatalog(workspaceId, { cached: true }),
+    loadBookingCatalog(workspaceId, {
+      cached: true,
+      availability: withAvailability,
+    }),
     fetchPublicSiteAppearance(),
     // Same cached row the appearance comes from, so loyalty costs no query.
     fetchPublicSiteRows(workspaceId).catch(() => null),
@@ -191,6 +207,7 @@ export const getBookingSnapshot = async () => {
 
   return {
     ...catalog,
+    availabilityLoaded: withAvailability,
     promoUrl: appearance.promoActive ? appearance.promoUrl : null,
     promoText: appearance.promoActive ? appearance.promoText : "",
     promoDeals: appearance.promoActive ? appearance.promoDeals : [],

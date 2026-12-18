@@ -10,6 +10,10 @@ import {
   toDateTime,
 } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import {
+  loadManagedAppointment,
+  type ManagedAppointmentView,
+} from "@/lib/managed-appointment";
 import { getAppOrigin } from "@/lib/manage-token";
 import {
   formatTelegramBooking,
@@ -33,19 +37,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const MANAGE_COLUMNS =
   "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
 
-export type ManagedAppointmentView = {
-  clientName: string;
-  serviceName: string;
-  staffName: string | null;
-  startTime: string;
-  endTime: string;
-  note: string;
-  status: AppointmentStatus;
-  clientRescheduleRequested: boolean;
-  salonName: string;
-  canCancel: boolean;
-  canRequestChange: boolean;
-};
+export type { ManagedAppointmentView };
 
 type ManageRow = {
   id: string;
@@ -133,50 +125,6 @@ const loadRowByToken = async (token: string) => {
   return { supabase, row: data as ManageRow };
 };
 
-const toManagedView = async (
-  supabase: ReturnType<typeof createAdminClient>,
-  row: ManageRow,
-): Promise<ManagedAppointmentView> => {
-  const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
-  const [serviceName, employee, settings] = await Promise.all([
-    serviceNamesByIds(supabase, serviceIds),
-    row.staff_id
-      ? supabase
-          .from("employees")
-          .select("name")
-          .eq("id", row.staff_id)
-          .maybeSingle()
-          .then((result) => result.data)
-      : Promise.resolve(null),
-    supabase
-      .from("site_settings")
-      .select("salon_name")
-      .eq("workspace_id", row.workspace_id)
-      .maybeSingle()
-      .then((result) => result.data),
-  ]);
-
-  const status = row.status as AppointmentStatus;
-  const future = isFutureStart(row.start_time);
-  const canCancel =
-    future && (status === "confirmed" || status === "pending");
-  const canRequestChange = future && status === "confirmed";
-
-  return {
-    clientName: row.client_name,
-    serviceName,
-    staffName: (employee?.name as string | undefined) ?? null,
-    startTime: row.start_time,
-    endTime: row.end_time,
-    note: row.note ?? "",
-    status,
-    clientRescheduleRequested: Boolean(row.client_reschedule_requested),
-    salonName: ((settings?.salon_name as string | null) ?? "").trim() || "Salon",
-    canCancel,
-    canRequestChange,
-  };
-};
-
 const notifyOwner = (
   workspaceId: string,
   title: string,
@@ -202,20 +150,10 @@ const notifyOwner = (
 
 export const getManagedAppointment = async (token: string) => {
   try {
-    const loaded = await loadRowByToken(token);
-    if (!loaded) {
-      return { ok: false as const, error: "Link nije važeći." };
-    }
-    await expireUnconfirmedAppointments(
-      loaded.row.workspace_id,
-      loaded.supabase,
-    );
-    const refreshed = await loadRowByToken(token);
-    if (!refreshed) {
-      return { ok: false as const, error: "Link nije važeći." };
-    }
-    const appointment = await toManagedView(refreshed.supabase, refreshed.row);
-    return { ok: true as const, appointment };
+    const loaded = await loadManagedAppointment(token);
+    if (!loaded.ok) return { ok: false as const, error: loaded.error };
+    // The salon's id stays on the server; the page reads it separately.
+    return { ok: true as const, appointment: loaded.appointment };
   } catch (error) {
     return failure("load", error, "Greška pri učitavanju.");
   }

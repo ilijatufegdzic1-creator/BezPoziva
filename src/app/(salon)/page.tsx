@@ -13,7 +13,11 @@ export default async function Home({
   const startBooking =
     rezervisi === "1" || (Array.isArray(rezervisi) && rezervisi.includes("1"));
 
-  const { data, error } = await loadPageData(getBookingSnapshot);
+  // The landing view shows no slots, so busy times are only read up front
+  // when the page opens straight on the booking flow.
+  const { data, error } = await loadPageData(() =>
+    getBookingSnapshot({ withAvailability: startBooking }),
+  );
   if (!data) return <SalonLoadError message={error} />;
   return <HomeClient snapshot={data} startBooking={startBooking} />;
 }

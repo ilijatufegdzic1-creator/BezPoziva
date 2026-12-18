@@ -9,6 +9,18 @@ export const ICON_SIZE = { width: 48, height: 48 };
 export const APPLE_ICON_SIZE = { width: 180, height: 180 };
 export const OG_SIZE = { width: 1200, height: 630 };
 
+/**
+ * These images are drawn per request, because the salon comes from the host.
+ * Without a cache header every visit ran the function again for the favicon.
+ * Browsers keep one for an hour, the CDN for a day (and serves the old one
+ * while it fetches a new one), so a changed salon name or colour shows within
+ * a day. The CDN keeps a separate copy per host.
+ */
+const IMAGE_CACHE_HEADERS = {
+  "Cache-Control":
+    "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+};
+
 const loadFraunces = cache(async () => {
   const data = await readFile(join(process.cwd(), "src/lib/Fraunces-800.ttf"));
   return {
@@ -43,7 +55,7 @@ export const brandIconImage = async (size: number) => {
         BP
       </div>
     ),
-    { width: size, height: size, fonts: [font] },
+    { width: size, height: size, fonts: [font], headers: IMAGE_CACHE_HEADERS },
   );
 };
 
@@ -135,7 +147,7 @@ export const brandShareImage = async () => {
         </div>
       </div>
     ),
-    { ...OG_SIZE, fonts: [font] },
+    { ...OG_SIZE, fonts: [font], headers: IMAGE_CACHE_HEADERS },
   );
 };
 
@@ -169,7 +181,7 @@ export const salonIconImage = async (
         {salonInitial(salonName)}
       </div>
     ),
-    { width: size, height: size, fonts: [font] },
+    { width: size, height: size, fonts: [font], headers: IMAGE_CACHE_HEADERS },
   );
 };
 
@@ -236,6 +248,6 @@ export const salonShareImage = async (
         </div>
       </div>
     ),
-    { ...OG_SIZE, fonts: [font] },
+    { ...OG_SIZE, fonts: [font], headers: IMAGE_CACHE_HEADERS },
   );
 };

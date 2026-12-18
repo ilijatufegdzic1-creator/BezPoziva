@@ -61,6 +61,8 @@ export function HomeClient({
   const [loadError, setLoadError] = useState(initialError);
   const [refreshing, setRefreshing] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
+  // 0 until busy slots have been read at least once: the landing page comes
+  // without them, and slots must never be worked out from an empty list.
   const freshAt = useRef(0);
 
   const loadSnapshot = useCallback(async () => {
@@ -68,7 +70,7 @@ export function HomeClient({
     try {
       const next = await getBookingSnapshot();
       setData(next);
-      freshAt.current = Date.now();
+      if (next.availabilityLoaded) freshAt.current = Date.now();
       setLoadError("");
     } catch (error) {
       setLoadError(
@@ -85,7 +87,7 @@ export function HomeClient({
     setRefreshing(true);
     try {
       const next = await getBookingAvailability();
-      setData((current) => ({ ...current, ...next }));
+      setData((current) => ({ ...current, ...next, availabilityLoaded: true }));
       freshAt.current = Date.now();
       setLoadError("");
     } catch (error) {
@@ -103,15 +105,23 @@ export function HomeClient({
   }, [refreshAvailability]);
 
   useEffect(() => {
-    freshAt.current = Date.now();
+    if (snapshot.availabilityLoaded) freshAt.current = Date.now();
     recordVisit();
-    const prefetch = () => void loadBookingFlow().catch(() => {});
+    // Once the page is idle: the booking flow's code, and the busy slots the
+    // landing page came without, so tapping "Rezerviši" waits for neither.
+    const prefetch = () => {
+      void loadBookingFlow().catch(() => {});
+      if (freshAt.current === 0 && !snapshot.bookingPausedMessage) {
+        void refreshAvailability();
+      }
+    };
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(prefetch, { timeout: 3000 });
       return () => window.cancelIdleCallback(id);
     }
     const timer = window.setTimeout(prefetch, 1500);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the snapshot the page was rendered with
   }, []);
 
   useEffect(() => {
@@ -190,7 +200,7 @@ export function HomeClient({
             onVisitDays={() => ensureFresh()}
             onSelectDay={() => ensureFresh()}
             onRefreshSlots={() => refreshAvailability()}
-            refreshing={refreshing}
+            refreshing={refreshing || !data.availabilityLoaded}
             onExit={() => goTo("landing", "back")}
             onOpenOffer={data.isDemo ? openOffer : undefined}
           />

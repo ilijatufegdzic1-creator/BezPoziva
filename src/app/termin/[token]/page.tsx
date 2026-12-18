@@ -1,41 +1,40 @@
 import { preloadSalonFonts } from "@/app/site-fonts";
-import { getManagedAppointment } from "@/app/termin/actions";
 import { ManageAppointmentPage } from "@/app/termin/[token]/manage-page";
 import { fontCssVars } from "@/lib/fonts";
 import {
   appearanceFromRow,
   fetchSiteAppearanceByWorkspace,
 } from "@/lib/site-appearance";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { loadManagedAppointment } from "@/lib/managed-appointment";
 import { themeCssVars } from "@/lib/theme";
 
 type PageProps = {
   params: Promise<{ token: string }>;
 };
 
-const appearanceForManageToken = async (token: string) => {
-  const normalized = token.trim();
-  if (!normalized) return appearanceFromRow(null);
+/**
+ * The appointment and its salon in one lookup: the appearance is read by the
+ * salon id the appointment row carries, from the cached site settings.
+ */
+const loadManagePage = async (token: string) => {
   try {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("appointments")
-      .select("workspace_id")
-      .eq("manage_token", normalized)
-      .maybeSingle();
-    if (error || !data?.workspace_id) return appearanceFromRow(null);
-    return fetchSiteAppearanceByWorkspace(data.workspace_id as string);
-  } catch {
-    return appearanceFromRow(null);
+    const result = await loadManagedAppointment(token);
+    const appearance = result.ok
+      ? await fetchSiteAppearanceByWorkspace(result.workspaceId)
+      : appearanceFromRow(null);
+    return { result, appearance };
+  } catch (error) {
+    console.error("[termin] load", error);
+    return {
+      result: { ok: false as const, error: "Greška pri učitavanju." },
+      appearance: appearanceFromRow(null),
+    };
   }
 };
 
 export default async function ManageTerminPage({ params }: PageProps) {
   const { token } = await params;
-  const [result, appearance] = await Promise.all([
-    getManagedAppointment(token),
-    appearanceForManageToken(token),
-  ]);
+  const { result, appearance } = await loadManagePage(token);
   preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
