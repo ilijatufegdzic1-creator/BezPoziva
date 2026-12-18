@@ -49,8 +49,25 @@ export const hoursInputError = (hours: BusinessHours[]) => {
         !TIME_INPUT_RE.test(item.end) ||
         (item.enabled && item.start >= item.end),
     );
-  return invalid ? "Proverite radno vreme: početak mora biti pre kraja." : null;
+  if (invalid) return "Proverite radno vreme: početak mora biti pre kraja.";
+  const badBreak = hours.some((item) => {
+    const start = item.breakStart ?? "";
+    const end = item.breakEnd ?? "";
+    if (!start && !end) return false;
+    return !TIME_INPUT_RE.test(start) || !TIME_INPUT_RE.test(end) || start >= end;
+  });
+  return badBreak ? "Proverite pauzu: početak mora biti pre kraja." : null;
 };
+
+/** The columns both hours tables share, from one day of the editor. */
+export const hoursRowValues = (item: BusinessHours) => ({
+  day: item.day,
+  enabled: item.enabled,
+  start_time: item.start,
+  end_time: item.end,
+  break_start: item.breakStart || null,
+  break_end: item.breakEnd || null,
+});
 
 export const getEmployees = async (workspaceId: string) => {
   const supabase = createAdminClient();
@@ -155,7 +172,7 @@ export const readSalonHours = async (workspaceId: string) => {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("salon_hours")
-    .select("day, enabled, start_time, end_time")
+    .select("day, enabled, start_time, end_time, break_start, break_end")
     .eq("workspace_id", workspaceId);
   if (error) throw new Error(error.message);
   return hoursFromRows(data ?? []);
@@ -179,11 +196,11 @@ export const readStaffSchedule = async (
   ] = await Promise.all([
     supabase
       .from("employees")
-      .select("id, employee_hours(employee_id, day, enabled, start_time, end_time)")
+      .select("id, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end)")
       .eq("workspace_id", workspaceId),
     supabase
       .from("salon_hours")
-      .select("day, enabled, start_time, end_time")
+      .select("day, enabled, start_time, end_time, break_start, break_end")
       .eq("workspace_id", workspaceId),
     supabase
       .from("salon_closed_days")

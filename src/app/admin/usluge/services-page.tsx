@@ -137,9 +137,9 @@ export function ServicesPage({
     <AdminPageFrame>
       <PendingLink
         href="/admin/podesavanja"
-        className="mb-4 inline-block rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
+        className="mb-3 inline-block text-sm text-muted transition hover:text-accent-text"
       >
-        Nazad
+        ‹ Podešavanja
       </PendingLink>
       <h1 className="mb-6 text-2xl font-semibold md:text-3xl">Usluge</h1>
       <div className="grid gap-10">

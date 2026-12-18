@@ -23,10 +23,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { telegramConnectUrl } from "@/lib/telegram-bot";
 import { getSiteWorkspace } from "@/lib/tenant";
 import {
-  getEmployees,
   hoursInputError,
+  hoursRowValues,
   readClosedDays,
-  readSalonHours,
   readSiteAppearance,
 } from "@/lib/admin/catalog";
 
@@ -50,25 +49,40 @@ const readSalonAccess = async () => {
   };
 };
 
+/**
+ * The „Podešavanja“ list and its sub-pages: what each row says about itself
+ * (salon name, number of services, colours…) and the values the forms edit.
+ */
 export const getSettingsAdmin = async () => {
-  const { supabase, workspaceId } = await adminScope();
-  const [employees, salonHours, closedDays, settings, access] = await Promise.all([
-    getEmployees(workspaceId),
-    readSalonHours(workspaceId),
-    readClosedDays(workspaceId),
-    supabase
-      .from("site_settings")
-      .select("salon_name, contact_phone, contact_email, address, client_reminder")
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
-    readSalonAccess(),
-  ]);
+  const { supabase, workspaceId, isOwner, isDemo } = await adminScope();
+  const [settings, access, services, categories, aboutImages] =
+    await Promise.all([
+      supabase
+        .from("site_settings")
+        .select(
+          "salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible",
+        )
+        .eq("workspace_id", workspaceId)
+        .maybeSingle(),
+      readSalonAccess(),
+      supabase
+        .from("services")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId),
+      supabase
+        .from("service_categories")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId),
+      supabase
+        .from("site_about_images")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId),
+    ]);
   if (settings.error) throw new Error(settings.error.message);
   return {
     access,
-    employees,
-    salonHours,
-    closedDays,
+    isOwner,
+    isDemo,
     contact: {
       salonName: settings.data?.salon_name?.trim() ?? "",
       contactPhone: settings.data?.contact_phone?.trim() ?? "",
@@ -76,6 +90,14 @@ export const getSettingsAdmin = async () => {
       address: settings.data?.address?.trim() ?? "",
     },
     clientReminder: parseClientReminder(settings.data?.client_reminder),
+    summary: {
+      services: services.count ?? 0,
+      categories: categories.count ?? 0,
+      background: (settings.data?.background as string | null) ?? "",
+      accent: (settings.data?.accent as string | null) ?? "",
+      aboutVisible: settings.data?.about_visible !== false,
+      aboutImages: aboutImages.count ?? 0,
+    },
   };
 };
 export type SettingsAdminData = Awaited<ReturnType<typeof getSettingsAdmin>>;
@@ -135,10 +157,7 @@ export const updateSalonHours = async (hours: BusinessHours[]) => {
   const { error } = await supabase.from("salon_hours").upsert(
     hours.map((item) => ({
       workspace_id: workspaceId,
-      day: item.day,
-      enabled: item.enabled,
-      start_time: item.start,
-      end_time: item.end,
+      ...hoursRowValues(item),
     })),
     { onConflict: "workspace_id,day" },
   );

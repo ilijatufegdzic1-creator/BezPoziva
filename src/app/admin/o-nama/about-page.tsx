@@ -13,6 +13,7 @@ import {
 } from "@/app/admin/actions/about";
 import { AccentSwitch } from "@/components/AccentSwitch";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
+import { PendingLink } from "@/components/PendingLink";
 import { SaveButton } from "@/components/SaveButton";
 import {
   MAX_ABOUT_BIO,
@@ -176,10 +177,17 @@ export function AboutAdminPage({
   const employees = data?.employees ?? [];
 
   return (
-    <AdminPageFrame
-      title="O nama"
-      subtitle="Slike lokala, tekst i tim za klijentsku stranicu."
-    >
+    <AdminPageFrame>
+      <PendingLink
+        href="/admin/podesavanja"
+        className="mb-3 inline-block text-sm text-muted transition hover:text-accent-text"
+      >
+        ‹ Podešavanja
+      </PendingLink>
+      <h1 className="text-2xl font-semibold md:text-3xl">O nama</h1>
+      <p className="mt-2 mb-6 text-sm text-muted">
+        Slike lokala, tekst i tim za klijentsku stranicu.
+      </p>
       {message ? (
         <p className="mb-4 rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
           {message}
@@ -311,7 +319,7 @@ export function AboutAdminPage({
             <div>
               <h2 className="text-xl font-semibold">Zaposleni</h2>
               <p className="mt-1 text-sm text-muted">
-                Fotografija i tekst za javnu stranicu. Imena menjate u Podešavanjima.
+                Fotografija i tekst za javnu stranicu. Imena menjate na stranici Zaposleni.
               </p>
             </div>
             <button

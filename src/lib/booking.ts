@@ -88,13 +88,36 @@ export type BusyInterval = {
   status: AppointmentStatus;
 };
 
+export type DayBreak = { start: string; end: string };
+
 export type BusinessHours = {
   day: number;
   label: string;
   enabled: boolean;
   start: string;
   end: string;
+  /** Pause inside the working day ("13:00"); both empty when there is none. */
+  breakStart?: string;
+  breakEnd?: string;
+  /** The salon's own pause, which holds for every employee; set by clampHoursToSalon. */
+  salonBreak?: DayBreak;
 };
+
+const validBreak = (start?: string, end?: string): DayBreak | null =>
+  start && end && start < end ? { start, end } : null;
+
+/** The day's own pause, or null when none is set. */
+export const ownBreak = (hours: BusinessHours) =>
+  validBreak(hours.breakStart, hours.breakEnd);
+
+/** Every pause nothing can be booked into on that day: the day's own and the salon's. */
+export const dayBreaks = (hours: BusinessHours): DayBreak[] =>
+  [ownBreak(hours), hours.salonBreak ?? null].filter(
+    (item): item is DayBreak => item !== null,
+  );
+
+export const HOURS_COLUMNS =
+  "day, enabled, start_time, end_time, break_start, break_end";
 
 export type Employee = {
   id: string;
@@ -743,14 +766,16 @@ export const servicesForStaffChoice = (
   return services.filter((item) => employee.serviceIds.includes(item.id));
 };
 
-export const hoursFromRows = (
-  hoursRows: Array<{
-    day: number;
-    enabled: boolean;
-    start_time: string;
-    end_time: string;
-  }>,
-): BusinessHours[] =>
+export type HoursRow = {
+  day: number;
+  enabled: boolean;
+  start_time: string;
+  end_time: string;
+  break_start?: string | null;
+  break_end?: string | null;
+};
+
+export const hoursFromRows = (hoursRows: HoursRow[]): BusinessHours[] =>
   INITIAL_HOURS.map((template) => {
     const row = hoursRows.find((item) => item.day === template.day);
     return {
@@ -758,39 +783,20 @@ export const hoursFromRows = (
       enabled: row?.enabled ?? template.enabled,
       start: row ? toTimeInput(row.start_time) : template.start,
       end: row ? toTimeInput(row.end_time) : template.end,
+      breakStart: row?.break_start ? toTimeInput(row.break_start) : "",
+      breakEnd: row?.break_end ? toTimeInput(row.break_end) : "",
     };
   });
 
 export const hoursForEmployee = (
-  hoursRows: Array<{
-    employee_id: string;
-    day: number;
-    enabled: boolean;
-    start_time: string;
-    end_time: string;
-  }>,
+  hoursRows: Array<HoursRow & { employee_id: string }>,
   employeeId: string,
 ): BusinessHours[] =>
-  hoursFromRows(
-    hoursRows
-      .filter((item) => item.employee_id === employeeId)
-      .map(({ day, enabled, start_time, end_time }) => ({
-        day,
-        enabled,
-        start_time,
-        end_time,
-      })),
-  );
+  hoursFromRows(hoursRows.filter((item) => item.employee_id === employeeId));
 
 /** Salon hours cap booking only once the salon has saved its own schedule. */
-export const bookableSalonHours = (
-  rows: Array<{
-    day: number;
-    enabled: boolean;
-    start_time: string;
-    end_time: string;
-  }>,
-): BusinessHours[] => (rows.length > 0 ? hoursFromRows(rows) : []);
+export const bookableSalonHours = (rows: HoursRow[]): BusinessHours[] =>
+  rows.length > 0 ? hoursFromRows(rows) : [];
 
 export const clampHoursToSalon = (
   hours: BusinessHours[],
@@ -802,7 +808,11 @@ export const clampHoursToSalon = (
     if (!salon.enabled) return { ...item, enabled: false };
     const start = item.start > salon.start ? item.start : salon.start;
     const end = item.end < salon.end ? item.end : salon.end;
-    return start < end ? { ...item, start, end } : { ...item, enabled: false };
+    if (start >= end) return { ...item, enabled: false };
+    const salonBreak = ownBreak(salon);
+    return salonBreak
+      ? { ...item, start, end, salonBreak }
+      : { ...item, start, end };
   });
 
 const intervalOverlaps = (item: BusyInterval, start: Date, end: Date) => {
@@ -823,7 +833,12 @@ export const employeeCanTake = (
   if (!hours?.enabled) return false;
   const open = toDateTime(date, hours.start);
   const close = toDateTime(date, hours.end);
-  return start >= open && end <= close;
+  if (start < open || end > close) return false;
+  return dayBreaks(hours).every(
+    (pause) =>
+      start >= toDateTime(date, pause.end) ||
+      end <= toDateTime(date, pause.start),
+  );
 };
 
 export const hasCapacity = ({

@@ -6,9 +6,13 @@ import { ButtonSpinner } from "@/components/BusyButton";
 import {
   ADMIN_CLIENT_VIEW_LINK,
   ADMIN_NAV_GROUPS,
+  ADMIN_PENDING_HREF,
   ADMIN_WANT_SITE_LABEL,
+  EMPTY_ADMIN_NAV_STATUS,
+  adminNavStatusLabel,
   isAdminNavActive,
   type AdminNavItem,
+  type AdminNavStatus,
 } from "@/lib/admin-nav";
 import { logoutAdmin } from "@/app/admin/actions/session";
 import { MARKETING_CONTACT_URL } from "@/lib/marketing";
@@ -28,17 +32,22 @@ function NavGroup({
   pathname,
   hash,
   pendingCount,
+  navStatus,
 }: {
   items: AdminNavItem[];
   pathname: string;
   hash: string;
   pendingCount: number;
+  navStatus: AdminNavStatus;
 }) {
   return (
     <div className="grid gap-0.5">
       {items.map((item) => {
         const showBadge =
-          item.href === "/admin/rezervacije" && pendingCount > 0;
+          item.href === ADMIN_PENDING_HREF && pendingCount > 0;
+        // Today's hours are too long for this column; only the promotion shows.
+        const status = adminNavStatusLabel(item, navStatus);
+        const statusPill = status?.tone === "on" ? status.text : null;
         return (
           <PendingLink
             key={item.href}
@@ -53,6 +62,11 @@ function NavGroup({
                   className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent"
                 />
               ) : null}
+              {statusPill ? (
+                <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-on-accent">
+                  {statusPill}
+                </span>
+              ) : null}
             </span>
           </PendingLink>
         );
@@ -63,9 +77,11 @@ function NavGroup({
 
 export function AdminSidebar({
   pendingCount = 0,
+  navStatus = EMPTY_ADMIN_NAV_STATUS,
   isDemo = false,
 }: {
   pendingCount?: number;
+  navStatus?: AdminNavStatus;
   isDemo?: boolean;
 }) {
   const pathname = usePathname();
@@ -101,14 +117,19 @@ export function AdminSidebar({
         <p className="px-3 pt-0.5 font-display text-sm tracking-[0.18em] text-muted">
           Admin stranica
         </p>
-        {ADMIN_NAV_GROUPS.map((group) => (
-          <NavGroup
+        {ADMIN_NAV_GROUPS.map((group, index) => (
+          <div
             key={group.id}
-            items={group.items}
-            pathname={pathname}
-            hash={hash}
-            pendingCount={pendingCount}
-          />
+            className={index > 0 ? "border-t border-accent-muted/20 pt-3" : ""}
+          >
+            <NavGroup
+              items={group.items}
+              pathname={pathname}
+              hash={hash}
+              pendingCount={pendingCount}
+              navStatus={navStatus}
+            />
+          </div>
         ))}
         <div className="flex flex-col items-start gap-2.5 border-t border-accent-muted/20 pt-3">
           <PendingLink

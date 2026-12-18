@@ -7,7 +7,7 @@ import {
   type EmployeeHoursData,
 } from "@/app/admin/actions/employees";
 import { AccentSwitch } from "@/components/AccentSwitch";
-import { AdminHoursEditor } from "@/components/AdminHoursEditor";
+import { HoursDayRows, useSavedHours } from "@/components/HoursDayRows";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
@@ -30,7 +30,13 @@ export function EmployeeHoursPage({
   loadError?: string;
 }) {
   const [name] = useState(initial?.name ?? "");
-  const [hours, setHours] = useState<BusinessHours[]>(initial?.hours ?? []);
+  const {
+    hours,
+    change: changeHours,
+    error: hoursError,
+  } = useSavedHours(initial?.hours ?? [], (next) =>
+    updateEmployeeHours(employeeId, next),
+  );
   const [salonHours] = useState<BusinessHours[]>(initial?.salonHours ?? []);
   const [services] = useState<Service[]>(initial?.services ?? []);
   const [serviceIds, setServiceIds] = useState<string[]>(
@@ -39,25 +45,6 @@ export function EmployeeHoursPage({
   const [message, setMessage] = useState(loadError);
   const [missing] = useState(initial === null && !loadError);
   const loadFailed = initial == null && Boolean(loadError);
-
-  const updateDay = async (
-    day: number,
-    key: "enabled" | "start" | "end",
-    value: boolean | string,
-  ) => {
-    const previous = hours;
-    const next = hours.map((item) =>
-      item.day === day ? { ...item, [key]: value } : item,
-    );
-    setHours(next);
-    const result = await updateEmployeeHours(employeeId, next);
-    if (!result.ok) {
-      setHours(previous);
-      setMessage(result.error);
-      return;
-    }
-    setMessage("");
-  };
 
   const toggleService = async (serviceId: string, enabled: boolean) => {
     const previous = serviceIds;
@@ -80,7 +67,7 @@ export function EmployeeHoursPage({
       <AdminPageFrame title="Zaposleni">
         <p className="text-sm text-muted">Zaposleni nije pronađen.</p>
         <PendingLink
-          href="/admin/podesavanja"
+          href={`/admin/zaposleni/${employeeId}`}
           className="mt-4 inline-block rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
         >
           Nazad
@@ -92,14 +79,15 @@ export function EmployeeHoursPage({
   return (
     <AdminPageFrame title={name || "Zaposleni"}>
       <PendingLink
-        href="/admin/podesavanja"
+        href={`/admin/zaposleni/${employeeId}`}
         className="mb-4 inline-block rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
       >
         Nazad
       </PendingLink>
 
+      <div className="max-w-2xl">
         <div>
-          <h2 className="mb-3 text-lg font-semibold">Radno vreme lokala</h2>
+          <h2 className="mb-3 text-lg font-semibold">Radno vreme salona</h2>
           <div className="rounded-xl border bg-surface border-accent-muted/20 p-4">
             {loadFailed ? (
               <p className="text-sm text-danger">{message}</p>
@@ -112,20 +100,36 @@ export function EmployeeHoursPage({
         </div>
 
         <div className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold">Sati zaposlenog</h2>
+          <h2 className="mb-1 text-lg font-semibold">Radno vreme zaposlenog</h2>
+          <p className="mb-3 text-sm text-muted">
+            Van radnog vremena salona niko ne prima termine, šta god ovde pisalo.
+          </p>
           {loadFailed ? (
             <p className="text-sm text-danger">{message}</p>
           ) : hours.length > 0 ? (
-            <AdminHoursEditor
-              hours={hours}
-              onChange={(day, key, value) => void updateDay(day, key, value)}
-            />
+            <>
+              <HoursDayRows
+                hours={hours}
+                offLabel="Ne radi"
+                pauseHint="Svakog radnog dana, pored pauze salona ako je ima. U pauzi niko ne može da zakaže kod ove osobe; termini koji su već upisani ostaju."
+                onChange={(next) => void changeHours(next)}
+              />
+              {hoursError ? (
+                <p role="alert" className="mt-3 text-sm text-danger">
+                  {hoursError}
+                </p>
+              ) : (
+                <p className="mt-3 text-xs text-muted">
+                  Svaka izmena se čuva odmah.
+                </p>
+              )}
+            </>
           ) : (
             <AdminSkeleton rows={4} />
           )}
         </div>
 
-        <div className="mt-10">
+        <div id="usluge" className="mt-10 scroll-mt-6">
           <h2 className="mb-3 text-lg font-semibold">Usluge</h2>
           {services.length === 0 ? (
             <p className="rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm text-muted">
@@ -145,6 +149,7 @@ export function EmployeeHoursPage({
             {message}
           </p>
         ) : null}
+      </div>
     </AdminPageFrame>
   );
 }

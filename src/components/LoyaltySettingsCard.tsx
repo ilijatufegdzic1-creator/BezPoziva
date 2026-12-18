@@ -155,6 +155,12 @@ export function LoyaltySettingsCard({
               ))}
             </div>
           ) : null}
+          {!enabled ? (
+            <p className="mt-1 text-sm text-muted">
+              Isključen. Kad ga uključite, klijent posle određenog broja
+              dolazaka dobija nagradu koju sami odredite.
+            </p>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {active ? (

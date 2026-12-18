@@ -81,7 +81,7 @@ const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
           .order("created_at"),
         client
           .from("salon_hours")
-          .select("day, enabled, start_time, end_time")
+          .select("day, enabled, start_time, end_time, break_start, break_end")
           .eq("workspace_id", workspaceId),
       ]);
       const failed = settingsError ?? imagesError ?? employeesError ?? hoursError;

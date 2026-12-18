@@ -30,7 +30,7 @@ import {
 } from "@/lib/theme";
 
 export const SITE_SETTINGS_PUBLIC_COLUMNS =
-  "background, accent, hero_path, heading_font, body_font, promo_path, promo_text, promo_expires_on, contact_phone, address, salon_name, allow_multi_service, about_visible, updated_at";
+  "background, accent, hero_path, heading_font, body_font, promo_path, promo_text, promo_expires_on, promo_paused, contact_phone, address, salon_name, allow_multi_service, about_visible, updated_at";
 
 export const SITE_SETTINGS_ADMIN_COLUMNS = `${SITE_SETTINGS_PUBLIC_COLUMNS}, contact_email`;
 
@@ -46,7 +46,10 @@ export type SiteAppearance = {
   promoText: string;
   promoDeals: PromoDeal[];
   promoExpiresOn: string | null;
+  /** Clients see it now: it has content, is not past its date and is not paused. */
   promoActive: boolean;
+  /** The owner switched it off; it stays saved. */
+  promoPaused: boolean;
   hasPromo: boolean;
   contactPhone: string;
   address: string;
@@ -67,6 +70,7 @@ export const appearanceFromRow = (
     promo_path?: string | null;
     promo_text?: string | null;
     promo_expires_on?: string | null;
+    promo_paused?: boolean | null;
     contact_phone?: string | null;
     address?: string | null;
     salon_name?: string | null;
@@ -102,7 +106,8 @@ export const appearanceFromRow = (
     promoText,
     promoDeals: deals,
     promoExpiresOn,
-    promoActive: isPromoActive(promo),
+    promoActive: row?.promo_paused !== true && isPromoActive(promo),
+    promoPaused: row?.promo_paused === true,
     hasPromo: hasPromoContent(promo),
     contactPhone: row?.contact_phone?.trim() ?? "",
     address: row?.address?.trim() ?? "",

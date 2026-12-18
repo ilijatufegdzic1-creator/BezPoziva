@@ -273,10 +273,26 @@ export const deletePromo = async () => {
       promo_path: null,
       promo_text: "",
       promo_expires_on: null,
+      promo_paused: false,
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
 
+  if (error) return { ok: false as const, error: error.message };
+  revalidateIfCanonical(isOwner);
+  return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
+};
+
+/** Hides the promotion from clients, or shows it again; nothing is deleted. */
+export const setPromoPaused = async (paused: boolean) => {
+  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({
+      promo_paused: paused === true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
   revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };

@@ -107,3 +107,71 @@ describe("slots & salon hours clamp", () => {
     expect(slots[0]).toBe("10:00");
   });
 });
+
+describe("pauses", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-16T06:00:00+01:00"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const withBreak = (
+    hours: BusinessHours[],
+    breakStart: string,
+    breakEnd: string,
+  ) => hours.map((item) => ({ ...item, breakStart, breakEnd }));
+
+  const slotsFor = (employees: Employee[], duration = 30) =>
+    getAvailableSlots({
+      service: { ...service, duration },
+      date: "2026-03-16",
+      employees,
+      appointments: [],
+      staffId: null,
+    });
+
+  it("offers nothing that starts in or runs into the employee's pause", () => {
+    const hours = withBreak(weekdayHours("09:00", "13:00"), "10:30", "11:30");
+    expect(slotsFor([employee("a", hours)])).toEqual([
+      "09:00",
+      "09:30",
+      "10:00",
+      "11:30",
+      "12:00",
+      "12:30",
+    ]);
+    // An hour-long service cannot start at 10:00: it would end inside the pause.
+    expect(slotsFor([employee("a", hours)], 60)).toEqual([
+      "09:00",
+      "09:30",
+      "11:30",
+      "12:00",
+    ]);
+  });
+
+  it("applies the salon's pause to every employee", () => {
+    const salon = withBreak(weekdayHours("09:00", "12:00"), "10:00", "11:00");
+    const clamped = clampHoursToSalon(weekdayHours("09:00", "12:00"), salon);
+    expect(slotsFor([employee("a", clamped)])).toEqual([
+      "09:00",
+      "09:30",
+      "11:00",
+      "11:30",
+    ]);
+  });
+
+  it("keeps a slot open while another employee is not on pause", () => {
+    const paused = withBreak(weekdayHours("09:00", "11:00"), "09:30", "10:30");
+    expect(
+      slotsFor([employee("a", paused), employee("b", weekdayHours("09:00", "11:00"))]),
+    ).toEqual(["09:00", "09:30", "10:00", "10:30"]);
+  });
+
+  it("ignores a pause whose end is not after its start", () => {
+    const hours = withBreak(weekdayHours("09:00", "10:30"), "10:00", "10:00");
+    expect(slotsFor([employee("a", hours)])).toEqual(["09:00", "09:30", "10:00"]);
+  });
+});

@@ -1,8 +1,6 @@
-import { getSiteAdmin } from "@/app/admin/actions/site";
-import { loadAdminPageData } from "@/lib/load-page-data";
-import { SitePage } from "./site-page";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  const { data, error } = await loadAdminPageData(getSiteAdmin);
-  return <SitePage initial={data} loadError={error} />;
+/** Promotions and appearance each have a page of their own now. */
+export default function Page() {
+  redirect("/admin/promocije");
 }

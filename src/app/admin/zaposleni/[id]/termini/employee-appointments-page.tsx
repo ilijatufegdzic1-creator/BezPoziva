@@ -251,7 +251,7 @@ export function EmployeeAppointmentsPage({
       <AdminPageFrame title="Termini">
         <p className="text-sm text-muted">Zaposleni nije pronađen.</p>
         <PendingLink
-          href="/admin/podesavanja"
+          href="/admin/zaposleni"
           className="mt-4 inline-block rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
         >
           Nazad
@@ -266,7 +266,7 @@ export function EmployeeAppointmentsPage({
       subtitle={name || "Zaposleni"}
     >
       <PendingLink
-        href="/admin/podesavanja"
+        href={`/admin/zaposleni/${employeeId}`}
         className="mb-4 inline-block rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
       >
         Nazad

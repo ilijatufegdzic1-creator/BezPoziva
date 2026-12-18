@@ -291,6 +291,9 @@ function ColumnBody({
         ? [
             shade(grid.start, column.working.start, "before"),
             shade(column.working.end, grid.end, "after"),
+            ...(column.pauses ?? []).map((pause, index) =>
+              shade(pause.start, pause.end, `pause-${index}`),
+            ),
           ]
         : shade(grid.start, grid.end, "all")}
 

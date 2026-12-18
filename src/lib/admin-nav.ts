@@ -2,123 +2,96 @@ export type AdminNavItem = {
   href: string;
   label: string;
   shortLabel?: string;
+  /** One line on what the page holds; shown in the „Više“ sheet. */
+  description?: string;
   match?: (pathname: string) => boolean;
 };
 
-export type AdminNavGroup = {
-  id: "ops" | "content" | "settings";
-  label: string;
-  items: AdminNavItem[];
+/** What the navigation shows next to a link without opening its page. */
+export type AdminNavStatus = {
+  /** "active": clients see it now; "paused": switched off; "expired": past its date. */
+  promo: "active" | "paused" | "expired" | "none";
+  /** Salon hours today, e.g. "Danas 09:00–17:00"; empty when unknown. */
+  todayHours: string;
+};
+
+export const EMPTY_ADMIN_NAV_STATUS: AdminNavStatus = {
+  promo: "none",
+  todayHours: "",
 };
 
 const startsWith =
-  (prefix: string) =>
+  (...prefixes: string[]) =>
   (pathname: string) =>
-    pathname === prefix || pathname.startsWith(`${prefix}/`);
+    prefixes.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
 
 export const ADMIN_HOME_HREF = "/admin";
 
-/** Desktop sidebar + shared IA groups. */
-export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
-  {
-    id: "ops",
-    label: "Operacije",
-    items: [
-      {
-        href: "/admin/termini",
-        label: "Rezervisani termini",
-        shortLabel: "Termini",
-        match: startsWith("/admin/termini"),
-      },
-      {
-        href: "/admin/rezervacije",
-        label: "Čekaju potvrdu",
-        shortLabel: "Čekaju",
-        match: startsWith("/admin/rezervacije"),
-      },
-      {
-        href: "/admin/statistika",
-        label: "Statistika",
-        match: startsWith("/admin/statistika"),
-      },
-      {
-        href: "/admin/klijenti",
-        label: "Klijenti i program lojalnosti",
-        shortLabel: "Klijenti",
-        match: startsWith("/admin/klijenti"),
-      },
-    ],
-  },
-  {
-    id: "content",
-    label: "Sadržaj sajta",
-    items: [
-      {
-        href: "/admin/sajt",
-        label: "Promocije i Izgled",
-        match: startsWith("/admin/sajt"),
-      },
-      {
-        href: "/admin/o-nama",
-        label: "O nama",
-        match: startsWith("/admin/o-nama"),
-      },
-    ],
-  },
-  {
-    id: "settings",
-    label: "Podešavanja",
-    items: [
-      {
-        href: "/admin/podesavanja",
-        label: "Podešavanja",
-        match: startsWith("/admin/podesavanja"),
-      },
-    ],
-  },
-];
+export const ADMIN_PROMO_HREF = "/admin/promocije";
+export const ADMIN_PENDING_HREF = "/admin/rezervacije";
+export const ADMIN_HOURS_HREF = "/admin/radno-vreme";
 
-/** Bottom bar: Termini, Čekaju, Statistika, Klijenti (+ Više button in UI). */
+/** Bottom bar on phones (the „Više“ button follows it) and the sidebar's top. */
 export const ADMIN_BOTTOM_NAV: AdminNavItem[] = [
   {
     href: "/admin/termini",
-    label: "Termini",
+    label: "Rezervisani termini",
+    shortLabel: "Termini",
     match: startsWith("/admin/termini"),
   },
   {
-    href: "/admin/rezervacije",
-    label: "Čekaju",
-    match: startsWith("/admin/rezervacije"),
+    href: ADMIN_PENDING_HREF,
+    label: "Čekaju potvrdu",
+    shortLabel: "Čekaju",
+    match: startsWith(ADMIN_PENDING_HREF),
+  },
+  {
+    href: "/admin/zaposleni",
+    label: "Zaposleni",
+    match: startsWith("/admin/zaposleni"),
+  },
+];
+
+/** The „Više“ sheet on phones and the sidebar's second group. */
+export const ADMIN_MORE_LINKS: AdminNavItem[] = [
+  {
+    href: ADMIN_HOURS_HREF,
+    label: "Radno vreme",
+    description: "Salon, zaposleni, neradni dani",
+    match: startsWith(ADMIN_HOURS_HREF),
+  },
+  {
+    href: ADMIN_PROMO_HREF,
+    label: "Promocije",
+    description: "Ponuda koju klijenti vide na sajtu",
+    match: startsWith(ADMIN_PROMO_HREF),
+  },
+  {
+    href: "/admin/klijenti",
+    label: "Klijenti i lojalnost",
+    description: "Spisak klijenata i nagrade",
+    match: startsWith("/admin/klijenti"),
   },
   {
     href: "/admin/statistika",
     label: "Statistika",
+    description: "Zarada i broj termina",
     match: startsWith("/admin/statistika"),
-  },
-  {
-    href: "/admin/klijenti",
-    label: "Klijenti",
-    match: startsWith("/admin/klijenti"),
-  },
-];
-
-/** Flat list for mobile „Više“ sheet. */
-export const ADMIN_MORE_SHEET_LINKS: AdminNavItem[] = [
-  {
-    href: "/admin/sajt",
-    label: "Promocije i Izgled",
-    match: startsWith("/admin/sajt"),
-  },
-  {
-    href: "/admin/o-nama",
-    label: "O nama",
-    match: startsWith("/admin/o-nama"),
   },
   {
     href: "/admin/podesavanja",
     label: "Podešavanja",
-    match: startsWith("/admin/podesavanja"),
+    description: "Usluge, izgled sajta, kontakt, pristup",
+    match: startsWith("/admin/podesavanja", "/admin/usluge", "/admin/o-nama"),
   },
+];
+
+/** Desktop sidebar: everything is visible, so there is no „Više“ there. */
+export const ADMIN_NAV_GROUPS: { id: string; items: AdminNavItem[] }[] = [
+  { id: "daily", items: ADMIN_BOTTOM_NAV },
+  { id: "more", items: ADMIN_MORE_LINKS },
 ];
 
 /** Public salon site — sidebar + Više sheet CTA. */
@@ -130,28 +103,22 @@ export const ADMIN_CLIENT_VIEW_LINK: AdminNavItem = {
 
 export const ADMIN_WANT_SITE_LABEL = "Želim ovakav sajt";
 
-export function adminPageTitle(pathname: string): string {
-  if (pathname.startsWith("/admin/zaposleni/") && pathname.includes("/radno-vreme")) {
-    return "Radno vreme";
+/** Short state shown at the right of a navigation row; null when there is none. */
+export const adminNavStatusLabel = (
+  item: AdminNavItem,
+  status: AdminNavStatus,
+): { text: string; tone: "on" | "quiet" } | null => {
+  if (item.href === ADMIN_PROMO_HREF) {
+    if (status.promo === "active") return { text: "Aktivna", tone: "on" };
+    if (status.promo === "paused") return { text: "Isključena", tone: "quiet" };
+    if (status.promo === "expired") return { text: "Istekla", tone: "quiet" };
+    return null;
   }
-  if (pathname.startsWith("/admin/zaposleni/") && pathname.includes("/termini")) {
-    return "Termini zaposlenog";
+  if (item.href === ADMIN_HOURS_HREF && status.todayHours) {
+    return { text: status.todayHours, tone: "quiet" };
   }
-  if (pathname.startsWith("/admin/usluge")) {
-    return "Usluge";
-  }
-  for (const group of ADMIN_NAV_GROUPS) {
-    for (const item of group.items) {
-      if (!item.href.includes("#") && item.match?.(pathname)) {
-        return item.shortLabel ?? item.label;
-      }
-    }
-  }
-  if (pathname === "/admin" || pathname.startsWith("/admin")) {
-    return "Admin";
-  }
-  return "Admin";
-}
+  return null;
+};
 
 export function isAdminNavActive(
   item: AdminNavItem,

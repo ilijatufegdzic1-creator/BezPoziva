@@ -12,6 +12,7 @@ import {
   formatTime,
   toDateKey,
   weekdayInSalon,
+  dayBreaks,
 } from "@/lib/booking";
 import {
   type StaffSchedule,
@@ -71,6 +72,18 @@ const workingRange = (schedule: StaffSchedule, staffId: string, dateKey: string)
   const start = timeToMinutes(day.start);
   const end = timeToMinutes(day.end);
   return start < end ? { start, end } : null;
+};
+
+/** The employee's pauses that day (own and the salon's), in minutes. */
+const pauseRanges = (schedule: StaffSchedule, staffId: string, dateKey: string) => {
+  const day = schedule.hoursByEmployee[staffId]?.find(
+    (item) => item.day === weekdayInSalon(dateKey),
+  );
+  if (!day?.enabled) return [];
+  return dayBreaks(day).map((pause) => ({
+    start: timeToMinutes(pause.start),
+    end: timeToMinutes(pause.end),
+  }));
 };
 
 /** An appointment's minutes on `dateKey` (salon time), or null on another day. */
@@ -271,7 +284,8 @@ export function AdminNewAppointmentDialog({
       .filter((item): item is { start: number; end: number } => Boolean(item));
     // On today the list starts at the next five minutes.
     const from = nowMinutes === null ? 0 : Math.ceil(nowMinutes / 5) * 5;
-    return { working, gaps: freeStretches(working, booked, from) };
+    const pauses = pauseRanges(schedule, staffId, date);
+    return { working, gaps: freeStretches(working, [...booked, ...pauses], from) };
   }, [appointments, closed, date, nowMinutes, schedule, staffId]);
 
   // The same checks the server makes, against what the calendar holds.
@@ -286,6 +300,13 @@ export function AdminNewAppointmentDialog({
       parts.push(
         `Van radnog vremena (${minutesToTime(working.start)}–${minutesToTime(working.end)}).`,
       );
+    }
+    for (const pause of pauseRanges(schedule, staffId, date)) {
+      if (start < pause.end && end > pause.start) {
+        parts.push(
+          `U pauzi (${minutesToTime(pause.start)}–${minutesToTime(pause.end)}).`,
+        );
+      }
     }
     const clashes = appointments
       .filter(

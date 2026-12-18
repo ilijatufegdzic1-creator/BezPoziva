@@ -2,6 +2,7 @@
 
 import {
   type BusinessHours,
+  SALON_TIME_ZONE,
   addCalendarDays,
   formatDayLabel,
   formatPrice,
@@ -17,6 +18,17 @@ import {
   readClosedDays,
   readSalonHours,
 } from "@/lib/admin/catalog";
+import {
+  type StatsHour,
+  type StatsHourWindow,
+  type StatsWeekday,
+  hourCells,
+  hourWindows,
+  shortRangeLabel,
+  weekdayAverages,
+  workingHourSpan,
+} from "@/lib/stats-insights";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 
 export type StatsRange = "7" | "30" | "all";
 
@@ -48,13 +60,25 @@ export type WeekStatBreakdown = {
   avgEarningsLabel: string;
   showedUp: number;
   noShow: number;
+  /** Earnings as numbers, per currency: what the bars are sized by. */
+  rsd: number;
+  eur: number;
 };
 
 export type WeekStats = {
   rangeLabel: string;
   earliestDate: string;
+  /** First and last day of the period (date keys) and its length in days. */
+  from: string;
+  to: string;
+  daySpan: number;
+  /** Days in the period on which the salon was open; never below 1. */
+  workingDays: number;
   days: WeekStatDay[];
   totalReservations: number;
+  /** Earnings of the period as numbers, per currency. */
+  totalRsd: number;
+  totalEur: number;
   totalEarningsLabel: string;
   avgReservationsLabel: string;
   avgEarningsLabel: string;
@@ -63,6 +87,42 @@ export type WeekStats = {
   topService: { name: string; count: number; earningsLabel: string } | null;
   byService: WeekStatBreakdown[];
   byEmployee: WeekStatBreakdown[] | null;
+  /**
+   * Average reservations per weekday, Monday first. Null when the period is
+   * longer than 90 days: its rows are weekly, and getStatsInsights returns
+   * the weekdays instead.
+   */
+  weekdays: StatsWeekday[] | null;
+};
+
+/** The period of the same length right before the one on screen. */
+export type StatsPreviousPeriod = {
+  from: string;
+  to: string;
+  /** "20. okt – 18. nov" */
+  rangeLabel: string;
+  reservations: number;
+  rsd: number;
+  eur: number;
+  earningsLabel: string;
+  workingDays: number;
+  /** reservations / workingDays */
+  avgReservations: number;
+  avgReservationsLabel: string;
+  showedUp: number;
+  noShow: number;
+};
+
+/** What the lower half of the statistics page shows. */
+export type StatsInsights = {
+  /** Set only when WeekStats.weekdays is null (periods over 90 days). */
+  weekdays: StatsWeekday[] | null;
+  /** One cell per working hour, with the reservations that start in it. */
+  hours: StatsHour[];
+  busiestHours: StatsHourWindow | null;
+  quietestHours: StatsHourWindow | null;
+  /** Null for "Od početka" and for a single day: nothing comes before them. */
+  previous: StatsPreviousPeriod | null;
 };
 
 const formatAvgCount = (value: number) =>
@@ -249,31 +309,111 @@ export const listAdminEmployees = async () => {
   return employees.map(({ id, name }) => ({ id, name }));
 };
 
-export const getWeekStats = async (
+/** Who is asking, and for which days. */
+const resolveStatsRequest = async (
   input: WeekStatsInput,
-): Promise<WeekStats> => {
+  { readEarliest }: { readEarliest: boolean },
+) => {
   const { supabase, workspaceId, remapEmployee } = await adminScope();
   const today = todayInSalon();
-  const earliestPromise = fetchEarliestAppointmentDate(
-    supabase,
-    workspaceId,
-    today,
-  );
   // Only "all" and salon-wide custom periods are bounded by the first
   // appointment; 7/30-day and single-day windows can query right away.
   const windowNeedsEarliest =
     ("range" in input && input.range === "all") ||
     ("from" in input && !input.employeeId);
+  const earliestPromise =
+    readEarliest || windowNeedsEarliest
+      ? fetchEarliestAppointmentDate(supabase, workspaceId, today)
+      : Promise.resolve(today);
   const { from, to, daySpan } = resolveStatsWindow(
     input,
     today,
     windowNeedsEarliest ? await earliestPromise : today,
   );
-  const weekly = daySpan > 90;
+  return {
+    supabase,
+    workspaceId,
+    today,
+    earliestPromise,
+    from,
+    to,
+    daySpan,
+    /** Periods over 90 days are charted by week. */
+    weekly: daySpan > 90,
+    staffFilter: input.employeeId ? remapEmployee(input.employeeId) : null,
+  };
+};
+
+const reservationsByDate = (days: StatsRpcDay[]) =>
+  new Map(
+    days.map((day) => [
+      String(day.date).slice(0, 10),
+      asNumber(day.reservations),
+    ]),
+  );
+
+const hourInSalon = new Intl.DateTimeFormat("en-GB", {
+  timeZone: SALON_TIME_ZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Reservations per hour of the day they start in. Counts what
+ * workspace_week_stats counts as a reservation: every appointment in the
+ * period that is not cancelled.
+ */
+const countByStartHour = async (
+  supabase: Awaited<ReturnType<typeof adminScope>>["supabase"],
+  workspaceId: string,
+  from: string,
+  to: string,
+  staffFilter: string | null,
+) => {
+  const startAt = toDateTime(from, "00:00").toISOString();
+  const endAt = toDateTime(addCalendarDays(to, 1), "00:00").toISOString();
+  const rows = await fetchAllPages<{ start_time: string }>(
+    (pageFrom, pageTo) => {
+      let query = supabase
+        .from("appointments")
+        .select("start_time")
+        .eq("workspace_id", workspaceId)
+        .neq("status", "cancelled")
+        .gte("start_time", startAt)
+        .lt("start_time", endAt);
+      if (staffFilter) query = query.eq("staff_id", staffFilter);
+      return query
+        .order("start_time", { ascending: true })
+        .order("id", { ascending: true })
+        .range(pageFrom, pageTo);
+    },
+  );
+  const counts = new Map<number, number>();
+  for (const row of rows) {
+    const at = new Date(row.start_time);
+    if (Number.isNaN(at.getTime())) continue;
+    const hour = Number(hourInSalon.format(at)) % 24;
+    if (!Number.isInteger(hour)) continue;
+    counts.set(hour, (counts.get(hour) ?? 0) + 1);
+  }
+  return counts;
+};
+
+export const getWeekStats = async (
+  input: WeekStatsInput,
+): Promise<WeekStats> => {
+  const {
+    supabase,
+    workspaceId,
+    today,
+    earliestPromise,
+    from,
+    to,
+    daySpan,
+    weekly,
+    staffFilter,
+  } = await resolveStatsRequest(input, { readEarliest: true });
   const bucketKeys = statsBuckets(from, to, weekly);
-  const staffFilter = input.employeeId
-    ? remapEmployee(input.employeeId)
-    : null;
   const [earliestDate, rpc, services, employees, salonHours, closedDays] =
     await Promise.all([
       earliestPromise,
@@ -346,6 +486,8 @@ export const getWeekStats = async (
       avgEarningsLabel: moneyLabel(rsd / workingDayCount, eur / workingDayCount),
       showedUp: asNumber(row?.showed_up),
       noShow: asNumber(row?.no_show),
+      rsd,
+      eur,
     };
   };
   const catalogIds = new Set(services.map((service) => service.id));
@@ -387,8 +529,14 @@ export const getWeekStats = async (
         ? formatDayLabel(from).date
         : `${formatDayLabel(from).date} – ${formatDayLabel(to).date}`,
     earliestDate,
+    from,
+    to,
+    daySpan,
+    workingDays: workingDayCount,
     days,
     totalReservations,
+    totalRsd,
+    totalEur,
     totalEarningsLabel: moneyLabel(totalRsd, totalEur),
     avgReservationsLabel: formatAvgCount(totalReservations / workingDayCount),
     avgEarningsLabel: moneyLabel(
@@ -406,7 +554,108 @@ export const getWeekStats = async (
       : null,
     byService,
     byEmployee,
+    weekdays: weekly
+      ? null
+      : weekdayAverages(
+          reservationsByDate(payload.days),
+          from,
+          to,
+          salonHours,
+          closedDays,
+        ),
   };
 };
 
+/**
+ * The slower numbers of the statistics page, asked for apart from
+ * getWeekStats so the tiles and the trend do not wait for them: busy hours,
+ * the weekdays of a long period and the period right before this one.
+ */
+export const getStatsInsights = async (
+  input: WeekStatsInput,
+): Promise<StatsInsights> => {
+  const { supabase, workspaceId, from, to, daySpan, weekly, staffFilter } =
+    await resolveStatsRequest(input, { readEarliest: false });
+  const hasPrevious =
+    !("day" in input) && !("range" in input && input.range === "all");
+  const previousTo = addCalendarDays(from, -1);
+  const previousFrom = addCalendarDays(from, -daySpan);
+  const statsRpc = (rangeFrom: string, rangeTo: string, byWeek: boolean) =>
+    supabase.rpc("workspace_week_stats", {
+      p_workspace_id: workspaceId,
+      p_from: rangeFrom,
+      p_to: rangeTo,
+      p_staff_id: staffFilter,
+      p_weekly: byWeek,
+    });
+  const [hourCounts, salonHours, closedDays, dailyRpc, previousRpc] =
+    await Promise.all([
+      countByStartHour(supabase, workspaceId, from, to, staffFilter),
+      readSalonHours(workspaceId),
+      readClosedDays(workspaceId),
+      // getWeekStats asked for this period by week, so the weekdays need the
+      // same numbers by day.
+      weekly ? statsRpc(from, to, false) : null,
+      hasPrevious ? statsRpc(previousFrom, previousTo, weekly) : null,
+    ]);
+  if (dailyRpc?.error) throw new Error(dailyRpc.error.message);
+  if (previousRpc?.error) throw new Error(previousRpc.error.message);
+
+  const hours = hourCells(hourCounts, workingHourSpan(salonHours));
+  const { busiest, quietest } = hourWindows(hours);
+
+  let previous: StatsPreviousPeriod | null = null;
+  if (previousRpc) {
+    const payload = readStatsRpc(previousRpc.data);
+    const reservations = payload.days.reduce(
+      (sum, day) => sum + asNumber(day.reservations),
+      0,
+    );
+    const rsd = payload.services.reduce(
+      (sum, item) => sum + asNumber(item.rsd),
+      0,
+    );
+    const eur = payload.services.reduce(
+      (sum, item) => sum + asNumber(item.eur),
+      0,
+    );
+    const workingDays = countWorkingDays(
+      previousFrom,
+      previousTo,
+      salonHours,
+      closedDays,
+    );
+    const avgReservations = reservations / workingDays;
+    previous = {
+      from: previousFrom,
+      to: previousTo,
+      rangeLabel: shortRangeLabel(previousFrom, previousTo),
+      reservations,
+      rsd,
+      eur,
+      earningsLabel: moneyLabel(rsd, eur),
+      workingDays,
+      avgReservations,
+      avgReservationsLabel: formatAvgCount(avgReservations),
+      showedUp: payload.showed_up,
+      noShow: payload.no_show,
+    };
+  }
+
+  return {
+    weekdays: dailyRpc
+      ? weekdayAverages(
+          reservationsByDate(readStatsRpc(dailyRpc.data).days),
+          from,
+          to,
+          salonHours,
+          closedDays,
+        )
+      : null,
+    hours,
+    busiestHours: busiest,
+    quietestHours: quietest,
+    previous,
+  };
+};
 

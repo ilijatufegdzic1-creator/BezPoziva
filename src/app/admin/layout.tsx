@@ -4,6 +4,7 @@ import { preloadSalonFonts } from "@/app/site-fonts";
 import { AdminPageTransition } from "@/components/AdminPageTransition";
 import { AdminShell } from "@/components/AdminShell";
 import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
+import { getAdminNavStatus } from "@/app/admin/actions/nav";
 import { getAdminSession } from "@/app/admin/actions/session";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 import { fontCssVars } from "@/lib/fonts";
@@ -29,6 +30,7 @@ export default async function AdminLayout({
     getAdminSession(),
     getAdminNavPendingCount(),
   ]);
+  const navStatus = session.authenticated ? await getAdminNavStatus() : null;
   preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
@@ -43,7 +45,11 @@ export default async function AdminLayout({
       }}
     >
       {session.authenticated ? (
-        <AdminShell pendingCount={pendingCount} isDemo={session.isDemo}>
+        <AdminShell
+          pendingCount={pendingCount}
+          navStatus={navStatus ?? undefined}
+          isDemo={session.isDemo}
+        >
           <AdminPageTransition>{children}</AdminPageTransition>
         </AdminShell>
       ) : (

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import {
   getClientsPage,
@@ -15,6 +16,7 @@ export default async function Page() {
   let clients: ClientSummary[] = [];
   let hasMore = false;
   let loyalty: LoyaltySettings | null = null;
+  let loadError = "";
   try {
     const [page, settings] = await Promise.all([
       getClientsPage({ query: "", offset: 0 }),
@@ -24,16 +26,19 @@ export default async function Page() {
     hasMore = page.hasMore;
     loyalty = settings;
   } catch (error) {
-    return (
-      <ClientsPage
-        clients={[]}
-        hasMore={false}
-        loyalty={null}
-        loadError={
-          error instanceof Error ? error.message : "Greška pri učitavanju."
-        }
-      />
-    );
+    loadError =
+      error instanceof Error ? error.message : "Greška pri učitavanju.";
   }
-  return <ClientsPage clients={clients} hasMore={hasMore} loyalty={loyalty} />;
+  // The page reads its open tab from the address (useSearchParams), which
+  // Next wants inside a Suspense boundary.
+  return (
+    <Suspense>
+      <ClientsPage
+        clients={clients}
+        hasMore={hasMore}
+        loyalty={loyalty}
+        loadError={loadError}
+      />
+    </Suspense>
+  );
 }

@@ -109,7 +109,7 @@ const loadCatalogRows = async (workspaceId: string) => {
       .order("created_at"),
     admin
       .from("salon_hours")
-      .select("day, enabled, start_time, end_time")
+      .select("day, enabled, start_time, end_time, break_start, break_end")
       .eq("workspace_id", workspaceId),
   ]);
   if (staffError) throw new Error(staffError.message);

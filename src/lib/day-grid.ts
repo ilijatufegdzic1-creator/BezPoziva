@@ -1,6 +1,7 @@
 import {
   type Appointment,
   type BusinessHours,
+  dayBreaks,
   formatTime,
   toDateKey,
   weekdayInSalon,
@@ -42,6 +43,8 @@ export type GridColumn = {
   name: string;
   /** Null when this person does not work that day. */
   working: MinuteRange | null;
+  /** Pauses inside working hours: shaded, and nothing is offered there. */
+  pauses?: MinuteRange[];
   blocks: GridBlock[];
   /** Free time inside working hours, at least MIN_LABELLED_GAP long. */
   gaps: MinuteRange[];
@@ -97,6 +100,22 @@ const workingRange = (
   const start = timeToMinutes(day.start);
   const end = timeToMinutes(day.end);
   return start < end ? { start, end } : null;
+};
+
+/** The day's pauses (own and the salon's), cut to the working hours. */
+const pauseRanges = (
+  hours: BusinessHours[] | undefined,
+  weekday: number,
+  working: MinuteRange | null,
+): MinuteRange[] => {
+  const day = hours?.find((item) => item.day === weekday);
+  if (!day || !working) return [];
+  return dayBreaks(day)
+    .map((pause) => ({
+      start: Math.max(working.start, timeToMinutes(pause.start)),
+      end: Math.min(working.end, timeToMinutes(pause.end)),
+    }))
+    .filter((range) => range.start < range.end);
 };
 
 /** Lays overlapping appointments side by side, like a calendar app. */
@@ -198,12 +217,18 @@ export const buildDayGrid = ({
       ? null
       : workingRange(schedule.hoursByEmployee[employee.id], weekday);
     const own = ranged.filter((item) => item.appointment.staffId === employee.id);
+    const pauses = pauseRanges(
+      schedule.hoursByEmployee[employee.id],
+      weekday,
+      working,
+    );
     return {
       id: employee.id,
       name: employee.name,
       working,
+      pauses,
       blocks: placeBlocks(own),
-      gaps: freeGaps(working, own),
+      gaps: freeGaps(working, [...own, ...pauses]),
     };
   });
 

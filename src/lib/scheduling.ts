@@ -15,6 +15,7 @@ import {
   getAvailableSlots,
   hasCapacity,
   hoursForEmployee,
+  type HoursRow,
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
   toDateTime,
@@ -25,27 +26,16 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 
 /** One round trip: employees with their hours and offered services embedded. */
 export const STAFF_SCHEDULE_COLUMNS =
-  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time), employee_services(service_id)";
+  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_services(service_id)";
 
 type StaffScheduleRow = {
   id: string;
   name: string;
-  employee_hours: Array<{
-    employee_id: string;
-    day: number;
-    enabled: boolean;
-    start_time: string;
-    end_time: string;
-  }> | null;
+  employee_hours: Array<HoursRow & { employee_id: string }> | null;
   employee_services: Array<{ service_id: string }> | null;
 };
 
-type SalonHoursRow = {
-  day: number;
-  enabled: boolean;
-  start_time: string;
-  end_time: string;
-};
+type SalonHoursRow = HoursRow;
 
 export const mapStaffSchedule = (
   rows: unknown[] | null,
@@ -105,7 +95,7 @@ export const loadSchedulingCatalog = async (
       .eq("workspace_id", workspaceId),
     supabase
       .from("salon_hours")
-      .select("day, enabled, start_time, end_time")
+      .select("day, enabled, start_time, end_time, break_start, break_end")
       .eq("workspace_id", workspaceId),
   ]);
 
