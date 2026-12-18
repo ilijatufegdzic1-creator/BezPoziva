@@ -11,6 +11,28 @@ export function ButtonSpinner() {
   );
 }
 
+/** A tick that draws itself: the action went through. */
+export function ButtonCheck() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden
+      className="inline-block size-4 shrink-0"
+    >
+      <path
+        className="draw-stroke"
+        pathLength={1}
+        d="M3 8.5 6.5 12 13 4.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 type BusyButtonProps = {
   onClick?: () => void | boolean | Promise<void | boolean>;
   busy?: boolean;
@@ -73,12 +95,25 @@ export function BusyButton({
       className={`${className}${showSaved ? " btn-saved" : ""} inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed`}
     >
       <span className="inline-grid place-items-center">
-        <span className={showBusy ? "invisible col-start-1 row-start-1" : "col-start-1 row-start-1"}>
+        {/* The label keeps its place, so the button does not change size. */}
+        <span
+          className={
+            showBusy || showSaved
+              ? "invisible col-start-1 row-start-1"
+              : "col-start-1 row-start-1"
+          }
+        >
           {children}
         </span>
         {showBusy ? (
           <span className="col-start-1 row-start-1">
             <ButtonSpinner />
+          </span>
+        ) : null}
+        {showSaved ? (
+          <span className="col-start-1 row-start-1 inline-flex">
+            <ButtonCheck />
+            <span className="sr-only">Sačuvano</span>
           </span>
         ) : null}
       </span>

@@ -6,6 +6,9 @@ import {
   isWorkingDay,
 } from "@/lib/booking";
 
+const SLOT_STEP_MS = 18;
+const SLOT_MAX_DELAY_MS = 270;
+
 type DaysStepProps = {
   selectedName: string;
   bookingDuration?: number;
@@ -112,7 +115,10 @@ export function DaysStep({
       </div>
 
       {daysError ? (
-        <p className="mt-4 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm">
+        <p
+          key={daysError}
+          className="settle-in mt-4 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm"
+        >
           {daysError}
         </p>
       ) : null}
@@ -145,13 +151,18 @@ export function DaysStep({
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {availableSlots.map((slot) => (
+              {availableSlots.map((slot, index) => (
                 <button
                   type="button"
                   key={slot}
                   disabled={refreshing}
                   onClick={() => onSelectSlot(slot)}
-                  className="rounded-lg border border-accent-muted/30 bg-surface px-3 py-3 text-sm transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  className="settle-in rounded-lg border border-accent-muted/30 bg-surface px-3 py-3 text-sm transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  // The times arrive one after another; a long day still
+                  // finishes in well under half a second.
+                  style={{
+                    animationDelay: `${Math.min(index * SLOT_STEP_MS, SLOT_MAX_DELAY_MS)}ms`,
+                  }}
                 >
                   {slot}
                 </button>

@@ -10,6 +10,7 @@ import {
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { AdminWeekChart } from "@/components/AdminWeekChart";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { StatsDayPickerDialog } from "@/components/StatsDayPickerDialog";
 import { StatsServiceList, StatsSummaryCards } from "@/components/StatsSummary";
 import { formatDayLabel } from "@/lib/booking";
@@ -21,6 +22,12 @@ const RANGE_OPTIONS: { id: StatsRange; label: string; title: string }[] = [
 ];
 
 type ViewMode = "day" | "period";
+
+const VIEW_OPTIONS: { id: ViewMode; label: string }[] = [
+  { id: "period", label: "Period" },
+  { id: "day", label: "Dan" },
+];
+
 type EmployeeRef = { id: string; name: string };
 
 const Chevron = ({ open }: { open: boolean }) => (
@@ -66,6 +73,7 @@ const BreakdownSection = ({
               key={item.id}
               type="button"
               aria-expanded={open}
+              data-press="soft"
               onClick={() => toggle(item.id)}
               className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-left transition hover:border-accent"
             >
@@ -119,13 +127,6 @@ const rangeButtonClass = (active: boolean) =>
       : "border-accent-muted/30 bg-surface text-muted hover:border-accent hover:text-accent-text"
   }`;
 
-const modeButtonClass = (active: boolean) =>
-  `rounded-full border px-4 py-2 text-sm transition ${
-    active
-      ? "border-accent bg-accent-muted/20 text-foreground"
-      : "border-accent-muted/30 text-muted hover:border-accent hover:text-accent-text"
-  }`;
-
 const staffChipClass = (active: boolean) =>
   `rounded-lg border px-3 py-1.5 text-sm transition ${
     active
@@ -159,6 +160,18 @@ export function StatsPage({
     () => (loadError ? { [staffCacheKey("7", null)]: loadError } : {}),
   );
   const inflight = useRef<Partial<Record<string, Promise<void>>>>({});
+  // What the period view last showed. It stays on screen, dimmed, while the
+  // next period loads, so the charts change in place instead of giving way
+  // to a skeleton.
+  const [shown, setShown] = useState<{
+    key: string;
+    stats: WeekStats;
+    sideValues: boolean;
+  } | null>(() =>
+    initial
+      ? { key: staffCacheKey("7", null), stats: initial, sideValues: false }
+      : null,
+  );
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [openPicker, setOpenPicker] = useState<"from" | "to" | null>(null);
@@ -278,6 +291,10 @@ export function StatsPage({
       return;
     }
     if (range) loadRange(range, staffFilterId);
+    // The other periods load behind it, so switching to one is instant.
+    for (const option of RANGE_OPTIONS) {
+      if (option.id !== range) loadRange(option.id, staffFilterId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when staff/range/custom changes
   }, [staffFilterId, range, customBaseKey, viewMode]);
 
@@ -323,9 +340,18 @@ export function StatsPage({
     : rangeKey
       ? cache[rangeKey]
       : undefined;
+  const activeKey = customActive ? customKey : rangeKey;
+  const sideValues = customActive || range !== "7";
+  if (stats && shown?.stats !== stats) {
+    setShown({ key: activeKey, stats, sideValues });
+  }
+  const display = stats ?? shown?.stats;
+  // Names the data on screen: the charts play again when it changes.
+  const displayKey = stats ? activeKey : (shown?.key ?? activeKey);
+  // The layout goes with the data on screen, not with the period just picked.
+  const chartSideValues = stats ? sideValues : (shown?.sideValues ?? sideValues);
   const dayStats = dayKey ? dayCache[dayKey] : undefined;
   const activeOption = RANGE_OPTIONS.find((option) => option.id === range);
-  const sideValues = customActive || range !== "7";
   const activeError = customActive
     ? customError[customKey]
     : rangeKey
@@ -338,30 +364,19 @@ export function StatsPage({
     : `${activeOption?.title ?? ""}${
         stats?.rangeLabel ? ` · ${stats.rangeLabel}` : ""
       }`;
-  const breakdownKey = customActive
-    ? customKey
-    : rangeKey || staffCacheKey("7", staffFilterId);
-  const periodEmpty = Boolean(stats && stats.totalReservations === 0);
+  const periodPending = !stats && !activeError && Boolean(display);
+  const periodEmpty = Boolean(display && display.totalReservations === 0);
   const dayEmpty = Boolean(dayStats && dayStats.totalReservations === 0);
 
   return (
     <AdminPageFrame title="Statistika">
-      <div className="mb-5 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setViewMode("period")}
-          className={modeButtonClass(viewMode === "period")}
-        >
-          Period
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("day")}
-          className={modeButtonClass(viewMode === "day")}
-        >
-          Dan
-        </button>
-      </div>
+      <SegmentedControl
+        label="Prikaz"
+        options={VIEW_OPTIONS}
+        value={viewMode}
+        onChange={setViewMode}
+        className="mb-5"
+      />
 
       {showStaffFilter ? (
         <div className="mb-5 flex flex-wrap gap-2">
@@ -514,24 +529,34 @@ export function StatsPage({
           </div>
 
           {!stats && activeError ? (
-            <p className="rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
+            <p className="settle-in rounded-xl border bg-surface border-danger/30 px-3 py-3 text-sm text-danger">
               {activeError}
             </p>
-          ) : !stats ? (
+          ) : !display ? (
             <AdminSkeleton rows={6} />
           ) : periodEmpty ? (
-            <p className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-sm text-muted">
+            <p
+              className={`rounded-xl border bg-surface border-accent-muted/20 px-3 py-3 text-sm text-muted transition-opacity duration-200 ${
+                periodPending ? "opacity-50" : ""
+              }`}
+            >
               Nema podataka za ovaj period.
             </p>
           ) : (
-            <>
+            <div
+              aria-busy={periodPending}
+              className={`grid gap-6 transition-opacity duration-200 ${
+                periodPending ? "opacity-50" : ""
+              }`}
+            >
               <div className="rounded-2xl border border-accent-muted/20 bg-surface p-4">
                 <h2 className="mb-3 text-lg font-semibold">Trend</h2>
                 <div className="grid gap-3">
                   <AdminWeekChart
                     title="Rezervacije"
-                    sideValues={sideValues}
-                    points={stats.days.map((day) => ({
+                    sideValues={chartSideValues}
+                    animateKey={displayKey}
+                    points={display.days.map((day) => ({
                       label: day.label,
                       value: day.reservations,
                       caption: String(day.reservations),
@@ -539,9 +564,10 @@ export function StatsPage({
                     }))}
                   />
                   <AdminWeekChart
-                    title={sideValues ? "Zarada u hiljadama" : "Zarada"}
-                    sideValues={sideValues}
-                    points={stats.days.map((day) => ({
+                    title={chartSideValues ? "Zarada u hiljadama" : "Zarada"}
+                    sideValues={chartSideValues}
+                    animateKey={displayKey}
+                    points={display.days.map((day) => ({
                       label: day.label,
                       value: day.earnings,
                       caption:
@@ -556,17 +582,17 @@ export function StatsPage({
 
               <div>
                 <h2 className="text-lg font-semibold">Pregled</h2>
-                <StatsSummaryCards stats={stats} />
+                <StatsSummaryCards stats={display} />
               </div>
 
-              {stats.byService.length > 0 ? (
+              {display.byService.length > 0 ? (
                 <BreakdownSection
-                  key={`service-${breakdownKey}`}
+                  key={`service-${displayKey}`}
                   title="Po usluzi"
-                  items={stats.byService}
+                  items={display.byService}
                 />
               ) : null}
-            </>
+            </div>
           )}
         </div>
       )}

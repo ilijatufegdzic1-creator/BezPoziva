@@ -145,7 +145,8 @@ export function ReservationsPage({
 
       {message ? (
         <p
-          className={`mt-4 rounded-xl border p-4 text-sm ${
+          key={message}
+          className={`settle-in mt-4 rounded-xl border p-4 text-sm ${
             messageTone === "success"
               ? "border-success/30 bg-success-tint text-success"
               : "border-danger/30 bg-danger-tint text-danger"

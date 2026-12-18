@@ -77,7 +77,7 @@ export function PromoServicePicker({
           id={listId}
           role="listbox"
           aria-labelledby={labelId}
-          className="absolute top-full z-30 mt-1 max-h-56 w-full overflow-y-auto overscroll-contain rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
+          className="menu-in absolute top-full z-30 mt-1 max-h-56 w-full overflow-y-auto overscroll-contain rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
         >
           {services.length === 0 ? (
             <li className="px-3 py-2.5 text-sm text-muted">

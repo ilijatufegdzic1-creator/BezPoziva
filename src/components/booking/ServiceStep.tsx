@@ -178,11 +178,11 @@ export function ServiceStep({
                       >
                         {checked ? (
                           allowMultiService ? (
-                            <span className="text-[11px] font-bold leading-none">
+                            <span className="pop-in text-[11px] font-bold leading-none">
                               ✓
                             </span>
                           ) : (
-                            <span className="h-2 w-2 rounded-full bg-on-accent" />
+                            <span className="pop-in h-2 w-2 rounded-full bg-on-accent" />
                           )
                         ) : null}
                       </span>
@@ -235,7 +235,10 @@ export function ServiceStep({
       </div>
 
       {comboError ? (
-        <p className="mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm">
+        <p
+          key={comboError}
+          className="settle-in mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm"
+        >
           {comboError}
         </p>
       ) : null}
@@ -247,16 +250,22 @@ export function ServiceStep({
               {selectedUslugaLabel(activeSelectedIds.length)}
             </p>
             {activeSelectedIds.length > 0 ? (
-              <ServicePrice
-                current={selectedTotals.current}
-                original={
-                  selectedTotals.original &&
-                  selectedTotals.original !== selectedTotals.current
-                    ? selectedTotals.original
-                    : null
-                }
-                className="font-medium text-accent-text"
-              />
+              // Keyed by the total, so a changed sum pops in.
+              <span
+                key={selectedTotals.current}
+                className="offer-price-pop inline-block origin-right"
+              >
+                <ServicePrice
+                  current={selectedTotals.current}
+                  original={
+                    selectedTotals.original &&
+                    selectedTotals.original !== selectedTotals.current
+                      ? selectedTotals.original
+                      : null
+                  }
+                  className="font-medium text-accent-text"
+                />
+              </span>
             ) : null}
           </div>
         ) : null}

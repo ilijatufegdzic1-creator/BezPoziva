@@ -146,6 +146,7 @@ export function AdminDayAgenda({
               <button
                 type="button"
                 onClick={() => onOpen(appointment)}
+                data-press="soft"
                 aria-label={`${range}, ${appointment.clientName}, ${service}${
                   showStaff ? `, ${row.columnName}` : ""
                 }`}

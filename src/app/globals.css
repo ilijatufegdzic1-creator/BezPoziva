@@ -1158,6 +1158,128 @@ h3,
   }
 }
 
+/* ---- Salon pages and admin: small motion ----
+   Scoped to #appearance-root (the salon's own pages, the admin and their
+   dialogs), so the marketing site keeps its own motion. */
+
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A tap answers at once. Phones have no hover, so without this a button
+       gives nothing back until its action is done. In the base layer, so a
+       utility on the element still wins. */
+    #appearance-root :where(button, .press) {
+      transition: scale 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #appearance-root :where(button:not(:disabled), .press):active {
+      scale: 0.96;
+    }
+
+    /* Wide rows and cards move less: the same factor on 350px reads as a
+       jump, not a press. */
+    #appearance-root
+      :where(button.w-full, button.block, button[data-press="soft"]):not(:disabled):active {
+      scale: 0.985;
+    }
+
+    /* Backdrops, calendar blocks placed by hand, list options and switches
+       stay where they are. */
+    #appearance-root
+      :where(button.absolute, button[role="option"], button[role="switch"]):active {
+      scale: 1;
+    }
+  }
+}
+
+@keyframes chart-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes app-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes app-settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes app-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes app-badge {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes app-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes app-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* These fill backwards only: once played they let go of the element, so its
+   own hover, disabled and pressed styles apply again. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A chart bar grows from the baseline; the delay is set per bar. */
+  .chart-bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: chart-bar-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .chart-fade {
+    animation: app-fade 0.3s ease-out backwards;
+  }
+
+  /* A value, a message or a row that just changed settles into place. */
+  .settle-in {
+    animation: app-settle 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* A tick or a dot that was just set. */
+  .pop-in {
+    animation: app-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .badge-pop {
+    animation: app-badge 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .menu-in {
+    transform-origin: top;
+    animation: app-menu 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* A stroke drawn from its start; the path needs pathLength="1". */
+  .draw-stroke {
+    stroke-dasharray: 1;
+    animation: app-draw 0.3s ease-out backwards;
+  }
+}
+
 .btn-confirmed {
   background-color: #22c55e !important;
   border-color: #22c55e !important;

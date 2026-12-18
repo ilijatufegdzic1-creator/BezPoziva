@@ -302,11 +302,14 @@ function LoyaltyStamps({ loyalty }: { loyalty: ClientLoyalty }) {
         {Array.from({ length: loyalty.goal }, (_, index) => (
           <span
             key={index}
-            className={`size-2.5 rounded-full ${
+            // When the count changes (a reward was used) the stamps follow
+            // one after another instead of all at once.
+            className={`size-2.5 rounded-full border transition-colors duration-300 motion-reduce:transition-none ${
               index < filled
-                ? "bg-accent"
-                : "border border-accent-muted/50 bg-transparent"
+                ? "border-accent bg-accent"
+                : "border-accent-muted/50 bg-transparent"
             }`}
+            style={{ transitionDelay: `${index * 40}ms` }}
           />
         ))}
       </span>

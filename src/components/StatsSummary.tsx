@@ -1,31 +1,62 @@
 import type { WeekStatBreakdown, WeekStats } from "@/app/admin/actions/stats";
 
+/** Cards settle one after another, this far apart. */
+const CARD_STEP_MS = 40;
+
+const settleDelay = (order: number) => ({
+  animationDelay: `${order * CARD_STEP_MS}ms`,
+});
+
+// A value is keyed by what it says, so only a value that changed settles in
+// again when the period does.
 const StatCard = ({
   label,
   value,
   hint,
+  order,
 }: {
   label: string;
   value: string;
   hint?: string;
+  order: number;
 }) => (
   <div className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3">
     <p className="text-xs text-muted">{label}</p>
-    <p className="mt-1 text-2xl font-semibold leading-tight">{value}</p>
-    {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+    <p
+      key={value}
+      className="settle-in mt-1 text-2xl font-semibold leading-tight"
+      style={settleDelay(order)}
+    >
+      {value}
+    </p>
+    {hint ? (
+      <p
+        key={`hint-${hint}`}
+        className="settle-in mt-1 text-xs text-muted"
+        style={settleDelay(order)}
+      >
+        {hint}
+      </p>
+    ) : null}
   </div>
 );
 
 const ShowedCard = ({
   showedUp,
   noShow,
+  order,
 }: {
   showedUp: number;
   noShow: number;
+  order: number;
 }) => (
   <div className="rounded-xl border bg-surface border-accent-muted/20 px-3 py-3">
     <p className="text-xs text-muted">Pojavili se / nisu se pojavili</p>
-    <p className="mt-1 text-2xl font-semibold leading-tight">
+    <p
+      key={`${showedUp}/${noShow}`}
+      className="settle-in mt-1 text-2xl font-semibold leading-tight"
+      style={settleDelay(order)}
+    >
       <span style={{ color: "var(--success)" }}>{showedUp}</span>
       {" / "}
       <span className="text-danger">{noShow}</span>
@@ -45,14 +76,16 @@ export function StatsSummaryCards({
       <StatCard
         label="Rezervacije"
         value={String(stats.totalReservations)}
+        order={0}
       />
-      <StatCard label="Zarada" value={stats.totalEarningsLabel} />
+      <StatCard label="Zarada" value={stats.totalEarningsLabel} order={1} />
       <StatCard
         label="Prosek radnog dana"
         value={stats.avgReservationsLabel}
         hint={stats.avgEarningsLabel}
+        order={2}
       />
-      <ShowedCard showedUp={stats.showedUp} noShow={stats.noShow} />
+      <ShowedCard showedUp={stats.showedUp} noShow={stats.noShow} order={3} />
       {showTopService ? (
         <StatCard
           label="Najčešća usluga"
@@ -62,6 +95,7 @@ export function StatsSummaryCards({
               ? `${stats.topService.count} · ${stats.topService.earningsLabel}`
               : undefined
           }
+          order={4}
         />
       ) : null}
     </div>

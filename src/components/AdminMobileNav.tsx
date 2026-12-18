@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingBadge } from "@/components/PendingBadge";
 import { PendingLink } from "@/components/PendingLink";
 import { ButtonSpinner } from "@/components/BusyButton";
 import {
@@ -239,6 +240,19 @@ export function AdminMobileNav({
   const moreActive = ADMIN_MORE_SHEET_LINKS.some((item) =>
     isAdminNavActive(item, pathname, hash),
   );
+  const navIndex = ADMIN_BOTTOM_NAV.findIndex((item) =>
+    isAdminNavActive(item, pathname, hash),
+  );
+  const moreIndex = ADMIN_BOTTOM_NAV.length;
+  // Where the marker sits; -1 on a page the bar does not lead to.
+  const markerIndex =
+    sheet === "open"
+      ? moreIndex
+      : navIndex >= 0
+        ? navIndex
+        : moreActive
+          ? moreIndex
+          : -1;
 
   return (
     <>
@@ -313,29 +327,41 @@ export function AdminMobileNav({
         style={{ position: "fixed", bottom: 0, left: 0, right: 0 }}
         aria-label="Admin navigacija"
       >
-        <div className="grid grid-cols-5 gap-1 px-2 pt-1.5 pb-1.5">
+        <div className="relative grid grid-cols-5 gap-1 px-2 pt-1.5 pb-1.5">
+          {/* One marker for the whole bar: it slides to the tab that is open,
+              and to "Više" while its sheet is up. One column wide, and each
+              step is a column plus the gap. */}
+          {markerIndex >= 0 ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-1.5 left-2 rounded-xl bg-accent-muted/20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                width: "calc((100% - 2rem) / 5)",
+                transform: `translateX(calc(${markerIndex} * (100% + 0.25rem)))`,
+              }}
+            />
+          ) : null}
           {ADMIN_BOTTOM_NAV.map((item, index) => {
             const Icon = BOTTOM_ICONS[index]!;
-            const active = isAdminNavActive(item, pathname, hash);
+            const active = index === navIndex;
             const showBadge =
               item.href === "/admin/rezervacije" && pendingCount > 0;
             return (
               <PendingLink
                 key={item.href}
                 href={item.href}
-                className={`relative rounded-xl px-1 py-1.5 text-[11px] transition ${
-                  active
-                    ? "bg-accent-muted/20 text-foreground"
-                    : "text-muted hover:text-foreground"
+                className={`press relative rounded-xl px-1 py-1.5 text-[11px] transition ${
+                  active ? "text-foreground" : "text-muted hover:text-foreground"
                 }`}
               >
                 <span className="flex flex-col items-center gap-0.5">
                   <span className="relative">
                     <Icon className="size-5" />
                     {showBadge ? (
-                      <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold text-on-accent">
-                        {pendingCount > 99 ? "99+" : pendingCount}
-                      </span>
+                      <PendingBadge
+                        count={pendingCount}
+                        className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold text-on-accent"
+                      />
                     ) : null}
                   </span>
                   <span>{item.label}</span>
@@ -346,9 +372,9 @@ export function AdminMobileNav({
           <button
             type="button"
             onClick={toggleMore}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition ${
+            className={`relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition ${
               moreVisible || moreActive
-                ? "bg-accent-muted/20 text-foreground"
+                ? "text-foreground"
                 : "text-muted hover:text-foreground"
             }`}
             aria-expanded={moreVisible}

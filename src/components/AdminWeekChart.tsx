@@ -10,6 +10,8 @@ export type WeekChartPoint = {
 };
 
 const FALLBACK_WIDTH = 560;
+/** The bars of one chart start within this long, however many there are. */
+const RISE_SPREAD_MS = 240;
 const COMPACT_WIDTH = 480;
 const MEDIUM_WIDTH = 640;
 
@@ -55,10 +57,13 @@ export function AdminWeekChart({
   title,
   points,
   sideValues = false,
+  animateKey = "",
 }: {
   title: string;
   points: WeekChartPoint[];
   sideValues?: boolean;
+  /** Names the data shown; when it changes the bars rise again. */
+  animateKey?: string;
 }) {
   const [frameRef, measured] = useMeasuredWidth();
   const width = measured || FALLBACK_WIDTH;
@@ -99,7 +104,7 @@ export function AdminWeekChart({
           {ticks.map((tick) => {
             const y = padTop + innerHeight * (1 - tick / axisMax);
             return (
-              <g key={tick}>
+              <g key={tick} className="chart-fade">
                 <line
                   x1={padSide}
                   x2={width - padSide}
@@ -121,54 +126,61 @@ export function AdminWeekChart({
               </g>
             );
           })}
-          {points.map((point, index) => {
-            const barHeight = (point.value / axisMax) * innerHeight;
-            const x = padSide + index * (barWidth + gap);
-            const y = padTop + innerHeight - barHeight;
-            const captionY =
-              barHeight > captionFont * 1.8
-                ? y - (compact ? 6 : 10)
-                : padTop + innerHeight - captionFont - 2;
-            const showX = !labeled || labeled.has(index);
-            const fill = point.today && showX ? "var(--foreground)" : "currentColor";
-            return (
-              <g key={`${point.label}-${index}`}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={barWidth}
-                  height={Math.max(barHeight, point.value > 0 ? 4 : 0)}
-                  rx={sideValues ? 2 : compact ? 4 : 6}
-                  fill="var(--accent)"
-                  opacity={point.value > 0 ? 0.95 : 0.2}
-                />
-                {sideValues ? null : (
-                  <text
-                    x={x + barWidth / 2}
-                    y={Math.max(captionFont + 4, captionY)}
-                    textAnchor="middle"
-                    fill={point.today ? "var(--foreground)" : "currentColor"}
-                    fontSize={captionFont}
-                    fontWeight="600"
-                  >
-                    {point.caption}
-                  </text>
-                )}
-                {showX ? (
-                  <text
-                    x={x + barWidth / 2}
-                    y={height - (compact ? 10 : 14)}
-                    textAnchor="middle"
-                    fill={fill}
-                    fontSize={xFont}
-                    fontWeight={point.today ? "600" : "400"}
-                  >
-                    {point.label}
-                  </text>
-                ) : null}
-              </g>
-            );
-          })}
+          <g key={animateKey}>
+            {points.map((point, index) => {
+              const delay = Math.round((index / points.length) * RISE_SPREAD_MS);
+              const barHeight = (point.value / axisMax) * innerHeight;
+              const x = padSide + index * (barWidth + gap);
+              const y = padTop + innerHeight - barHeight;
+              const captionY =
+                barHeight > captionFont * 1.8
+                  ? y - (compact ? 6 : 10)
+                  : padTop + innerHeight - captionFont - 2;
+              const showX = !labeled || labeled.has(index);
+              const fill = point.today && showX ? "var(--foreground)" : "currentColor";
+              return (
+                <g key={`${point.label}-${index}`}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={barWidth}
+                    height={Math.max(barHeight, point.value > 0 ? 4 : 0)}
+                    rx={sideValues ? 2 : compact ? 4 : 6}
+                    fill="var(--accent)"
+                    opacity={point.value > 0 ? 0.95 : 0.2}
+                    className="chart-bar"
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                  {sideValues ? null : (
+                    <text
+                      x={x + barWidth / 2}
+                      y={Math.max(captionFont + 4, captionY)}
+                      textAnchor="middle"
+                      fill={point.today ? "var(--foreground)" : "currentColor"}
+                      fontSize={captionFont}
+                      fontWeight="600"
+                      className="chart-fade"
+                      style={{ animationDelay: `${delay + 200}ms` }}
+                    >
+                      {point.caption}
+                    </text>
+                  )}
+                  {showX ? (
+                    <text
+                      x={x + barWidth / 2}
+                      y={height - (compact ? 10 : 14)}
+                      textAnchor="middle"
+                      fill={fill}
+                      fontSize={xFont}
+                      fontWeight={point.today ? "600" : "400"}
+                    >
+                      {point.label}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })}
+          </g>
         </svg>
       </div>
     </figure>

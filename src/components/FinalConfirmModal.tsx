@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonCheck, ButtonSpinner } from "@/components/BusyButton";
 import { Dialog } from "@/components/Dialog";
 
 type FinalConfirmModalProps = {
@@ -76,16 +77,19 @@ export function FinalConfirmModal({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={`rounded-full px-4 py-3 text-sm font-medium text-on-accent ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-medium text-on-accent transition ${
             confirmed
               ? "btn-confirmed"
-              : "bg-accent transition hover:bg-accent-hover disabled:opacity-50"
+              : "bg-accent hover:bg-accent-hover disabled:opacity-50"
           }`}
         >
           {confirmed ? (
-            "Potvrđeno"
+            <>
+              <ButtonCheck />
+              Potvrđeno
+            </>
           ) : submitting ? (
-            <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            <ButtonSpinner />
           ) : (
             "Potvrdi"
           )}

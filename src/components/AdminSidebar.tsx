@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingBadge } from "@/components/PendingBadge";
 import { PendingLink } from "@/components/PendingLink";
 import { ButtonSpinner } from "@/components/BusyButton";
 import {
@@ -47,9 +48,10 @@ function NavGroup({
             <span className="flex w-full items-center justify-between gap-2">
               <span className="min-w-0">{item.label}</span>
               {showBadge ? (
-                <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent">
-                  {pendingCount > 99 ? "99+" : pendingCount}
-                </span>
+                <PendingBadge
+                  count={pendingCount}
+                  className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent"
+                />
               ) : null}
             </span>
           </PendingLink>

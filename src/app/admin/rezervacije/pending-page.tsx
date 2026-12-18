@@ -12,6 +12,7 @@ import {
 } from "@/app/admin/actions/appointments";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
+import { ButtonCheck, ButtonSpinner } from "@/components/BusyButton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { RescheduleModal } from "@/components/RescheduleModal";
 import { withMovedAppointment } from "@/lib/appointments-local";
@@ -36,7 +37,7 @@ const staffName = (employees: EmployeeRef[], staffId: string | null) =>
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 const iconButtonClass =
-  "inline-flex size-8 items-center justify-center rounded-lg border border-accent-muted/40 text-foreground transition hover:bg-accent-muted/20";
+  "press inline-flex size-8 items-center justify-center rounded-lg border border-accent-muted/40 text-foreground transition hover:bg-accent-muted/20";
 
 function PhoneIcon() {
   return (
@@ -277,16 +278,19 @@ export function PendingReservationsPage({
                         Boolean(confirmedId)
                       }
                       onClick={() => void handleConfirm(item)}
-                      className={`rounded-lg border px-3 py-1 text-sm disabled:cursor-not-allowed ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-sm transition disabled:cursor-not-allowed ${
                         confirmedId === item.id
                           ? "btn-confirmed"
-                          : "border-success/40 transition hover:bg-success/20 disabled:opacity-40"
+                          : "border-success/40 hover:bg-success/20 disabled:opacity-40"
                       }`}
                     >
                       {confirmingId === item.id ? (
-                        <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        <ButtonSpinner />
                       ) : confirmedId === item.id ? (
-                        "Potvrđeno"
+                        <>
+                          <ButtonCheck />
+                          Potvrđeno
+                        </>
                       ) : (
                         "Potvrdi"
                       )}
@@ -325,7 +329,10 @@ export function PendingReservationsPage({
         </div>
 
         {message ? (
-          <p className="mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm">
+          <p
+            key={message}
+            className="settle-in mt-4 rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm"
+          >
             {message}
           </p>
         ) : null}

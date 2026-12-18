@@ -77,7 +77,7 @@ export function StaffSelect({
         </svg>
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-full z-40 mt-1 bg-background">
+        <div className="menu-in absolute inset-x-0 top-full z-40 mt-1 bg-background">
           <ul
             id={listId}
             role="listbox"

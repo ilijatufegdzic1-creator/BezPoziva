@@ -62,7 +62,7 @@ export function FontSelect({
           id={listId}
           role="listbox"
           aria-labelledby={labelId}
-          className="absolute top-full z-20 mt-1 w-full overflow-hidden rounded-xl border border-accent-muted/30 bg-surface shadow-lg"
+          className="menu-in absolute top-full z-20 mt-1 w-full overflow-hidden rounded-xl border border-accent-muted/30 bg-surface shadow-lg"
         >
           {options.map((item) => {
             const isSelected = item.id === selected.id;

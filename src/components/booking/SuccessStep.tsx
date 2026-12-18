@@ -19,6 +19,36 @@ export function SuccessStep({
 }: SuccessStepProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
+      {/* The request went out: a ring closes and the tick is drawn in it. */}
+      <svg
+        viewBox="0 0 56 56"
+        fill="none"
+        aria-hidden
+        className="mb-5 size-14 text-accent-text"
+      >
+        <circle
+          className="draw-stroke"
+          pathLength={1}
+          cx="28"
+          cy="28"
+          r="25"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          transform="rotate(-90 28 28)"
+          style={{ animationDuration: "0.5s", animationDelay: "0.15s" }}
+        />
+        <path
+          className="draw-stroke"
+          pathLength={1}
+          d="M17.5 29 24.5 36 38.5 21"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ animationDelay: "0.55s" }}
+        />
+      </svg>
       <p className="text-muted">
         Salon će potvrditi termin. Hvala na rezervaciji.
       </p>
