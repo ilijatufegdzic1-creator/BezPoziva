@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
+import { useTransition, type ReactNode } from "react";
 import { logoutAdmin } from "@/app/admin/actions/session";
 import type { SettingsAdminData } from "@/app/admin/actions/settings";
-import { restoreGuestDemo } from "@/app/admin/actions/site";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { PendingLink } from "@/components/PendingLink";
 import { clientReminderLabel } from "@/lib/client-reminder";
@@ -65,7 +64,6 @@ export function SettingsPage({
   initial?: SettingsAdminData | null;
   loadError?: string;
 }) {
-  const [message, setMessage] = useState("");
   const [loggingOut, startLogout] = useTransition();
 
   if (!initial) {
@@ -87,15 +85,6 @@ export function SettingsPage({
         style={{ backgroundColor: color }}
       />
     ) : null;
-
-  const handleRestore = async () => {
-    const result = await restoreGuestDemo();
-    if (!result.ok) {
-      setMessage(result.error);
-      return;
-    }
-    window.location.reload();
-  };
 
   const logout = () =>
     startLogout(async () => {
@@ -214,26 +203,11 @@ export function SettingsPage({
           >
             Odjavi se
           </button>
-          {!initial.isOwner ? (
-            <button
-              type="button"
-              onClick={() => void handleRestore()}
-              className="rounded-full border border-accent-muted/40 px-5 py-2.5 text-sm text-muted transition hover:border-accent hover:text-accent-text"
-            >
-              Vrati original
-            </button>
-          ) : null}
         </div>
 
         {!initial.isOwner ? (
           <p className="text-sm text-accent-text">
-            Slobodno radite izmene demo sajta, ostaju samo kod Vas :)
-          </p>
-        ) : null}
-
-        {message ? (
-          <p role="alert" className="text-sm text-danger">
-            {message}
+            Slobodno radite izmene demo sajta :)
           </p>
         ) : null}
       </div>

@@ -256,7 +256,7 @@ export function PromoPage({
           <span>Ponuda koju klijenti vide na sajtu</span>
           {initial && !isOwner ? (
             <span className="mt-2 block text-accent-text">
-              Slobodno radite izmene demo sajta, ostaju samo kod Vas :)
+              Slobodno radite izmene demo sajta :)
             </span>
           ) : null}
         </>
