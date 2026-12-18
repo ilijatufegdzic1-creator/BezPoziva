@@ -24,6 +24,14 @@ const MARKETING_HOSTS = new Set(["bezpoziva.rs", "www.bezpoziva.rs"]);
 export const isMarketingHost = (hostHeader: string) => {
   const hostname = hostHeader.split(":")[0]?.toLowerCase() ?? "";
   if (MARKETING_HOSTS.has(hostname)) return true;
+  // Locally bezpoziva.localhost:3000 opens the marketing site next to the
+  // salons, which keep their own <slug>.localhost hosts.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    hostname === "bezpoziva.localhost"
+  ) {
+    return true;
+  }
   return process.env.MARKETING_HOST?.trim() === "1";
 };
 export const MARKETING_CONTACT_URL = `${MARKETING_SITE_URL.replace(/\/$/, "")}/kontakt`;
