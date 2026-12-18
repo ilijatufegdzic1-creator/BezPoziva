@@ -38,6 +38,8 @@ const CHIP_OFF =
 const FIELD =
   "w-full min-w-0 rounded-xl border border-accent-muted/30 bg-background px-3 py-2.5 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-accent sm:text-sm";
 const LABEL = "mb-1.5 block text-sm text-muted";
+const STEP_BUTTON =
+  "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-xl border border-accent-muted/40 px-2 text-sm tabular-nums text-muted transition hover:bg-accent-muted/20 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40";
 
 const WARN = "var(--warning)";
 
@@ -208,6 +210,27 @@ export function AdminNewAppointmentDialog({
     );
     setServiceIds((current) => current.filter((serviceId) => ids.has(serviceId)));
     if (!startTouched) setStartText(suggestedStart(date, id));
+    edited();
+  };
+
+  /** −15 / +15 on the start, kept inside the day. */
+  const stepStart = (delta: number) => {
+    if (start === null) return;
+    const next = Math.min(DAY_MINUTES - 5, Math.max(0, start + delta));
+    setStartText(minutesToTime(next));
+    setStartTouched(true);
+    edited();
+  };
+
+  /** −5 / +5 on the length, from what is shown (the service's length before a change). */
+  const stepMinutes = (delta: number) => {
+    const base = minutes ?? (serviceMinutes || 30);
+    const snapped =
+      delta > 0 ? Math.floor(base / 5) * 5 + delta : Math.ceil(base / 5) * 5 + delta;
+    setMinutesText(
+      String(Math.min(MAX_APPOINTMENT_DURATION, Math.max(MIN_APPOINTMENT_DURATION, snapped))),
+    );
+    setMinutesTouched(true);
     edited();
   };
 
@@ -441,47 +464,87 @@ export function AdminNewAppointmentDialog({
           </fieldset>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="new-appointment-start" className={LABEL}>
               Početak
             </label>
-            <input
-              id="new-appointment-start"
-              type="time"
-              step={300}
-              required
-              value={startText}
-              onChange={(event) => {
-                setStartText(event.target.value);
-                setStartTouched(true);
-                edited();
-              }}
-              className={`${FIELD} tabular-nums`}
-            />
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => stepStart(-15)}
+                disabled={start === null || start <= 0}
+                aria-label="Početak 15 minuta ranije"
+                className={STEP_BUTTON}
+              >
+                −15
+              </button>
+              <input
+                id="new-appointment-start"
+                type="time"
+                step={300}
+                required
+                value={startText}
+                onChange={(event) => {
+                  setStartText(event.target.value);
+                  setStartTouched(true);
+                  edited();
+                }}
+                className={`${FIELD} px-1 text-center tabular-nums`}
+              />
+              <button
+                type="button"
+                onClick={() => stepStart(15)}
+                disabled={start === null || start >= DAY_MINUTES - 5}
+                aria-label="Početak 15 minuta kasnije"
+                className={STEP_BUTTON}
+              >
+                +15
+              </button>
+            </div>
           </div>
           <div>
             <label htmlFor="new-appointment-minutes" className={LABEL}>
               Trajanje (min)
             </label>
-            <input
-              id="new-appointment-minutes"
-              type="number"
-              inputMode="numeric"
-              min={MIN_APPOINTMENT_DURATION}
-              max={MAX_APPOINTMENT_DURATION}
-              step={5}
-              placeholder={serviceMinutes ? String(serviceMinutes) : "30"}
-              value={shownMinutesText}
-              onChange={(event) => {
-                setMinutesText(event.target.value);
-                setMinutesTouched(true);
-                edited();
-              }}
-              className={`${FIELD} tabular-nums`}
-            />
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => stepMinutes(-5)}
+                disabled={minutes !== null && minutes <= MIN_APPOINTMENT_DURATION}
+                aria-label="Skrati trajanje za 5 minuta"
+                className={STEP_BUTTON}
+              >
+                −5
+              </button>
+              <input
+                id="new-appointment-minutes"
+                type="number"
+                inputMode="numeric"
+                min={MIN_APPOINTMENT_DURATION}
+                max={MAX_APPOINTMENT_DURATION}
+                step={5}
+                placeholder={serviceMinutes ? String(serviceMinutes) : "30"}
+                value={shownMinutesText}
+                onChange={(event) => {
+                  setMinutesText(event.target.value);
+                  setMinutesTouched(true);
+                  edited();
+                }}
+                className={`${FIELD} px-1 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+              />
+              <button
+                type="button"
+                onClick={() => stepMinutes(5)}
+                disabled={minutes !== null && minutes >= MAX_APPOINTMENT_DURATION}
+                aria-label="Produži trajanje za 5 minuta"
+                className={STEP_BUTTON}
+              >
+                +5
+              </button>
+            </div>
           </div>
-          <p className="col-span-2 -mt-1 text-xs text-muted">
+          <p className="sm:col-span-2 -mt-1 text-xs text-muted">
             {end !== null && end <= DAY_MINUTES && start !== null
               ? `${minutesToTime(start)}–${minutesToTime(end)}`
               : " "}
@@ -498,7 +561,7 @@ export function AdminNewAppointmentDialog({
               </button>
             ) : null}
           </p>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <p className="mb-1.5 text-sm text-muted">Slobodno tog dana</p>
             {!free ? (
               <p className="text-xs text-muted">
