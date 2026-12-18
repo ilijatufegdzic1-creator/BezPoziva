@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { preloadSalonFonts } from "@/app/site-fonts";
+import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 import { fontCssVars } from "@/lib/fonts";
 import { getAppOrigin } from "@/lib/manage-token";
@@ -37,6 +38,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+export async function generateViewport(): Promise<Viewport> {
+  const { theme } = await fetchPublicSiteAppearance();
+  return { themeColor: themeColorFor(theme) };
+}
+
 export default async function SalonLayout({
   children,
 }: Readonly<{
@@ -59,6 +65,7 @@ export default async function SalonLayout({
         ...fontCssVars(appearance.headingFont, appearance.bodyFont),
       }}
     >
+      <RootTheme theme={appearance.theme} />
       {site.status === "ended" ? (
         <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center text-foreground">
           <h1 className="font-display text-4xl font-semibold">

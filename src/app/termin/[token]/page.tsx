@@ -1,4 +1,7 @@
+import type { Viewport } from "next";
+import { cache } from "react";
 import { preloadSalonFonts } from "@/app/site-fonts";
+import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { ManageAppointmentPage } from "@/app/termin/[token]/manage-page";
 import { fontCssVars } from "@/lib/fonts";
 import {
@@ -16,7 +19,7 @@ type PageProps = {
  * The appointment and its salon in one lookup: the appearance is read by the
  * salon id the appointment row carries, from the cached site settings.
  */
-const loadManagePage = async (token: string) => {
+const loadManagePage = cache(async (token: string) => {
   try {
     const result = await loadManagedAppointment(token);
     const appearance = result.ok
@@ -30,7 +33,15 @@ const loadManagePage = async (token: string) => {
       appearance: appearanceFromRow(null),
     };
   }
-};
+});
+
+export async function generateViewport({
+  params,
+}: PageProps): Promise<Viewport> {
+  const { token } = await params;
+  const { appearance } = await loadManagePage(token);
+  return { themeColor: themeColorFor(appearance.theme) };
+}
 
 export default async function ManageTerminPage({ params }: PageProps) {
   const { token } = await params;
@@ -46,6 +57,7 @@ export default async function ManageTerminPage({ params }: PageProps) {
         ...fontCssVars(appearance.headingFont, appearance.bodyFont),
       }}
     >
+      <RootTheme theme={appearance.theme} />
       <ManageAppointmentPage
         token={token}
         initial={result.ok ? result.appointment : null}

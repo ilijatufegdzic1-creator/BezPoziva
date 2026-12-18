@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { preloadSalonFonts } from "@/app/site-fonts";
 import { AdminPageTransition } from "@/components/AdminPageTransition";
 import { AdminShell } from "@/components/AdminShell";
+import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
 import { getAdminNavStatus } from "@/app/admin/actions/nav";
 import { getAdminSession } from "@/app/admin/actions/session";
@@ -16,6 +17,11 @@ export const metadata: Metadata = {
   title: "Admin",
   robots: { index: false, follow: false },
 };
+
+export async function generateViewport(): Promise<Viewport> {
+  const { theme } = await fetchPublicSiteAppearance();
+  return { themeColor: themeColorFor(theme, "admin") };
+}
 
 export default async function AdminLayout({
   children,
@@ -46,6 +52,7 @@ export default async function AdminLayout({
         ...fontCssVars(appearance.headingFont, appearance.bodyFont),
       }}
     >
+      <RootTheme theme={appearance.theme} variant="admin" />
       {session.authenticated ? (
         <AdminShell
           pendingCount={pendingCount}
