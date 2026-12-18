@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { DEFAULT_APPEARANCE_PRESET } from "@/lib/appearance-presets";
 import { todayInSalon } from "@/lib/booking";
 import {
   type DomainKind,
@@ -153,6 +154,23 @@ export const createSalon = async (
     return fail(error?.message ?? "Salon nije napravljen.");
   }
   const id = created;
+
+  if (input.template === "blank") {
+    // A blank salon starts with the default look, not the hair demo's. With
+    // no photo of its own it shows the one that belongs to these colours.
+    const { error: lookError } = await supabase
+      .from("site_settings")
+      .update({
+        background: DEFAULT_APPEARANCE_PRESET.background,
+        accent: DEFAULT_APPEARANCE_PRESET.accent,
+        heading_font: DEFAULT_APPEARANCE_PRESET.headingFont,
+        body_font: DEFAULT_APPEARANCE_PRESET.bodyFont,
+        hero_path: null,
+      })
+      .eq("workspace_id", id);
+    // The salon exists either way; it then keeps the template's look.
+    if (lookError) console.error("[createSalon] default look", lookError);
+  }
 
   try {
     // The template's hero photo, under the new salon's own folder.

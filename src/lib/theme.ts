@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
 
-export const DEFAULT_BACKGROUND = "#0f0f10";
-export const DEFAULT_ACCENT = "#d7b867";
-export const DEFAULT_HERO_SRC = "/hero.jpg";
+// The look a salon starts with: the "Bordo" preset (cream and plum).
+export const DEFAULT_BACKGROUND = "#f5e8cc";
+export const DEFAULT_ACCENT = "#55263d";
+export const DEFAULT_HERO_SRC = "/presets/hero-bordo.jpg";
 export const SITE_ASSETS_BUCKET = "site-assets";
 export const MAX_HERO_BYTES = 2 * 1024 * 1024;
 export const HERO_IMAGE_SIZE = "1080×1440";
@@ -244,11 +245,6 @@ export const siteAssetUrl = (
   if (!assetPath) return null;
   return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${SITE_ASSETS_BUCKET}/${assetPath}`;
 };
-
-export const heroPublicUrl = (
-  heroPath: string | null | undefined,
-  supabaseUrl: string,
-) => siteAssetUrl(heroPath, supabaseUrl) ?? DEFAULT_HERO_SRC;
 
 export const promoPublicUrl = (
   promoPath: string | null | undefined,

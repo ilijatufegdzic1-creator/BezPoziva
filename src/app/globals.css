@@ -1,21 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0f0f10;
-  --foreground: #f5efe3;
-  --accent: #d7b867;
-  --accent-hover: #ebcb77;
-  --accent-muted: #a88432;
-  --accent-text: #d7b867;
-  --surface: #161618;
-  --muted: #b7b0a1;
-  --on-accent: #141416;
-  --glow: #2a2210;
-  --danger: #f87171;
-  --success: #22c55e;
-  --warning: #e0a23a;
-  --font-heading: var(--font-cinzel);
-  --font-body: var(--font-dm-sans);
+  /* The default look ("Bordo"), as deriveTheme("#f5e8cc", "#55263d") gives it. */
+  --background: #f5e8cc;
+  --foreground: #55263d;
+  --accent: #55263d;
+  --accent-hover: #825e6b;
+  --accent-muted: #927073;
+  --accent-text: #55263d;
+  --surface: #faf4e6;
+  --muted: #6d4352;
+  --on-accent: #f5efe3;
+  --glow: #d2bdad;
+  --danger: #b91c1c;
+  --success: #157539;
+  --warning: #a44d0a;
+  --font-heading: var(--font-playfair);
+  --font-body: var(--font-nunito-sans);
 }
 
 @theme inline {

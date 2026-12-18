@@ -3,6 +3,7 @@ import {
   LOYALTY_SETTINGS_COLUMNS,
   type LoyaltySettingsRow,
 } from "@/lib/loyalty";
+import { presetHeroForColors } from "@/lib/appearance-presets";
 import { cachedForWorkspace } from "@/lib/public-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublicWorkspaceId } from "@/lib/workspace";
@@ -23,8 +24,8 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_BACKGROUND,
   deriveTheme,
-  heroPublicUrl,
   promoPublicUrl,
+  siteAssetUrl,
   normalizeHex,
   type ThemeColors,
 } from "@/lib/theme";
@@ -98,7 +99,9 @@ export const appearanceFromRow = (
     background,
     accent,
     heroPath: row?.hero_path ?? null,
-    heroUrl: heroPublicUrl(row?.hero_path, supabaseUrl),
+    heroUrl:
+      siteAssetUrl(row?.hero_path, supabaseUrl) ??
+      presetHeroForColors(background, accent),
     headingFont: resolveHeadingFont(row?.heading_font ?? DEFAULT_HEADING_FONT),
     bodyFont: resolveBodyFont(row?.body_font ?? DEFAULT_BODY_FONT),
     promoPath,
