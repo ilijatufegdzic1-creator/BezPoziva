@@ -9,7 +9,6 @@ import { fetchAboutPageFresh } from "@/lib/about-page-data";
 import {
   adminScope,
   adminWriteScope,
-  revalidateIfCanonical,
 } from "@/lib/admin/scope";
 import { mimeExtension } from "@/lib/admin/catalog";
 import {
@@ -25,7 +24,7 @@ export const getAboutPageAdmin = async () => {
 };
 
 export const setAboutPageVisible = async (visible: boolean) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -34,12 +33,11 @@ export const setAboutPageVisible = async (visible: boolean) => {
     })
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const setAboutTeamVisible = async (visible: boolean) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -48,12 +46,11 @@ export const setAboutTeamVisible = async (visible: boolean) => {
     })
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const saveAboutText = async (aboutText: string) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const next = aboutText.trim();
   if (next.length > MAX_ABOUT_TEXT) {
     return {
@@ -66,12 +63,11 @@ export const saveAboutText = async (aboutText: string) => {
     .update({ about_text: next, updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const uploadAboutImage = async (formData: FormData) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false as const, error: "Izaberite sliku." };
@@ -131,13 +127,11 @@ export const uploadAboutImage = async (formData: FormData) => {
     .from("site_settings")
     .update({ updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const deleteAboutImage = async (imageId: string) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { data: row, error: loadError } = await supabase
     .from("site_about_images")
     .select("id, path")
@@ -161,13 +155,11 @@ export const deleteAboutImage = async (imageId: string) => {
     .from("site_settings")
     .update({ updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) => {
-  const { supabase, workspaceId, isOwner, remapEmployee } = await adminWriteScope();
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const id = remapEmployee(employeeId);
   const next = aboutBio.trim();
   if (next.length > MAX_ABOUT_BIO) {
@@ -195,8 +187,6 @@ export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) =>
     .from("site_settings")
     .update({ updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
@@ -204,7 +194,7 @@ export const uploadEmployeeAboutPhoto = async (
   employeeId: string,
   formData: FormData,
 ) => {
-  const { supabase, workspaceId, isOwner, remapEmployee } = await adminWriteScope();
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const id = remapEmployee(employeeId);
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
@@ -255,13 +245,11 @@ export const uploadEmployeeAboutPhoto = async (
     .from("site_settings")
     .update({ updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
 export const clearEmployeeAboutPhoto = async (employeeId: string) => {
-  const { supabase, workspaceId, isOwner, remapEmployee } = await adminWriteScope();
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const id = remapEmployee(employeeId);
   const { data: employee } = await supabase
     .from("employees")
@@ -286,7 +274,5 @@ export const clearEmployeeAboutPhoto = async (employeeId: string) => {
     .from("site_settings")
     .update({ updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };

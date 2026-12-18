@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import {
   createAdminAppointment,
-  getReservationsCalendar,
+  getCalendarAppointmentsOnly,
   getRescheduleDay,
   type NewAppointmentInput,
   rescheduleAppointment,
@@ -31,16 +31,12 @@ export function ReservationsPage({
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial?.appointments ?? [],
   );
-  const [employees, setEmployees] = useState<Array<{ id: string; name: string }>>(
-    initial?.employees ?? [],
-  );
-  const [services, setServices] = useState<Service[]>(initial?.services ?? []);
-  const [schedule, setSchedule] = useState<StaffSchedule>(
-    initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
-  );
-  const [employeeServices, setEmployeeServices] = useState(
-    initial?.employeeServices ?? [],
-  );
+  // Nothing on this page changes these, so they stay as the page loaded them.
+  const employees: Array<{ id: string; name: string }> =
+    initial?.employees ?? [];
+  const services: Service[] = initial?.services ?? [];
+  const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;
+  const employeeServices = initial?.employeeServices ?? [];
   const [message, setMessage] = useState(loadError);
   const [messageTone, setMessageTone] = useState<"error" | "success">(
     loadError ? "error" : "success",
@@ -49,17 +45,15 @@ export function ReservationsPage({
 
   const loadSeq = useRef(0);
 
+  // After a change only the appointments are read again: the change is
+  // already on screen, this picks up what happened elsewhere meanwhile.
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
-      const data = await getReservationsCalendar();
+      const next = await getCalendarAppointmentsOnly();
       // A newer reload started meanwhile; its result wins.
       if (seq !== loadSeq.current) return;
-      setAppointments(data.appointments);
-      setEmployees(data.employees);
-      setServices(data.services);
-      setSchedule(data.schedule);
-      setEmployeeServices(data.employeeServices);
+      setAppointments(next);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;

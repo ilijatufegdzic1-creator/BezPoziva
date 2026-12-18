@@ -10,12 +10,12 @@ import {
   getAdminWorkspaceId,
   ensureGuestWriteWorkspace,
   emptyGuestIdMaps,
-  buildGuestIdMaps,
+  guestIdMaps,
   remapGuestId,
   remapGuestAppointmentId,
   type GuestIdMaps,
 } from "@/lib/workspace";
-import { revalidatePath, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { workspaceCacheTag } from "@/lib/public-cache";
 import { cache } from "react";
 
@@ -37,7 +37,7 @@ export const adminScope = cache(async () => {
   const maps =
     isOwner || workspaceId === site.id
       ? emptyGuestIdMaps()
-      : await buildGuestIdMaps(workspaceId, site.id);
+      : await guestIdMaps(workspaceId, site.id);
   return {
     supabase: createAdminClient(),
     workspaceId,
@@ -103,14 +103,6 @@ export const resolveAppointmentId = async (
     site.id,
     scope.supabase,
   );
-};
-
-export const revalidateIfCanonical = (isOwner: boolean) => {
-  if (!isOwner) return;
-  revalidatePath("/", "layout");
-  revalidatePath("/");
-  revalidatePath("/o-nama");
-  revalidatePath("/admin");
 };
 
 export type AdminScope = Awaited<ReturnType<typeof adminScope>>;

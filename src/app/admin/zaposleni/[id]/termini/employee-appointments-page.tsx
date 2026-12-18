@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createAdminAppointment,
-  getEmployeeAppointments,
+  getCalendarAppointmentsOnly,
   getRescheduleDay,
   type NewAppointmentInput,
   rescheduleAppointment,
@@ -151,24 +151,24 @@ export function EmployeeAppointmentsPage({
   initial?: EmployeeAppointmentsData | null;
   loadError?: string;
 }) {
-  const [name, setName] = useState(initial?.employee.name ?? "");
+  const [name] = useState(initial?.employee.name ?? "");
   // The URL id can differ from the stored one (demo workspaces remap it).
-  const [focusId, setFocusId] = useState(initial?.employee.id ?? employeeId);
+  const [focusId] = useState(initial?.employee.id ?? employeeId);
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial?.appointments ?? [],
   );
-  const [employees, setEmployees] = useState<Array<{ id: string; name: string }>>(
+  const [employees] = useState<Array<{ id: string; name: string }>>(
     initial?.employees ?? [],
   );
-  const [services, setServices] = useState<Service[]>(initial?.services ?? []);
-  const [schedule, setSchedule] = useState<StaffSchedule>(
+  const [services] = useState<Service[]>(initial?.services ?? []);
+  const [schedule] = useState<StaffSchedule>(
     initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
   );
-  const [employeeServices, setEmployeeServices] = useState(
+  const [employeeServices] = useState(
     initial?.employeeServices ?? [],
   );
   const [message, setMessage] = useState(loadError);
-  const [missing, setMissing] = useState(initial === null && !loadError);
+  const [missing] = useState(initial === null && !loadError);
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
 
   const loadSeq = useRef(0);
@@ -176,21 +176,12 @@ export function EmployeeAppointmentsPage({
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
-      const data = await getEmployeeAppointments(employeeId);
+      // Only the appointments: the change is already on screen, and nothing
+      // here edits the employee, the services or the working hours.
+      const next = await getCalendarAppointmentsOnly(employeeId);
       // A newer reload started meanwhile; its result wins.
       if (seq !== loadSeq.current) return;
-      if (!data) {
-        setMissing(true);
-        return;
-      }
-      setMissing(false);
-      setName(data.employee.name);
-      setFocusId(data.employee.id);
-      setAppointments(data.appointments);
-      setEmployees(data.employees);
-      setServices(data.services);
-      setSchedule(data.schedule);
-      setEmployeeServices(data.employeeServices);
+      setAppointments(next);
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;

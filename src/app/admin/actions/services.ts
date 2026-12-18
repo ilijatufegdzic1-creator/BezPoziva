@@ -12,8 +12,12 @@ import {
   readSiteAppearance,
 } from "@/lib/admin/catalog";
 
-export const getServicesAdmin = async () => {
-  const { workspaceId } = await adminScope();
+/**
+ * Everything the Usluge page shows. Actions that change the list of types
+ * return it with their result, read from the workspace they just wrote to,
+ * so the page does not have to ask again.
+ */
+const readServicesAdmin = async (workspaceId: string) => {
   const [services, categories, appearance] = await Promise.all([
     getServices(workspaceId),
     getServiceCategories(workspaceId),
@@ -29,6 +33,10 @@ export const getServicesAdmin = async () => {
       : [],
   };
 };
+
+export const getServicesAdmin = async () =>
+  readServicesAdmin((await adminScope()).workspaceId);
+
 export const createService = async (input: {
   name: string;
   duration: number;
@@ -261,6 +269,7 @@ export const createServiceCategory = async (name: string) => {
       name: data.name as string,
       sortOrder: data.sort_order as number,
     },
+    data: await readServicesAdmin(workspaceId),
   };
 };
 
@@ -280,7 +289,14 @@ export const updateServiceCategory = async (id: string, name: string) => {
   if (!current) return { ok: false as const, error: "Tip nije pronađen." };
 
   const previous = current.name as string;
-  if (previous === trimmed) return { ok: true as const, previous, name: trimmed };
+  if (previous === trimmed) {
+    return {
+      ok: true as const,
+      previous,
+      name: trimmed,
+      data: await readServicesAdmin(workspaceId),
+    };
+  }
 
   const { error } = await supabase
     .from("service_categories")
@@ -295,7 +311,12 @@ export const updateServiceCategory = async (id: string, name: string) => {
     .eq("workspace_id", workspaceId)
     .eq("category", previous);
   if (cascadeError) return { ok: false as const, error: cascadeError.message };
-  return { ok: true as const, previous, name: trimmed };
+  return {
+    ok: true as const,
+    previous,
+    name: trimmed,
+    data: await readServicesAdmin(workspaceId),
+  };
 };
 
 export const deleteServiceCategory = async (id: string) => {
@@ -323,6 +344,10 @@ export const deleteServiceCategory = async (id: string) => {
     .eq("id", categoryId)
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
-  return { ok: true as const, name: current.name as string };
+  return {
+    ok: true as const,
+    name: current.name as string,
+    data: await readServicesAdmin(workspaceId),
+  };
 };
 export type ServicesAdminData = Awaited<ReturnType<typeof getServicesAdmin>>;

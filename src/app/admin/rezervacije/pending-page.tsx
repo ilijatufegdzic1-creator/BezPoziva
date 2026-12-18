@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   confirmReservation,
-  getPendingReservations,
+  getPendingAppointmentsOnly,
   getRescheduleDay,
   rescheduleAppointment,
   updateAppointmentStatus,
@@ -14,7 +15,12 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { ButtonCheck, ButtonSpinner } from "@/components/BusyButton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
-import { RescheduleModal } from "@/components/RescheduleModal";
+import { onIdle } from "@/lib/idle";
+
+// Opens on a tap: loaded on its own, once the page is idle.
+const loadRescheduleModal = () =>
+  import("@/components/RescheduleModal").then((mod) => mod.RescheduleModal);
+const RescheduleModal = dynamic(loadRescheduleModal);
 import { withMovedAppointment } from "@/lib/appointments-local";
 import {
   type Appointment,
@@ -68,11 +74,11 @@ export function PendingReservationsPage({
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial ? sortAppointmentsUpcomingFirst(initial.appointments) : [],
   );
-  const [employees, setEmployees] = useState<EmployeeRef[]>(
+  const [employees] = useState<EmployeeRef[]>(
     initial?.employees ?? [],
   );
-  const [services, setServices] = useState<Service[]>(initial?.services ?? []);
-  const [employeeServices, setEmployeeServices] = useState<EmployeeService[]>(
+  const [services] = useState<Service[]>(initial?.services ?? []);
+  const [employeeServices] = useState<EmployeeService[]>(
     initial?.employeeServices ?? [],
   );
   const [staffChoice, setStaffChoice] = useState<Record<string, string>>({});
@@ -93,16 +99,19 @@ export function PendingReservationsPage({
 
   const loadSeq = useRef(0);
 
+  useEffect(
+    () => onIdle(() => void loadRescheduleModal().catch(() => {})),
+    [],
+  );
+
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
-      const data = await getPendingReservations();
+      // Only the waiting requests: employees and services do not change here.
+      const next = await getPendingAppointmentsOnly();
       // A newer reload started meanwhile; its result wins.
       if (seq !== loadSeq.current) return;
-      setAppointments(sortAppointmentsUpcomingFirst(data.appointments));
-      setEmployees(data.employees);
-      setServices(data.services);
-      setEmployeeServices(data.employeeServices);
+      setAppointments(sortAppointmentsUpcomingFirst(next));
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current) return;

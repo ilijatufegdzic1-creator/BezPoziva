@@ -155,33 +155,35 @@ export const getReservationsCalendar = async () => {
   return { employees, services, appointments, schedule, employeeServices };
 };
 
+/**
+ * Only the appointments of the calendar. The pages call this after a change:
+ * employees, services and working hours stay as loaded, so one query
+ * replaces the five of a full reload.
+ */
+export const getCalendarAppointmentsOnly = async (employeeId?: string) => {
+  const { workspaceId, remapEmployee } = await adminScope();
+  return getCalendarAppointments(
+    workspaceId,
+    employeeId ? remapEmployee(employeeId) : undefined,
+  );
+};
+
 export const getPendingReservations = async () => {
-  const { supabase, workspaceId } = await adminScope();
-  const [employees, services, appointments] = await Promise.all([
-    getEmployees(workspaceId),
-    getServices(workspaceId),
-    getAppointmentsByStatus(workspaceId, "pending"),
-  ]);
-  const employeeIds = employees.map((item) => item.id);
-  const links =
-    employeeIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
-          .from("employee_services")
-          .select("employee_id, service_id")
-          .in("employee_id", employeeIds);
+  const { workspaceId } = await adminScope();
+  const [employees, services, appointments, employeeServices] =
+    await Promise.all([
+      getEmployees(workspaceId),
+      getServices(workspaceId),
+      getAppointmentsByStatus(workspaceId, "pending"),
+      getEmployeeServiceLinks(workspaceId),
+    ]);
+  return { employees, services, appointments, employeeServices };
+};
 
-  if (links.error) throw new Error(links.error.message);
-
-  return {
-    employees,
-    services,
-    appointments,
-    employeeServices: (links.data ?? []).map((item) => ({
-        employeeId: item.employee_id as string,
-        serviceId: item.service_id as string,
-      })),
-  };
+/** Only the requests still waiting; see getCalendarAppointmentsOnly. */
+export const getPendingAppointmentsOnly = async () => {
+  const { workspaceId } = await adminScope();
+  return getAppointmentsByStatus(workspaceId, "pending");
 };
 export const getEmployeeAppointments = async (employeeId: string) => {
   const { workspaceId, remapEmployee } = await adminScope();

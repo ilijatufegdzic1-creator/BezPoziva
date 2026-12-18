@@ -13,6 +13,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { StatsBreakdownCard } from "@/components/StatsBreakdownCard";
 import { StatsComparisonCard } from "@/components/StatsComparisonCard";
+import { onIdle } from "@/lib/idle";
 import { StatsDayPickerDialog } from "@/components/StatsDayPickerDialog";
 import {
   StatsHoursCard,
@@ -42,7 +43,8 @@ const MODE_OPTIONS: { id: Mode; label: string }[] = [
   { id: "day", label: "Dan" },
 ];
 
-const RANGES: StatsRange[] = ["7", "30", "all"];
+/** Periods cheap enough to load ahead of the tap. */
+const PRELOADED_RANGES: StatsRange[] = ["7", "30"];
 
 /** Services listed before "Prikaži sve usluge". */
 const SERVICE_ROWS = 4;
@@ -209,10 +211,16 @@ export function StatsPage({
     if (mode === "day") return;
     loadInsights(active);
     if (mode === "custom") return;
-    // The other periods load behind it, so switching to one is instant.
-    for (const range of RANGES) {
-      if (range !== mode) loadStats(rangeRequest(range, staffFilterId));
-    }
+    // The short periods load behind it, so switching to one is instant. They
+    // wait until the page is idle: Server Actions run one at a time, so
+    // starting them at once would hold up whatever is tapped first. "Od
+    // početka" reads the whole history and loads when it is picked.
+    const preload = () => {
+      for (const range of PRELOADED_RANGES) {
+        if (range !== mode) loadStats(rangeRequest(range, staffFilterId));
+      }
+    };
+    return onIdle(preload);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names everything the request depends on
   }, [activeKey, mode]);
 

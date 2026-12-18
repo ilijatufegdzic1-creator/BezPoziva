@@ -9,7 +9,6 @@ import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder"
 import {
   adminScope,
   adminWriteScope,
-  revalidateIfCanonical,
 } from "@/lib/admin/scope";
 import { requireAdmin } from "@/lib/admin-session";
 import {
@@ -153,7 +152,7 @@ export const changeSalonPassword = async (current: string, next: string) => {
 export const updateSalonHours = async (hours: BusinessHours[]) => {
   const hoursError = hoursInputError(hours);
   if (hoursError) return { ok: false as const, error: hoursError };
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase.from("salon_hours").upsert(
     hours.map((item) => ({
       workspace_id: workspaceId,
@@ -162,12 +161,11 @@ export const updateSalonHours = async (hours: BusinessHours[]) => {
     { onConflict: "workspace_id,day" },
   );
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const };
 };
 
 export const addSalonClosedDay = async (dateKey: string) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     return { ok: false as const, error: "Izaberite dan, mesec i godinu." };
   }
@@ -185,19 +183,17 @@ export const addSalonClosedDay = async (dateKey: string) => {
     }
     return { ok: false as const, error: error.message };
   }
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, closedDays: await readClosedDays(workspaceId) };
 };
 
 export const deleteSalonClosedDay = async (dateKey: string) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("salon_closed_days")
     .delete()
     .eq("workspace_id", workspaceId)
     .eq("closed_date", dateKey);
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, closedDays: await readClosedDays(workspaceId) };
 };
 export const updateSalonContact = async (
@@ -206,7 +202,7 @@ export const updateSalonContact = async (
   address: string,
   email: string,
 ) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -219,7 +215,6 @@ export const updateSalonContact = async (
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
@@ -249,7 +244,7 @@ export const updateClientReminder = async (value: ClientReminder) => {
 };
 
 export const updateAllowMultiService = async (allowMultiService: boolean) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -259,6 +254,5 @@ export const updateAllowMultiService = async (allowMultiService: boolean) => {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };

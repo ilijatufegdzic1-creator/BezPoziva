@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createServiceCategory,
   deleteService,
   deleteServiceCategory,
-  getServicesAdmin,
   reorderServiceList,
+  type ServicesAdminData,
   updateServiceCategory,
   updateServicePrices,
 } from "@/app/admin/actions/services";
@@ -37,7 +38,12 @@ import {
   unsavedBarGhostButton,
   unsavedBarPrimaryButton,
 } from "@/components/UnsavedBar";
-import { ServiceEditor } from "./ServiceEditor";
+import { onIdle } from "@/lib/idle";
+
+// The side editor opens on a tap: loaded on its own, once the page is idle.
+const loadServiceEditor = () =>
+  import("./ServiceEditor").then((mod) => mod.ServiceEditor);
+const ServiceEditor = dynamic(loadServiceEditor);
 
 /** What the list is being used for; prices and order are changed in bulk. */
 type Mode = "view" | "prices" | "order";
@@ -125,6 +131,7 @@ export function ServicesPage({
   loadError?: string;
 }) {
   const [services, setServices] = useState(initialServices);
+  useEffect(() => onIdle(() => void loadServiceEditor().catch(() => {})), []);
   const [categories, setCategories] = useState(initialCategories);
   const [promoIds, setPromoIds] = useState(initialPromoServiceIds);
   const [allowMultiService, setAllowMultiService] = useState(
@@ -169,8 +176,9 @@ export function ServicesPage({
         .filter((group) => group.services.length > 0)
     : groups;
 
-  const reload = useCallback(async () => {
-    const data = await getServicesAdmin();
+  // The actions on service types answer with the fresh lists, so the page
+  // takes them from the result instead of asking the server a second time.
+  const adopt = useCallback((data: ServicesAdminData) => {
     setServices(data.services);
     setCategories(data.categories);
     setAllowMultiService(data.allowMultiService);
@@ -235,7 +243,7 @@ export function ServicesPage({
       return false;
     }
     closeTypeForms();
-    await reload();
+    adopt(result.data);
     return true;
   };
 
@@ -246,7 +254,7 @@ export function ServicesPage({
       return false;
     }
     closeTypeForms();
-    await reload();
+    adopt(result.data);
     return true;
   };
 
@@ -258,7 +266,7 @@ export function ServicesPage({
       return;
     }
     closeTypeForms();
-    await reload();
+    adopt(result.data);
   };
 
   /* ---- how many services a client picks ---- */

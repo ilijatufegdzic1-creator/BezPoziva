@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { getAdminRole } from "@/lib/admin-session";
 import { signValue, verifyValue } from "@/lib/signed-cookie";
+import { cachedForWorkspace } from "@/lib/public-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   getSiteWorkspace,
@@ -199,14 +200,7 @@ export const buildGuestIdMaps = async (
 ): Promise<GuestIdMaps> => {
   if (destId === srcId) return emptyGuestIdMaps();
   const supabase = createAdminClient();
-  const [
-    { data: srcServices },
-    { data: destServices },
-    { data: srcEmployees },
-    { data: destEmployees },
-    { data: srcCategories },
-    { data: destCategories },
-  ] = await Promise.all([
+  const results = await Promise.all([
     supabase
       .from("services")
       .select("id, name, sort_order")
@@ -226,6 +220,17 @@ export const buildGuestIdMaps = async (
       .select("id, name")
       .eq("workspace_id", destId),
   ]);
+  // A failed read must not look like "nothing to map": the result is cached.
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  const [
+    { data: srcServices },
+    { data: destServices },
+    { data: srcEmployees },
+    { data: destEmployees },
+    { data: srcCategories },
+    { data: destCategories },
+  ] = results;
 
   return {
     services: mapByKey(
@@ -246,6 +251,19 @@ export const buildGuestIdMaps = async (
     appointments: {},
   };
 };
+
+/**
+ * buildGuestIdMaps, kept between requests. A guest's every admin request
+ * needs the maps, and they only change when the guest edits services,
+ * employees or service types; those writes expire the sandbox's cache tag
+ * (adminWriteScope), so the six reads run once per change, not per request.
+ */
+export const guestIdMaps = (destId: string, srcId: string) =>
+  destId === srcId
+    ? Promise.resolve(emptyGuestIdMaps())
+    : cachedForWorkspace(`guest-id-maps:${srcId}`, destId, () =>
+        buildGuestIdMaps(destId, srcId),
+      );
 
 export const remapGuestAppointmentId = async (
   destId: string,
@@ -313,11 +331,11 @@ export const ensureGuestWriteWorkspace = async () => {
   if (existing && (await sandboxExists(existing))) {
     return {
       workspaceId: existing,
-      maps: await buildGuestIdMaps(existing, site.id),
+      maps: await guestIdMaps(existing, site.id),
     };
   }
   const workspaceId = await cloneDemoWorkspace(site.id);
-  const maps = await buildGuestIdMaps(workspaceId, site.id);
+  const maps = await guestIdMaps(workspaceId, site.id);
   await setWorkspaceCookie(workspaceId);
   return { workspaceId, maps };
 };

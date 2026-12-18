@@ -1,11 +1,8 @@
 "use server";
 
 import { adminScope } from "@/lib/admin/scope";
-import {
-  readClosedDays,
-  readSalonHours,
-  readSiteAppearance,
-} from "@/lib/admin/catalog";
+import { readClosedDays, readSalonHours } from "@/lib/admin/catalog";
+import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { EMPTY_ADMIN_NAV_STATUS, type AdminNavStatus } from "@/lib/admin-nav";
 import { isClosedDay, todayInSalon, weekdayInSalon } from "@/lib/booking";
 
@@ -20,7 +17,9 @@ export const getAdminNavStatus = async (): Promise<AdminNavStatus> => {
   try {
     const { workspaceId } = await adminScope();
     const [appearance, salonHours, closedDays] = await Promise.all([
-      readSiteAppearance(workspaceId),
+      // The cached site settings the layout already reads: every admin write
+      // to them expires the cache, so the promotion mark stays current.
+      fetchSiteAppearanceByWorkspace(workspaceId),
       readSalonHours(workspaceId),
       readClosedDays(workspaceId),
     ]);

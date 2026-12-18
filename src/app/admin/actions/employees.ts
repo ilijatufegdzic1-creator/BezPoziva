@@ -25,7 +25,6 @@ import { siteAssetUrl } from "@/lib/theme";
 import {
   adminScope,
   adminWriteScope,
-  revalidateIfCanonical,
 } from "@/lib/admin/scope";
 import {
   getEmployees,
@@ -177,7 +176,7 @@ export const renameEmployee = async (employeeId: string, name: string) => {
       error: `Ime može imati najviše ${MAX_EMPLOYEE_NAME} znakova.`,
     };
   }
-  const { supabase, workspaceId, isOwner, remapEmployee } =
+  const { supabase, workspaceId, remapEmployee } =
     await adminWriteScope();
   const { data, error } = await supabase
     .from("employees")
@@ -188,7 +187,6 @@ export const renameEmployee = async (employeeId: string, name: string) => {
     .maybeSingle();
   if (error) return { ok: false as const, error: error.message };
   if (!data) return { ok: false as const, error: "Nepoznat zaposleni." };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, name: trimmed };
 };
 

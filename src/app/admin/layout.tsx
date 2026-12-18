@@ -25,12 +25,14 @@ export default async function AdminLayout({
   // A subdomain no salon owns has no admin to show.
   if (isStraySalonHost(await getSiteWorkspace())) redirect(MARKETING_SITE_URL);
 
-  const [appearance, session, pendingCount] = await Promise.all([
+  // One round of reads. Without a session the nav status resolves to its
+  // empty value on its own, so it does not have to wait for the session.
+  const [appearance, session, pendingCount, navStatus] = await Promise.all([
     fetchPublicSiteAppearance(),
     getAdminSession(),
     getAdminNavPendingCount(),
+    getAdminNavStatus(),
   ]);
-  const navStatus = session.authenticated ? await getAdminNavStatus() : null;
   preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
@@ -47,7 +49,7 @@ export default async function AdminLayout({
       {session.authenticated ? (
         <AdminShell
           pendingCount={pendingCount}
-          navStatus={navStatus ?? undefined}
+          navStatus={navStatus}
           isDemo={session.isDemo}
         >
           <AdminPageTransition>{children}</AdminPageTransition>

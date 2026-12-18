@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
 import type {
   NewAppointmentInput,
   RescheduleDayResult,
@@ -27,10 +28,7 @@ import {
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import { AdminAppointmentDialog } from "@/components/AdminAppointmentDialog";
-import {
-  AdminNewAppointmentDialog,
-  type NewAppointmentResult,
-} from "@/components/AdminNewAppointmentDialog";
+import type { NewAppointmentResult } from "@/components/AdminNewAppointmentDialog";
 import {
   AdminCalendarPicker,
   Chevron,
@@ -40,7 +38,19 @@ import {
 import { AdminDayAgenda } from "@/components/AdminDayAgenda";
 import { AdminDayGrid } from "@/components/AdminDayGrid";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
-import { RescheduleModal } from "@/components/RescheduleModal";
+import { onIdle } from "@/lib/idle";
+
+// The two big windows open on a tap, so their code stays out of the page's
+// first download. It is fetched once the page is idle, so the first tap does
+// not wait for it.
+const loadNewAppointmentDialog = () =>
+  import("@/components/AdminNewAppointmentDialog").then(
+    (mod) => mod.AdminNewAppointmentDialog,
+  );
+const loadRescheduleModal = () =>
+  import("@/components/RescheduleModal").then((mod) => mod.RescheduleModal);
+const AdminNewAppointmentDialog = dynamic(loadNewAppointmentDialog);
+const RescheduleModal = dynamic(loadRescheduleModal);
 
 type EmployeeRef = { id: string; name: string };
 
@@ -117,6 +127,14 @@ export function AdminReservationsCalendar({
     staffId: string | null;
   } | null>(null);
   const earliestKey = earliestCalendarMonthStart();
+  useEffect(
+    () =>
+      onIdle(() => {
+        void loadNewAppointmentDialog().catch(() => {});
+        void loadRescheduleModal().catch(() => {});
+      }),
+    [],
+  );
   const [selectedDate, setSelectedDate] = useState(today);
   const [viewMode, setViewMode] = useState<ViewMode>("auto");
   const [staffFilterId, setStaffFilterId] = useState<string | null>(null);

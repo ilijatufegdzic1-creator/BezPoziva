@@ -114,8 +114,8 @@ export function EmployeeProfilePage({
     }
     setMessage("");
     setEditing(false);
-    // The navigation and the list read the name on the server.
-    router.refresh();
+    // No refresh here: both actions expire the salon's cache tag, and Next
+    // answers such an action with the page and its navigation rendered anew.
     return true;
   };
 

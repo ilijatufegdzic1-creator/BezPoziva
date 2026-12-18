@@ -1,8 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   type SiteAdminData,
   deletePromo,
@@ -12,7 +13,12 @@ import {
 } from "@/app/admin/actions/site";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { PromoEditor } from "./PromoEditor";
+import { onIdle } from "@/lib/idle";
+
+// The editor opens on a tap: loaded on its own, once the page is idle.
+const loadPromoEditor = () =>
+  import("./PromoEditor").then((mod) => mod.PromoEditor);
+const PromoEditor = dynamic(loadPromoEditor);
 import { PromoOverview } from "./PromoOverview";
 import {
   clearStoredPromoDraft,
@@ -46,7 +52,6 @@ export function PromoPage({
   /** Today's date in the salon, as a date key. */
   today: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const step = parsePromoStep(useSearchParams().get(STEP_PARAM));
   const services = useMemo(() => initial?.services ?? [], [initial]);
@@ -78,6 +83,8 @@ export function PromoPage({
   const draft = stored ?? baseline;
   const hasDraft = stored !== null && !sameDraft(stored, baseline);
   const editing = step !== null && initial !== null;
+
+  useEffect(() => onIdle(() => void loadPromoEditor().catch(() => {})), []);
 
   // Closing the tab is the one way out that loses the draft for good.
   useEffect(() => {
@@ -157,8 +164,6 @@ export function PromoPage({
       adopt(result.appearance);
       setNotice({ text: "Promocija je sačuvana.", failed: false });
       showOverview();
-      // The navigation shows whether a promotion is running.
-      router.refresh();
       return null;
     } catch {
       return ACTION_FAILED;
@@ -174,7 +179,6 @@ export function PromoPage({
       }
       adopt(result.appearance);
       setNotice({ text: "Promocija je obrisana.", failed: false });
-      router.refresh();
     } catch {
       setNotice({ text: ACTION_FAILED, failed: true });
     }
@@ -191,7 +195,6 @@ export function PromoPage({
         return;
       }
       setNotice(null);
-      router.refresh();
     } catch {
       setSaved((current) => ({ ...current, paused: !paused }));
       setNotice({ text: ACTION_FAILED, failed: true });
@@ -209,7 +212,6 @@ export function PromoPage({
         imageUrl: result.appearance.promoUrl,
         hasContent: result.appearance.hasPromo,
       }));
-      router.refresh();
       return null;
     } catch {
       return "Slika nije sačuvana. Proverite vezu ili probajte manju sliku.";

@@ -13,7 +13,6 @@ import { appearancePresetById } from "@/lib/appearance-presets";
 import {
   adminScope,
   adminWriteScope,
-  revalidateIfCanonical,
 } from "@/lib/admin/scope";
 import {
   getServices,
@@ -51,7 +50,7 @@ export const updateSiteTheme = async (input: {
   bodyFont: string;
   heroPresetId?: string;
 }) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const nextBackground = normalizeHex(input.background);
   const nextAccent = normalizeHex(input.accent);
   if (!nextBackground || !nextAccent) {
@@ -111,7 +110,6 @@ export const updateSiteTheme = async (input: {
   if (staleHeroPath) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([staleHeroPath]);
   }
-  revalidateIfCanonical(isOwner);
   const appearance = await readSiteAppearance(workspaceId);
   return {
     ok: true as const,
@@ -122,7 +120,7 @@ export const updateSiteTheme = async (input: {
 
 
 export const uploadHeroImage = async (formData: FormData) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false as const, error: "Izaberite sliku." };
@@ -164,7 +162,6 @@ export const uploadHeroImage = async (formData: FormData) => {
   if (current.heroPath && current.heroPath !== path) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.heroPath]);
   }
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 export const savePromo = async (input: {
@@ -172,7 +169,7 @@ export const savePromo = async (input: {
   expiresOn: string;
   deals: Array<{ serviceId: string; amount: string; weekdays?: number[] }>;
 }) => {
-  const { supabase, workspaceId, isOwner, remapService } = await adminWriteScope();
+  const { supabase, workspaceId, remapService } = await adminWriteScope();
   const expiresOn = input.expiresOn.trim();
   const expiryKey = expiresOn ? normalizeDateKey(expiresOn) : null;
   if (expiresOn && !expiryKey) {
@@ -248,13 +245,11 @@ export const savePromo = async (input: {
     const { error: insertError } = await supabase.from("promo_deals").insert(rows);
     if (insertError) return { ok: false as const, error: insertError.message };
   }
-
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
 export const deletePromo = async () => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const current = await readSiteAppearance(workspaceId);
 
   if (current.promoPath) {
@@ -279,13 +274,12 @@ export const deletePromo = async () => {
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
 /** Hides the promotion from clients, or shows it again; nothing is deleted. */
 export const setPromoPaused = async (paused: boolean) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
     .update({
@@ -294,12 +288,11 @@ export const setPromoPaused = async (paused: boolean) => {
     })
     .eq("workspace_id", workspaceId);
   if (error) return { ok: false as const, error: error.message };
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
 export const uploadPromoImage = async (formData: FormData) => {
-  const { supabase, workspaceId, isOwner } = await adminWriteScope();
+  const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false as const, error: "Izaberite sliku." };
@@ -341,7 +334,6 @@ export const uploadPromoImage = async (formData: FormData) => {
   if (current.promoPath && current.promoPath !== path) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.promoPath]);
   }
-  revalidateIfCanonical(isOwner);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 export const restoreGuestDemo = async () => {
