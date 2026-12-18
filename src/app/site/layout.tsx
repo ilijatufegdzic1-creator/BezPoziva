@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./site.css";
 import type { CSSProperties } from "react";
 import { marketingBody, marketingHeading } from "@/app/site/marketing-fonts";
 import { SiteAnalytics } from "@/components/site/SiteAnalytics";
