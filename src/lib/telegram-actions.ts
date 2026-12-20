@@ -31,12 +31,39 @@ export const appointmentCallbackData = (
   appointmentId: string,
 ) => `${ACTION_CODES[action]}:${appointmentId}`;
 
-export const parseAppointmentCallback = (
-  data: string,
-): { action: AppointmentAction; appointmentId: string } | null => {
+/**
+ * Picking who takes a confirmed reservation that has no employee yet. Two
+ * full ids do not fit Telegram's 64 bytes, so the employee is named by the
+ * start of their id; the salon's own employees tell which one it is.
+ */
+const STAFF_CODE = "st";
+const STAFF_KEY_LENGTH = 8;
+const STAFF_KEY_RE = /^[0-9a-f]{8}$/i;
+
+export const staffCallbackData = (appointmentId: string, employeeId: string) =>
+  `${STAFF_CODE}:${appointmentId}:${employeeId.slice(0, STAFF_KEY_LENGTH)}`;
+
+/** Whether a button's employee key names this employee. */
+export const matchesStaffKey = (employeeId: string, staffKey: string) =>
+  employeeId.toLowerCase().startsWith(staffKey.toLowerCase());
+
+/** What a tap on one of our buttons asks for. */
+export type AppointmentTap =
+  | { action: AppointmentAction; appointmentId: string }
+  | { action: "staff"; appointmentId: string; staffKey: string };
+
+export const parseAppointmentCallback = (data: string): AppointmentTap | null => {
   const sep = data.indexOf(":");
   if (sep <= 0) return null;
   const code = data.slice(0, sep);
+  if (code === STAFF_CODE) {
+    const [appointmentId = "", staffKey = "", ...rest] = data
+      .slice(sep + 1)
+      .split(":");
+    if (rest.length > 0) return null;
+    if (!UUID_RE.test(appointmentId) || !STAFF_KEY_RE.test(staffKey)) return null;
+    return { action: "staff", appointmentId, staffKey };
+  }
   const appointmentId = data.slice(sep + 1);
   if (!UUID_RE.test(appointmentId)) return null;
   const action = (Object.keys(ACTION_CODES) as AppointmentAction[]).find(
@@ -50,12 +77,19 @@ export const parseAppointmentCallback = (
  * would refuse the link (it accepts only public https addresses, so not a
  * development machine).
  */
-export const adminPendingUrl = (origin: string) => {
+export const adminPendingUrl = (origin: string) =>
+  adminPageUrl(origin, "/admin/rezervacije");
+
+/** The calendar of confirmed appointments; "" as for adminPendingUrl. */
+export const adminCalendarUrl = (origin: string) =>
+  adminPageUrl(origin, "/admin/termini");
+
+function adminPageUrl(origin: string, path: string) {
   const base = origin.trim().replace(/\/+$/, "");
   if (!/^https:\/\/[^/]+\.[^/]+$/.test(base)) return "";
   if (/^https:\/\/[^/]*localhost(:\d+)?$/.test(base)) return "";
-  return `${base}/admin/rezervacije`;
-};
+  return `${base}${path}`;
+}
 
 /** Buttons under a reservation that waits for the salon's answer. */
 export const pendingKeyboard = (
@@ -78,6 +112,45 @@ export const pendingKeyboard = (
   ];
 };
 
+/**
+ * The link to the calendar alone, under a message about a confirmed
+ * appointment that needs no answer.
+ */
+export const calendarLinkKeyboard = (origin = ""): TelegramKeyboard => {
+  const url = adminCalendarUrl(origin);
+  return url ? [[{ text: "Otvori u adminu", url }]] : [];
+};
+
+/** Telegram shows a few names well; a bigger team picks in the admin. */
+const MAX_STAFF_BUTTONS = 8;
+
+/**
+ * Buttons under a confirmed reservation nobody is assigned to: one per
+ * employee who could take it, two in a row.
+ */
+export const staffChoiceKeyboard = (
+  appointmentId: string,
+  employees: { id: string; name: string }[],
+  origin = "",
+): TelegramKeyboard => {
+  const rows: TelegramKeyboard = [];
+  const shown = employees.slice(0, MAX_STAFF_BUTTONS);
+  for (let index = 0; index < shown.length; index += 2) {
+    rows.push(
+      shown.slice(index, index + 2).map((employee) => ({
+        text: employee.name,
+        data: staffCallbackData(appointmentId, employee.id),
+      })),
+    );
+  }
+  // The waiting page lists these too, with the same choice.
+  const pendingUrl = adminPendingUrl(origin);
+  return [
+    ...rows,
+    ...(pendingUrl ? [[{ text: "Otvori u adminu", url: pendingUrl }]] : []),
+  ];
+};
+
 /** The second step of cancelling, so one stray tap cannot cancel a booking. */
 export const cancelStepKeyboard = (appointmentId: string): TelegramKeyboard => [
   [
@@ -91,16 +164,29 @@ export const cancelStepKeyboard = (appointmentId: string): TelegramKeyboard => [
 
 export const NEW_BOOKING_TITLE = "Nova rezervacija — čeka potvrdu";
 export const CHANGE_REQUEST_TITLE = "Zahtev za promenu termina";
+/** A salon with „Uvek potvrdi“ on: the booking needs no answer. */
+export const CONFIRMED_BOOKING_TITLE = "✅ Nova rezervacija — potvrđena";
+/** Confirmed, and the owner chooses who takes it. */
+export const PICK_STAFF_TITLE = "✅ Potvrđeno — izaberite zaposlenog";
+export const STAFF_REMINDER_TITLE = "⏰ Za 2h — izaberite zaposlenog";
+/** With „Uvek potvrdi“ on, a client's new time holds at once. */
+export const CLIENT_MOVED_TITLE = "Klijent je promenio termin";
 
-/** The first line of a reservation message once its state is known. */
+/**
+ * The first line of a reservation message once its state is known.
+ * `hasStaff` is false for a confirmed one still waiting for an employee.
+ */
 export const appointmentNoticeTitle = (
   status: AppointmentStatus,
   changeRequested: boolean,
+  hasStaff = true,
 ) => {
   if (status === "pending") {
     return changeRequested ? CHANGE_REQUEST_TITLE : NEW_BOOKING_TITLE;
   }
-  if (status === "confirmed") return "✅ Potvrđeno";
+  if (status === "confirmed") {
+    return hasStaff ? "✅ Potvrđeno" : PICK_STAFF_TITLE;
+  }
   if (status === "cancelled") return "✖️ Otkazano";
   if (status === "no_show") return "Klijent nije došao";
   return "Termin je završen";

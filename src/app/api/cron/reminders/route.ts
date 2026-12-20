@@ -1,4 +1,5 @@
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
+import { sendDueStaffReminders } from "@/lib/send-staff-reminders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,20 +11,47 @@ const isAuthorized = (request: Request) => {
   return header === `Bearer ${secret}`;
 };
 
-/** Every 10 minutes: email reminders for appointments that reached their time. */
+/**
+ * Every 10 minutes: email reminders to clients whose appointment reached its
+ * reminder time, and Telegram reminders to owners to pick an employee for a
+ * confirmed appointment that starts within two hours and still has none.
+ */
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  try {
-    const result = await sendDueClientReminders();
-    return Response.json(result, {
-      status: result.due > 0 && result.sent === 0 ? 500 : 200,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Reminders failed";
-    console.error("[cron] reminders", error);
-    return Response.json({ error: message }, { status: 500 });
+  // One kind failing must not hold back the other.
+  const [clients, staff] = await Promise.allSettled([
+    sendDueClientReminders(),
+    sendDueStaffReminders(),
+  ]);
+  for (const [name, outcome] of [
+    ["clients", clients],
+    ["staff", staff],
+  ] as const) {
+    if (outcome.status === "rejected") {
+      console.error(`[cron] reminders ${name}`, outcome.reason);
+    }
   }
+  const message = (reason: unknown) =>
+    reason instanceof Error ? reason.message : "Reminders failed";
+
+  const failed =
+    clients.status === "rejected" ||
+    staff.status === "rejected" ||
+    (clients.value.due > 0 && clients.value.sent === 0) ||
+    (staff.value.due > 0 && staff.value.sent === 0 && staff.value.failed > 0);
+  return Response.json(
+    {
+      ...(clients.status === "fulfilled"
+        ? clients.value
+        : { error: message(clients.reason) }),
+      staff:
+        staff.status === "fulfilled"
+          ? staff.value
+          : { error: message(staff.reason) },
+    },
+    { status: failed ? 500 : 200 },
+  );
 }

@@ -8,13 +8,21 @@ import {
 } from "@/lib/confirm-appointment";
 import { formatTelegramBooking } from "@/lib/notify";
 import { salonHasTelegramChat } from "@/lib/salon-notify";
+import {
+  assignAppointmentStaff,
+  salonOrigin,
+  STAFF_ALREADY_CHOSEN_ERROR,
+  staffChoicesFor,
+} from "@/lib/staff-choice";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  type AppointmentAction,
+  type AppointmentTap,
   type TelegramKeyboard,
   appointmentNoticeTitle,
   cancelStepKeyboard,
+  matchesStaffKey,
   pendingKeyboard,
+  staffChoiceKeyboard,
 } from "@/lib/telegram-actions";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -36,7 +44,7 @@ const NOT_FOUND: AppointmentTapResult = {
 };
 
 const ROW_COLUMNS =
-  "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, note, status, client_reschedule_requested";
+  "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested";
 
 type Row = {
   id: string;
@@ -47,6 +55,7 @@ type Row = {
   service_id: string;
   staff_id: string | null;
   start_time: string;
+  end_time: string;
   note: string | null;
   status: AppointmentStatus;
   client_reschedule_requested: boolean | null;
@@ -63,24 +72,10 @@ const loadRow = async (supabase: AdminClient, appointmentId: string) => {
 };
 
 /**
- * `https://` plus the salon's address, for links sent from outside a request
- * to its site (Telegram calls us on our own domain). Our subdomain first, the
- * same choice the reminder emails make.
+ * The message as it should read now. It has buttons only while something is
+ * still to be answered: a waiting reservation, or a confirmed one nobody is
+ * assigned to.
  */
-const salonOrigin = async (supabase: AdminClient, workspaceId: string) => {
-  const { data, error } = await supabase
-    .from("workspace_hosts")
-    .select("host, is_primary")
-    .eq("workspace_id", workspaceId);
-  if (error) return "";
-  const rows = data ?? [];
-  const host = String(
-    (rows.find((row) => row.is_primary === true) ?? rows[0])?.host ?? "",
-  ).trim();
-  return host ? `https://${host}` : "";
-};
-
-/** The message as it should read now, with buttons only while it waits. */
 const renderMessage = async (
   supabase: AdminClient,
   row: Row,
@@ -98,8 +93,13 @@ const renderMessage = async (
           .then((result) => result.data)
       : Promise.resolve(null),
   ]);
+  const needsStaff = row.status === "confirmed" && !row.staff_id;
   const text = formatTelegramBooking(
-    appointmentNoticeTitle(row.status, row.client_reschedule_requested === true),
+    appointmentNoticeTitle(
+      row.status,
+      row.client_reschedule_requested === true,
+      !needsStaff,
+    ),
     {
       clientName: row.client_name,
       phone: row.phone ?? "",
@@ -107,13 +107,22 @@ const renderMessage = async (
       serviceName,
       startTime: row.start_time,
       note: row.note ?? "",
-      staffName: (employee?.name as string | undefined) ?? "Prvi slobodni",
+      staffName:
+        (employee?.name as string | undefined) ??
+        (needsStaff ? "Nije izabran" : "Prvi slobodni"),
     },
   );
-  return {
-    text,
-    keyboard: row.status === "pending" ? pendingKeyboard(row.id, origin) : undefined,
-  };
+  if (row.status === "pending") {
+    return { text, keyboard: pendingKeyboard(row.id, origin) };
+  }
+  if (!needsStaff) return { text, keyboard: undefined };
+  const choices = await staffChoicesFor(supabase, row.workspace_id, {
+    id: row.id,
+    serviceIds,
+    startTime: row.start_time,
+    endTime: row.end_time,
+  });
+  return { text, keyboard: staffChoiceKeyboard(row.id, choices, origin) };
 };
 
 /**
@@ -124,9 +133,9 @@ const renderMessage = async (
  */
 export const handleAppointmentTap = async (
   chatId: string,
-  action: AppointmentAction,
-  appointmentId: string,
+  tap: AppointmentTap,
 ): Promise<AppointmentTapResult> => {
+  const { action, appointmentId } = tap;
   const supabase = createAdminClient();
   const row = await loadRow(supabase, appointmentId);
   if (!row) return NOT_FOUND;
@@ -141,6 +150,33 @@ export const handleAppointmentTap = async (
   };
 
   if (action === "back") return current("");
+
+  if (tap.action === "staff") {
+    const { data: employees, error } = await supabase
+      .from("employees")
+      .select("id")
+      .eq("workspace_id", workspaceId);
+    if (error) return current("Nije uspelo. Pokušajte ponovo.", true);
+    const matches = (employees ?? []).filter((item) =>
+      matchesStaffKey(item.id as string, tap.staffKey),
+    );
+    // No match: the employee was removed since the message was sent.
+    if (matches.length !== 1) {
+      return current("Zaposleni nije pronađen. Izaberite ponovo.", true);
+    }
+    const assigned = await assignAppointmentStaff(
+      supabase,
+      workspaceId,
+      appointmentId,
+      matches[0]?.id as string,
+    );
+    if (assigned.ok) return current(`Dodeljeno: ${assigned.staffName}.`);
+    // Picking someone who is busy needs a yes the buttons cannot ask for.
+    if ("conflict" in assigned) {
+      return current(`${assigned.error} Otvorite admin da dodelite.`, true);
+    }
+    return current(assigned.error, assigned.error !== STAFF_ALREADY_CHOSEN_ERROR);
+  }
 
   if (action === "cancel") {
     if (row.status !== "pending") return current(NOT_PENDING_ERROR);

@@ -70,8 +70,9 @@ const connectChat = async (code: string, chatId: string) => {
 };
 
 /**
- * A tap on Potvrdi or Otkaži under a reservation message. The tap is always
- * answered, or the button keeps spinning on the owner's phone.
+ * A tap on a button under a reservation message: Potvrdi, Otkaži, or an
+ * employee's name. The tap is always answered, or the button keeps spinning
+ * on the owner's phone.
  */
 const answerTap = async (callback: TelegramCallback) => {
   const callbackId = callback.id?.trim() ?? "";
@@ -85,11 +86,7 @@ const answerTap = async (callback: TelegramCallback) => {
   }
 
   try {
-    const result = await handleAppointmentTap(
-      chatId,
-      parsed.action,
-      parsed.appointmentId,
-    );
+    const result = await handleAppointmentTap(chatId, parsed);
     if (result.message) {
       await editTelegramMessage(
         chatId,

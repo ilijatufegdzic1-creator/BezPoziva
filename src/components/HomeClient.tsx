@@ -159,6 +159,7 @@ export function HomeClient({
     }
     // The success screen does not need fresh slots, so do not wait for them.
     void refreshAvailability();
+    return { confirmed: result.confirmed };
   };
 
   const openOffer = useCallback(() => setOfferOpen(true), []);

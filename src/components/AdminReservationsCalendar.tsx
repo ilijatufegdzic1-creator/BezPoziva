@@ -11,6 +11,7 @@ import {
   type Appointment,
   type Service,
   addCalendarDays,
+  appointmentServiceIds,
   earliestCalendarMonthStart,
   toDateKey,
   todayInSalon,
@@ -27,7 +28,10 @@ import {
 } from "@/lib/day-grid";
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
-import { AdminAppointmentDialog } from "@/components/AdminAppointmentDialog";
+import {
+  AdminAppointmentDialog,
+  type AssignStaffResult,
+} from "@/components/AdminAppointmentDialog";
 import type { NewAppointmentResult } from "@/components/AdminNewAppointmentDialog";
 import {
   AdminCalendarPicker,
@@ -74,6 +78,15 @@ type AdminReservationsCalendarProps = {
   employeeServices?: Array<{ employeeId: string; serviceId: string }>;
   /** Writes in a new appointment; without it nothing can be added here. */
   onCreate?: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
+  /**
+   * Gives a confirmed appointment that has no employee to one; without it
+   * the appointment's window offers no choice.
+   */
+  onAssignStaff?: (
+    appointmentId: string,
+    staffId: string,
+    allowOverlap: boolean,
+  ) => Promise<AssignStaffResult>;
 };
 
 /** "list" and "grid" are the user's pick; "auto" follows the space there is. */
@@ -118,6 +131,7 @@ export function AdminReservationsCalendar({
   onReschedule,
   employeeServices = [],
   onCreate,
+  onAssignStaff,
 }: AdminReservationsCalendarProps) {
   const today = todayInSalon();
   const now = useSalonNow();
@@ -224,6 +238,22 @@ export function AdminReservationsCalendar({
   const detailsAppointment = detailsId
     ? appointments.find((item) => item.id === detailsId) ?? null
     : null;
+  // Who does every service of that appointment: the choice for one that has
+  // no employee yet. Without the links everybody is offered.
+  const detailsStaffOptions =
+    detailsAppointment && !detailsAppointment.staffId
+      ? employees.filter((employee) =>
+          employeeServices.length === 0
+            ? true
+            : appointmentServiceIds(detailsAppointment).every((serviceId) =>
+                employeeServices.some(
+                  (link) =>
+                    link.employeeId === employee.id &&
+                    link.serviceId === serviceId,
+                ),
+              ),
+        )
+      : [];
 
   const selectDate = (dateKey: string) => {
     if (dateKey < earliestKey) return;
@@ -453,12 +483,30 @@ export function AdminReservationsCalendar({
 
       {detailsAppointment ? (
         <AdminAppointmentDialog
+          key={detailsAppointment.id}
           appointment={detailsAppointment}
           services={services}
           staffLabel={
-            showStaffFilter && staffFilterId === null
+            showStaffFilter &&
+            staffFilterId === null &&
+            // One still without an employee offers the choice instead.
+            (detailsAppointment.staffId || !onAssignStaff)
               ? staffName(employees, detailsAppointment.staffId)
               : null
+          }
+          staffOptions={detailsStaffOptions}
+          onAssignStaff={
+            onAssignStaff
+              ? async (staffId, allowOverlap) => {
+                  const result = await onAssignStaff(
+                    detailsAppointment.id,
+                    staffId,
+                    allowOverlap,
+                  );
+                  if (result.ok) setDetailsId(null);
+                  return result;
+                }
+              : undefined
           }
           onClose={() => setDetailsId(null)}
           onReschedule={() => {

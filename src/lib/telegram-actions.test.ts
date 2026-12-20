@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminCalendarUrl,
   adminPendingUrl,
   appointmentCallbackData,
   appointmentNoticeTitle,
   callbackToast,
+  calendarLinkKeyboard,
   cancelStepKeyboard,
+  matchesStaffKey,
   parseAppointmentCallback,
   pendingKeyboard,
+  staffCallbackData,
+  staffChoiceKeyboard,
   telegramWebhookFix,
 } from "@/lib/telegram-actions";
 
 const ID = "3f2b8c1e-7a4d-4e9b-9c55-0d1e2f3a4b5c";
+const ANA = "a1b2c3d4-0000-4000-8000-000000000001";
+const MAJA = "e5f6a7b8-0000-4000-8000-000000000002";
 
 describe("appointment callback data", () => {
   it("round-trips every action", () => {
@@ -36,6 +43,34 @@ describe("appointment callback data", () => {
     expect(parseAppointmentCallback("ok:not-an-id")).toBeNull();
     expect(parseAppointmentCallback(`ok:${ID} or 1=1`)).toBeNull();
     expect(parseAppointmentCallback(`:${ID}`)).toBeNull();
+  });
+});
+
+describe("employee choice callback data", () => {
+  it("names the appointment and the employee by the start of their id", () => {
+    const data = staffCallbackData(ID, ANA);
+    expect(data).toBe(`st:${ID}:a1b2c3d4`);
+    expect(parseAppointmentCallback(data)).toEqual({
+      action: "staff",
+      appointmentId: ID,
+      staffKey: "a1b2c3d4",
+    });
+    expect(new TextEncoder().encode(data).length).toBeLessThanOrEqual(64);
+  });
+
+  it("tells which employee a key means", () => {
+    expect(matchesStaffKey(ANA, "a1b2c3d4")).toBe(true);
+    expect(matchesStaffKey(ANA, "A1B2C3D4")).toBe(true);
+    expect(matchesStaffKey(MAJA, "a1b2c3d4")).toBe(false);
+  });
+
+  it("rejects a malformed choice", () => {
+    expect(parseAppointmentCallback(`st:${ID}`)).toBeNull();
+    expect(parseAppointmentCallback(`st:${ID}:`)).toBeNull();
+    expect(parseAppointmentCallback(`st:${ID}:a1b2`)).toBeNull();
+    expect(parseAppointmentCallback(`st:${ID}:a1b2c3d4:x`)).toBeNull();
+    expect(parseAppointmentCallback(`st:not-an-id:a1b2c3d4`)).toBeNull();
+    expect(parseAppointmentCallback(`st:${ID}:zzzzzzzz`)).toBeNull();
   });
 });
 
@@ -75,6 +110,38 @@ describe("keyboards", () => {
     expect(pendingKeyboard(ID, "http://localhost:3000")).toHaveLength(1);
   });
 
+  it("offers an employee per button, two in a row, plus the admin link", () => {
+    const team = [
+      { id: ANA, name: "Ana" },
+      { id: MAJA, name: "Maja" },
+      { id: "0c0c0c0c-0000-4000-8000-000000000003", name: "Sara" },
+    ];
+    expect(staffChoiceKeyboard(ID, team, "https://luna.bezpoziva.rs")).toEqual([
+      [
+        { text: "Ana", data: `st:${ID}:a1b2c3d4` },
+        { text: "Maja", data: `st:${ID}:e5f6a7b8` },
+      ],
+      [{ text: "Sara", data: `st:${ID}:0c0c0c0c` }],
+      [
+        {
+          text: "Otvori u adminu",
+          url: "https://luna.bezpoziva.rs/admin/rezervacije",
+        },
+      ],
+    ]);
+    expect(staffChoiceKeyboard(ID, [], "http://localhost:3000")).toEqual([]);
+  });
+
+  it("links a confirmed booking to the calendar", () => {
+    expect(adminCalendarUrl("https://luna.bezpoziva.rs")).toBe(
+      "https://luna.bezpoziva.rs/admin/termini",
+    );
+    expect(calendarLinkKeyboard("https://luna.bezpoziva.rs")).toEqual([
+      [{ text: "Otvori u adminu", url: "https://luna.bezpoziva.rs/admin/termini" }],
+    ]);
+    expect(calendarLinkKeyboard("http://localhost:3000")).toEqual([]);
+  });
+
   it("asks before cancelling", () => {
     expect(cancelStepKeyboard(ID)).toEqual([
       [
@@ -94,6 +161,9 @@ describe("appointmentNoticeTitle", () => {
       "Zahtev za promenu termina",
     );
     expect(appointmentNoticeTitle("confirmed", false)).toBe("✅ Potvrđeno");
+    expect(appointmentNoticeTitle("confirmed", false, false)).toBe(
+      "✅ Potvrđeno — izaberite zaposlenog",
+    );
     expect(appointmentNoticeTitle("cancelled", true)).toBe("✖️ Otkazano");
     expect(appointmentNoticeTitle("no_show", false)).toBe("Klijent nije došao");
     expect(appointmentNoticeTitle("completed", false)).toBe("Termin je završen");

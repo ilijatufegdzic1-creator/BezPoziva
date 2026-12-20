@@ -35,10 +35,19 @@ import {
   fetchPublicSiteRows,
 } from "@/lib/site-appearance";
 import { getPublicWorkspaceId } from "@/lib/workspace";
-import { getAppOrigin } from "@/lib/manage-token";
+import { sendConfirmedEmail } from "@/lib/confirm-appointment";
+import { createManageToken, getAppOrigin } from "@/lib/manage-token";
 import { formatTelegramBooking } from "@/lib/notify";
 import { notifySalonTelegram } from "@/lib/salon-notify";
-import { NEW_BOOKING_TITLE, pendingKeyboard } from "@/lib/telegram-actions";
+import { isRealSalon } from "@/lib/staff-choice";
+import {
+  calendarLinkKeyboard,
+  CONFIRMED_BOOKING_TITLE,
+  NEW_BOOKING_TITLE,
+  pendingKeyboard,
+  PICK_STAFF_TITLE,
+  staffChoiceKeyboard,
+} from "@/lib/telegram-actions";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
@@ -241,7 +250,7 @@ export const createAppointment = async (input: {
   note: string;
   website?: string;
 }) => {
-  if (input.website?.trim()) return { ok: true as const };
+  if (input.website?.trim()) return { ok: true as const, confirmed: false };
 
   const clientName = input.clientName.trim();
   const phone = input.phone.trim();
@@ -394,7 +403,7 @@ export const createAppointment = async (input: {
     const sameRequest =
       duplicate &&
       /appointments_pkey|appointments_email_start_active_key/i.test(text);
-    if (sameRequest) return { ok: true as const };
+    if (sameRequest) return { ok: true as const, confirmed: false };
     if (duplicate) {
       return { ok: false as const, error: "Termin više nije slobodan." };
     }
@@ -405,28 +414,110 @@ export const createAppointment = async (input: {
     };
   }
 
-  const staffName =
-    catalog.employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
-  if (workspaceId) {
+  // A salon with „Uvek potvrdi“ on had it confirmed by the database, which
+  // may also have picked the employee; read back what it decided.
+  const { data: saved } = await admin
+    .from("appointments")
+    .select("status, staff_id, manage_token")
+    .eq("id", appointmentId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const confirmed = saved?.status === "confirmed";
+  const savedStaffId = confirmed
+    ? ((saved?.staff_id as string | null) ?? null)
+    : staffId;
+  const savedStaffName = catalog.employees.find(
+    (item) => item.id === savedStaffId,
+  )?.name;
+  const origin = await getAppOrigin();
+  const notice = {
+    clientName,
+    phone,
+    email,
+    serviceName: combinedServiceName(selectedServices),
+    startTime: start.toISOString(),
+    note,
+  };
+
+  if (!confirmed) {
     // The owner confirms or cancels with the buttons under the message.
-    const keyboard = pendingKeyboard(appointmentId, await getAppOrigin());
     // A guest's sandbox has nobody to notify; notifySalonTelegram skips it.
     after(() =>
       notifySalonTelegram(
         workspaceId,
         formatTelegramBooking(NEW_BOOKING_TITLE, {
-          clientName,
-          phone,
-          email,
-          serviceName: combinedServiceName(selectedServices),
-          startTime: start.toISOString(),
-          note,
-          staffName,
+          ...notice,
+          staffName: savedStaffName ?? "Prvi slobodni",
         }),
-        keyboard,
+        pendingKeyboard(appointmentId, origin),
       ),
     );
+    return { ok: true as const, confirmed: false };
   }
 
-  return { ok: true as const };
+  // The link in the client's email needs a token; a repeated request keeps
+  // the one it already has.
+  let manageToken =
+    typeof saved?.manage_token === "string" ? saved.manage_token.trim() : "";
+  if (!manageToken) {
+    manageToken = createManageToken();
+    const { error: tokenError } = await admin
+      .from("appointments")
+      .update({ manage_token: manageToken })
+      .eq("id", appointmentId)
+      .eq("workspace_id", workspaceId);
+    if (tokenError) {
+      console.error("[createAppointment] manage token", tokenError);
+      manageToken = "";
+    }
+  }
+
+  // Without an employee the owner picks one with the buttons; otherwise the
+  // message only tells them, with a link to the calendar.
+  const busyIds = new Set(
+    catalog.appointments
+      .filter(
+        (item) =>
+          item.staffId &&
+          new Date(item.startTime).getTime() < end.getTime() &&
+          new Date(item.endTime).getTime() > start.getTime(),
+      )
+      .map((item) => item.staffId),
+  );
+  const choices = savedStaffId
+    ? []
+    : candidates
+        .filter((item) => !busyIds.has(item.id))
+        .map(({ id, name }) => ({ id, name }));
+  const serviceIds = selectedServices.map((item) => item.id);
+  after(async () => {
+    await Promise.all([
+      notifySalonTelegram(
+        workspaceId,
+        formatTelegramBooking(
+          savedStaffId ? CONFIRMED_BOOKING_TITLE : PICK_STAFF_TITLE,
+          { ...notice, staffName: savedStaffName },
+        ),
+        savedStaffId
+          ? calendarLinkKeyboard(origin)
+          : staffChoiceKeyboard(appointmentId, choices, origin),
+      ),
+      // A visitor's sandbox holds made-up addresses; nobody is emailed.
+      manageToken && (await isRealSalon(admin, workspaceId))
+        ? sendConfirmedEmail(admin, workspaceId, {
+            staffId: savedStaffId,
+            serviceIds,
+            manageToken,
+            clientName,
+            phone,
+            email,
+            startTime: start.toISOString(),
+            note,
+            origin,
+          })
+        : null,
+    ]);
+  });
+
+  return { ok: true as const, confirmed: true };
 };

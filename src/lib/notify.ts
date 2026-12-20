@@ -111,6 +111,8 @@ export type DailyReviewNotice = {
   completed: number;
   noShow: number;
   pending: number;
+  /** Today's appointments that took place without an employee picked. */
+  unassigned?: number;
   earnings: string;
   staffEarnings: string;
   tomorrowCount: number;
@@ -131,6 +133,8 @@ export const formatTelegramDailyReview = (input: DailyReviewNotice) => {
     `<b>Završeno</b>: ${input.completed}`,
     `<b>Nisu došli</b>: ${input.noShow}`,
     `<b>Čeka potvrdu</b>: ${input.pending}`,
+    // Only a salon that picks the employee itself can have these.
+    ...(input.unassigned ? [`<b>Bez zaposlenog</b>: ${input.unassigned}`] : []),
     "",
     `<b>Zarada</b>: ${escapeHtml(input.earnings)}`,
   ];

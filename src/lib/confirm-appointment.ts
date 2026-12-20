@@ -43,6 +43,60 @@ export const employeeIdsOfferingAll = async (
     .map(([id]) => id);
 };
 
+/**
+ * What stands in the way of giving an appointment to this employee: null when
+ * nothing does. Another appointment of theirs starting the same minute always
+ * refuses; any other overlap carries `conflict`, and `allowOverlap` lets it
+ * through once the owner has seen it.
+ */
+export const staffConflict = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  input: {
+    appointmentId: string;
+    staffId: string;
+    startTime: string;
+    endTime: string;
+    allowOverlap?: boolean;
+  },
+) => {
+  const { data: conflicts, error } = await supabase
+    .from("appointments")
+    .select("id, client_name, start_time, end_time")
+    .eq("workspace_id", workspaceId)
+    .eq("staff_id", input.staffId)
+    .not("status", "in", "(cancelled,no_show)")
+    .neq("id", input.appointmentId)
+    .lt("start_time", input.endTime)
+    .gt("end_time", input.startTime)
+    .order("start_time")
+    .limit(5);
+
+  if (error) return { ok: false as const, error: error.message };
+  if (!conflicts || conflicts.length === 0) return null;
+
+  const ownStart = new Date(input.startTime).getTime();
+  const ownEnd = new Date(input.endTime).getTime();
+  if (
+    conflicts.some(
+      (item) => new Date(item.start_time as string).getTime() === ownStart,
+    )
+  ) {
+    return { ok: false as const, error: SAME_START_ERROR };
+  }
+  if (input.allowOverlap) return null;
+  const shared = conflicts.map((item) => {
+    const from = Math.max(ownStart, new Date(item.start_time as string).getTime());
+    const to = Math.min(ownEnd, new Date(item.end_time as string).getTime());
+    return `${item.client_name as string} (${Math.round((to - from) / 60000)} min)`;
+  });
+  return {
+    ok: false as const,
+    conflict: true as const,
+    error: `Preklapa se sa: ${shared.join(", ")}.`,
+  };
+};
+
 const guestEmailLoyalty = async (
   supabase: AdminClient,
   workspaceId: string,
@@ -69,7 +123,8 @@ export const sendConfirmedEmail = async (
   supabase: AdminClient,
   workspaceId: string,
   input: {
-    staffId: string;
+    /** Null while nobody is assigned: the email then names no employee. */
+    staffId: string | null;
     serviceIds: string[];
     manageToken: string;
     clientName: string;
@@ -85,11 +140,13 @@ export const sendConfirmedEmail = async (
     const origin = input.origin?.trim().replace(/\/+$/, "") ?? "";
     const [{ data: employee }, appearance, serviceName, manageUrl, loyalty] =
       await Promise.all([
-        supabase
-          .from("employees")
-          .select("name")
-          .eq("id", input.staffId)
-          .maybeSingle(),
+        input.staffId
+          ? supabase
+              .from("employees")
+              .select("name")
+              .eq("id", input.staffId)
+              .maybeSingle()
+          : { data: null },
         readSiteAppearance(workspaceId),
         serviceNamesByIds(supabase, input.serviceIds),
         origin
@@ -125,7 +182,8 @@ export const sendConfirmedEmail = async (
  * who is asking. When it overlaps another appointment of the same employee
  * the answer carries `conflict`, and the caller may confirm it anyway with
  * `allowOverlap`. `needsStaff` means nobody is assigned and more than one
- * employee could take it.
+ * employee could take it; with `withoutStaff` such a reservation is confirmed
+ * as it is and the owner picks the employee later.
  */
 export const confirmPendingAppointment = async (
   supabase: AdminClient,
@@ -135,6 +193,11 @@ export const confirmPendingAppointment = async (
     /** Who takes it, for a reservation booked as "first available". */
     staffId?: string;
     allowOverlap?: boolean;
+    /**
+     * Confirm a "first available" reservation without an employee instead of
+     * answering `needsStaff`: a salon that picks the employee itself.
+     */
+    withoutStaff?: boolean;
     /** Email the client that it is confirmed. */
     sendEmail: boolean;
     /** See sendConfirmedEmail. */
@@ -183,7 +246,7 @@ export const confirmPendingAppointment = async (
     if (!nextStaffId && offeringIds.length === 1) {
       nextStaffId = offeringIds[0] ?? "";
     }
-    if (!nextStaffId) {
+    if (!nextStaffId && !options.withoutStaff) {
       return {
         ok: false as const,
         needsStaff: true as const,
@@ -191,22 +254,26 @@ export const confirmPendingAppointment = async (
       };
     }
 
-    const { data: employee, error: employeeError } = await supabase
-      .from("employees")
-      .select("id")
-      .eq("id", nextStaffId)
-      .eq("workspace_id", workspaceId)
-      .maybeSingle();
+    if (nextStaffId) {
+      const { data: employee, error: employeeError } = await supabase
+        .from("employees")
+        .select("id")
+        .eq("id", nextStaffId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
 
-    if (employeeError) return { ok: false as const, error: employeeError.message };
-    if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
-    if (!offeringIds.includes(nextStaffId)) {
-      return {
-        ok: false as const,
-        error: "Zaposleni ne radi sve izabrane usluge.",
-      };
+      if (employeeError) {
+        return { ok: false as const, error: employeeError.message };
+      }
+      if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
+      if (!offeringIds.includes(nextStaffId)) {
+        return {
+          ok: false as const,
+          error: "Zaposleni ne radi sve izabrane usluge.",
+        };
+      }
+      assignedStaffId = nextStaffId;
     }
-    assignedStaffId = nextStaffId;
   } else if (!offeringIds.includes(assignedStaffId)) {
     return {
       ok: false as const,
@@ -214,41 +281,17 @@ export const confirmPendingAppointment = async (
     };
   }
 
-  const { data: conflicts, error: conflictError } = await supabase
-    .from("appointments")
-    .select("id, client_name, start_time, end_time")
-    .eq("workspace_id", workspaceId)
-    .eq("staff_id", assignedStaffId)
-    .not("status", "in", "(cancelled,no_show)")
-    .neq("id", appointmentId)
-    .lt("start_time", row.end_time)
-    .gt("end_time", row.start_time)
-    .order("start_time")
-    .limit(5);
-
-  if (conflictError) return { ok: false as const, error: conflictError.message };
-  if (conflicts && conflicts.length > 0) {
-    const ownStart = new Date(row.start_time as string).getTime();
-    const ownEnd = new Date(row.end_time as string).getTime();
-    if (
-      conflicts.some(
-        (item) => new Date(item.start_time as string).getTime() === ownStart,
-      )
-    ) {
-      return { ok: false as const, error: SAME_START_ERROR };
-    }
-    if (!options.allowOverlap) {
-      const shared = conflicts.map((item) => {
-        const from = Math.max(ownStart, new Date(item.start_time as string).getTime());
-        const to = Math.min(ownEnd, new Date(item.end_time as string).getTime());
-        return `${item.client_name as string} (${Math.round((to - from) / 60000)} min)`;
-      });
-      return {
-        ok: false as const,
-        conflict: true as const,
-        error: `Preklapa se sa: ${shared.join(", ")}.`,
-      };
-    }
+  // Without an employee there is nobody's calendar to overlap: the waiting
+  // reservation already holds its place among those who could take it.
+  if (assignedStaffId) {
+    const conflict = await staffConflict(supabase, workspaceId, {
+      appointmentId,
+      staffId: assignedStaffId,
+      startTime: row.start_time as string,
+      endTime: row.end_time as string,
+      allowOverlap: options.allowOverlap,
+    });
+    if (conflict) return conflict;
   }
 
   const existingToken =
@@ -267,7 +310,7 @@ export const confirmPendingAppointment = async (
     manage_token: manageToken,
     client_reschedule_requested: false,
   };
-  if (assignedStaffId !== row.staff_id) {
+  if (assignedStaffId && assignedStaffId !== row.staff_id) {
     patch.staff_id = assignedStaffId;
   }
 

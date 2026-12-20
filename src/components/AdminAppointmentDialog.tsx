@@ -8,7 +8,14 @@ import {
   canMarkNoShow,
   formatTime,
 } from "@/lib/booking";
+import { useState } from "react";
+import { ButtonSpinner } from "@/components/BusyButton";
 import { Dialog } from "@/components/Dialog";
+
+/** What assigning an employee answers; `conflict` may be assigned anyway. */
+export type AssignStaffResult =
+  | { ok: true }
+  | { ok: false; error: string; conflict?: boolean };
 
 const ACTION =
   "flex-1 rounded-xl border border-danger/40 px-3 py-2.5 text-base transition hover:bg-danger/20";
@@ -26,6 +33,8 @@ export function AdminAppointmentDialog({
   onReschedule,
   onNoShow,
   onCancel,
+  staffOptions = [],
+  onAssignStaff,
 }: {
   appointment: Appointment;
   services: Service[];
@@ -35,7 +44,43 @@ export function AdminAppointmentDialog({
   onReschedule: () => void;
   onNoShow: () => void;
   onCancel: () => void;
+  /** Who could take an appointment that has no employee yet. */
+  staffOptions?: Array<{ id: string; name: string }>;
+  /**
+   * Gives the appointment to an employee; `allowOverlap` after the owner has
+   * seen that it overlaps another one. Without it nobody can be picked here.
+   */
+  onAssignStaff?: (
+    staffId: string,
+    allowOverlap: boolean,
+  ) => Promise<AssignStaffResult>;
 }) {
+  const [staffChoice, setStaffChoice] = useState("");
+  const [assigning, setAssigning] = useState(false);
+  const [assignError, setAssignError] = useState("");
+  // The employee picked overlaps another appointment: the next tap assigns anyway.
+  const [assignOverlap, setAssignOverlap] = useState(false);
+  const canAssign =
+    Boolean(onAssignStaff) &&
+    !appointment.staffId &&
+    staffOptions.length > 0 &&
+    (appointment.status === "confirmed" || appointment.status === "completed");
+
+  const assign = async () => {
+    if (!onAssignStaff || !staffChoice || assigning) return;
+    setAssigning(true);
+    try {
+      const result = await onAssignStaff(staffChoice, assignOverlap);
+      if (result.ok) return;
+      setAssignError(result.error);
+      setAssignOverlap(result.conflict === true);
+    } catch (error) {
+      setAssignError(error instanceof Error ? error.message : "Dodela nije uspela.");
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   const start = new Date(appointment.startTime);
   const end = new Date(appointment.endTime);
   const confirmed = appointment.status === "confirmed";
@@ -103,7 +148,8 @@ export function AdminAppointmentDialog({
               type="button"
               onClick={onReschedule}
               aria-label="Izmeni termin"
-              className="flex shrink-0 flex-col items-center gap-1 rounded-2xl border border-accent-muted/40 px-4 py-3 text-sm font-medium transition hover:bg-accent-muted/20"
+              // The one filled button here, so it is found at a glance.
+              className="flex shrink-0 flex-col items-center gap-1 rounded-2xl bg-accent px-4 py-3 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
             >
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
                 <path
@@ -118,6 +164,49 @@ export function AdminAppointmentDialog({
             </button>
           ) : null}
         </div>
+
+        {canAssign ? (
+          <div className="mt-5 rounded-2xl border border-accent-muted/30 p-3">
+            <label className="grid gap-1 text-xs text-muted">
+              Zaposleni još nije izabran
+              <select
+                value={staffChoice}
+                onChange={(event) => {
+                  setStaffChoice(event.target.value);
+                  setAssignError("");
+                  setAssignOverlap(false);
+                }}
+                className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
+              >
+                <option value="">Izaberite zaposlenog</option>
+                {staffOptions.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {assignError ? (
+              <p role="alert" className="mt-2 text-sm">
+                {assignError}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              disabled={!staffChoice || assigning}
+              onClick={() => void assign()}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-success/40 px-3 py-2.5 text-base transition hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {assigning ? (
+                <ButtonSpinner />
+              ) : assignOverlap ? (
+                "Dodeli svejedno"
+              ) : (
+                "Dodeli"
+              )}
+            </button>
+          </div>
+        ) : null}
 
         {canMarkNoShow(appointment.startTime, appointment.status) ? (
           <div className="mt-5 flex gap-2">

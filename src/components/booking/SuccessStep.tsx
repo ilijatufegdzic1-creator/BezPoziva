@@ -5,6 +5,8 @@ type SuccessStepProps = {
   selectedStaffLabel: string;
   selectedDateLabel: string;
   confirmedSlot: string;
+  /** The salon confirms at once: nothing is left to wait for. */
+  confirmed?: boolean;
   onNewBooking: () => void;
   onExit: () => void;
 };
@@ -14,6 +16,7 @@ export function SuccessStep({
   selectedStaffLabel,
   selectedDateLabel,
   confirmedSlot,
+  confirmed = false,
   onNewBooking,
   onExit,
 }: SuccessStepProps) {
@@ -50,7 +53,9 @@ export function SuccessStep({
         />
       </svg>
       <p className="text-muted">
-        Salon će potvrditi termin. Hvala na rezervaciji.
+        {confirmed
+          ? "Termin je potvrđen. Potvrda Vam stiže na email."
+          : "Salon će potvrditi termin. Hvala na rezervaciji."}
       </p>
       <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface px-4 py-4 text-left text-sm">
         {selectedName ? (
@@ -77,7 +82,9 @@ export function SuccessStep({
             {confirmedSlot}
           </p>
         ) : null}
-        <p className="mt-3 text-xs text-muted">Čeka potvrdu salona.</p>
+        <p className="mt-3 text-xs text-muted">
+          {confirmed ? "Potvrđeno." : "Čeka potvrdu salona."}
+        </p>
       </div>
       <div className="mt-8 grid w-full max-w-sm gap-3">
         <button

@@ -60,7 +60,7 @@ type BookingFlowProps = {
   onCreateAppointment: (
     appointment: Appointment,
     options: { website: string },
-  ) => Promise<void> | void;
+  ) => Promise<{ confirmed?: boolean } | void> | { confirmed?: boolean } | void;
   onVisitDays?: () => void | Promise<void>;
   onSelectDay?: () => void | Promise<void>;
   onRefreshSlots?: () => void | Promise<void>;
@@ -343,6 +343,10 @@ export function BookingFlow({
     setShowFinalModal(true);
   };
 
+  // Whether the salon confirms bookings at once: the last screen then says
+  // the appointment is confirmed, not that it waits.
+  const [bookedConfirmed, setBookedConfirmed] = useState(false);
+
   const submitAppointment = async () => {
     if (!bookingService || !selectedDate || !confirmedSlot) return;
     if (submittingRef.current || finalConfirmed) return;
@@ -355,7 +359,7 @@ export function BookingFlow({
     );
 
     try {
-      await onCreateAppointment({
+      const created = await onCreateAppointment({
         id: requestIdRef.current || crypto.randomUUID(),
         clientName: clientName.trim(),
         phone: phone.trim(),
@@ -368,6 +372,7 @@ export function BookingFlow({
         note: note.trim(),
         status: "pending",
       }, { website });
+      setBookedConfirmed(created?.confirmed === true);
     } catch (error) {
       submittingRef.current = false;
       setSubmitting(false);
@@ -542,7 +547,7 @@ export function BookingFlow({
   } else {
     stepContent = (
       <StepShell
-        title="Zahtev poslat"
+        title={bookedConfirmed ? "Termin potvrđen" : "Zahtev poslat"}
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="success"
@@ -554,6 +559,7 @@ export function BookingFlow({
           selectedStaffLabel={selectedStaffLabel}
           selectedDateLabel={selectedDateLabel}
           confirmedSlot={confirmedSlot}
+          confirmed={bookedConfirmed}
           onNewBooking={startNewBooking}
           onExit={onExit}
         />

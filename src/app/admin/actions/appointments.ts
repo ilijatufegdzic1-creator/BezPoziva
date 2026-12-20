@@ -51,6 +51,8 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { createManageToken } from "@/lib/manage-token";
+import { readBookingAutomation } from "@/lib/booking-automation";
+import { assignAppointmentStaff } from "@/lib/staff-choice";
 import {
   confirmPendingAppointment,
   employeeIdsOfferingAll,
@@ -101,15 +103,51 @@ const getCalendarAppointments = async (
   ).map(mapAppointmentWithServices);
 };
 
+/**
+ * Confirmed appointments nobody is assigned to, from the start of today on:
+ * a salon that confirms at once and picks the employee itself has these.
+ * Today's earlier ones stay listed, since an employee can be picked after the
+ * start too.
+ */
+const getUnassignedAppointments = async (workspaceId: string) => {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("appointments")
+    .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
+    .eq("workspace_id", workspaceId)
+    .in("status", ["confirmed", "completed"])
+    .is("staff_id", null)
+    .gte("start_time", toDateTime(todayInSalon(), "00:00").toISOString())
+    .order("start_time", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (
+    (data ?? []) as Parameters<typeof mapAppointmentWithServices>[0][]
+  ).map(mapAppointmentWithServices);
+};
+
+/**
+ * What still needs the owner: reservations waiting for an answer, and
+ * confirmed ones ahead that have no employee yet.
+ */
 const getPendingCount = async (workspaceId: string) => {
   const supabase = createAdminClient();
-  const { count, error } = await supabase
-    .from("appointments")
-    .select("id", { count: "exact", head: true })
-    .eq("workspace_id", workspaceId)
-    .eq("status", "pending");
-  if (error) throw new Error(error.message);
-  return count ?? 0;
+  const [pending, unassigned] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("status", "pending"),
+    supabase
+      .from("appointments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("status", "confirmed")
+      .is("staff_id", null)
+      .gt("start_time", new Date().toISOString()),
+  ]);
+  if (pending.error) throw new Error(pending.error.message);
+  if (unassigned.error) throw new Error(unassigned.error.message);
+  return (pending.count ?? 0) + (unassigned.count ?? 0);
 };
 
 export const getAdminNavPendingCount = async () => {
@@ -169,21 +207,44 @@ export const getCalendarAppointmentsOnly = async (employeeId?: string) => {
 };
 
 export const getPendingReservations = async () => {
-  const { workspaceId } = await adminScope();
-  const [employees, services, appointments, employeeServices] =
-    await Promise.all([
-      getEmployees(workspaceId),
-      getServices(workspaceId),
-      getAppointmentsByStatus(workspaceId, "pending"),
-      getEmployeeServiceLinks(workspaceId),
-    ]);
-  return { employees, services, appointments, employeeServices };
+  const { supabase, workspaceId } = await adminScope();
+  const [
+    employees,
+    services,
+    appointments,
+    unassigned,
+    employeeServices,
+    automation,
+  ] = await Promise.all([
+    getEmployees(workspaceId),
+    getServices(workspaceId),
+    getAppointmentsByStatus(workspaceId, "pending"),
+    getUnassignedAppointments(workspaceId),
+    getEmployeeServiceLinks(workspaceId),
+    readBookingAutomation(supabase, workspaceId),
+  ]);
+  return {
+    employees,
+    services,
+    appointments,
+    /** Confirmed, but still without an employee. */
+    unassigned,
+    employeeServices,
+    automation,
+  };
 };
 
-/** Only the requests still waiting; see getCalendarAppointmentsOnly. */
+/**
+ * Only the requests still waiting and the confirmed ones without an
+ * employee; see getCalendarAppointmentsOnly.
+ */
 export const getPendingAppointmentsOnly = async () => {
   const { workspaceId } = await adminScope();
-  return getAppointmentsByStatus(workspaceId, "pending");
+  const [appointments, unassigned] = await Promise.all([
+    getAppointmentsByStatus(workspaceId, "pending"),
+    getUnassignedAppointments(workspaceId),
+  ]);
+  return { appointments, unassigned };
 };
 export const getEmployeeAppointments = async (employeeId: string) => {
   const { workspaceId, remapEmployee } = await adminScope();
@@ -591,6 +652,29 @@ export const confirmReservation = async (
     // A guest's sandbox holds copies of demo bookings; nobody is emailed.
     sendEmail: isOwner,
   });
+};
+
+/**
+ * Gives a confirmed appointment that has no employee to one: a salon that
+ * confirms at once and picks the employee itself. An overlap with another
+ * appointment of that employee answers with `conflict`, and the caller may
+ * assign anyway with `allowOverlap`.
+ */
+export const assignReservationStaff = async (
+  id: string,
+  staffId: string,
+  options: { allowOverlap?: boolean } = {},
+) => {
+  const scope = await adminWriteScope({ publicData: false });
+  const { supabase, workspaceId, remapEmployee } = scope;
+  const appointmentId = await resolveAppointmentId(scope, id);
+  return assignAppointmentStaff(
+    supabase,
+    workspaceId,
+    appointmentId,
+    remapEmployee(staffId.trim()),
+    { allowOverlap: options.allowOverlap },
+  );
 };
 
 export type NewAppointmentInput = {

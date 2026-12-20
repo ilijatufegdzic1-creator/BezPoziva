@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
+  assignReservationStaff,
   createAdminAppointment,
   getCalendarAppointmentsOnly,
   getRescheduleDay,
@@ -28,15 +30,25 @@ export function ReservationsPage({
   initial?: ReservationsCalendarData | null;
   loadError?: string;
 }) {
+  const router = useRouter();
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial?.appointments ?? [],
   );
-  // Nothing on this page changes these, so they stay as the page loaded them.
+  // Nothing on this page changes these, so they are read straight from what
+  // the server sent. It sends the page anew when a demo guest's first change
+  // moves them to their own copy of the salon, where every id is new.
   const employees: Array<{ id: string; name: string }> =
     initial?.employees ?? [];
   const services: Service[] = initial?.services ?? [];
   const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;
   const employeeServices = initial?.employeeServices ?? [];
+  // The appointments follow a page sent anew, so they change ids together
+  // with the employees and services above.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    if (initial) setAppointments(initial.appointments);
+  }
   const [message, setMessage] = useState(loadError);
   const [messageTone, setMessageTone] = useState<"error" | "success">(
     loadError ? "error" : "success",
@@ -108,6 +120,30 @@ export function ReservationsPage({
     return { ok: true as const };
   };
 
+  const handleAssignStaff = async (
+    id: string,
+    staffId: string,
+    allowOverlap: boolean,
+  ) => {
+    const result = await assignReservationStaff(id, staffId, { allowOverlap });
+    if (!result.ok) {
+      return {
+        ok: false as const,
+        error: result.error,
+        conflict: "conflict" in result && result.conflict === true,
+      };
+    }
+    setMessageTone("success");
+    setMessage(`Zaposleni je dodeljen: ${result.staffName}.`);
+    setAppointments((current) =>
+      current.map((item) => (item.id === id ? { ...item, staffId } : item)),
+    );
+    void load();
+    // The menu counts it until an employee is picked.
+    router.refresh();
+    return { ok: true as const };
+  };
+
   const handleCreate = async (input: NewAppointmentInput) => {
     const result = await createAdminAppointment(input);
     if (!result.ok) return result;
@@ -134,6 +170,7 @@ export function ReservationsPage({
           onReschedule={handleReschedule}
           employeeServices={employeeServices}
           onCreate={handleCreate}
+          onAssignStaff={handleAssignStaff}
         />
       )}
 

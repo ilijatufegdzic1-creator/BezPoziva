@@ -10,19 +10,21 @@ import {
   toDateTime,
 } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
-import {
-  loadManagedAppointment,
-  type ManagedAppointmentView,
-} from "@/lib/managed-appointment";
+import { loadManagedAppointment } from "@/lib/managed-appointment";
+import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { getAppOrigin } from "@/lib/manage-token";
 import {
   formatTelegramBooking,
 } from "@/lib/notify";
 import { notifySalonTelegram } from "@/lib/salon-notify";
+import { isRealSalon, staffChoicesFor } from "@/lib/staff-choice";
 import {
   type TelegramKeyboard,
+  calendarLinkKeyboard,
   CHANGE_REQUEST_TITLE,
+  CLIENT_MOVED_TITLE,
   pendingKeyboard,
+  staffChoiceKeyboard,
 } from "@/lib/telegram-actions";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import {
@@ -36,8 +38,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const MANAGE_COLUMNS =
   "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
-
-export type { ManagedAppointmentView };
 
 type ManageRow = {
   id: string;
@@ -332,7 +332,7 @@ export const requestChangeByManageToken = async (
       };
     }
 
-    const [serviceName, employee] = await Promise.all([
+    const [serviceName, employee, moved, origin] = await Promise.all([
       serviceNamesByIds(supabase, serviceIds),
       row.staff_id
         ? supabase
@@ -342,25 +342,75 @@ export const requestChangeByManageToken = async (
             .maybeSingle()
             .then((result) => result.data)
         : Promise.resolve(null),
+      // A salon with „Uvek potvrdi“ on keeps it confirmed at the new time.
+      supabase
+        .from("appointments")
+        .select("status")
+        .eq("id", row.id)
+        .maybeSingle()
+        .then((result) => result.data),
+      getAppOrigin(),
     ]);
+    const notice = {
+      clientName: row.client_name,
+      phone: row.phone,
+      email: row.email,
+      serviceName,
+      startTime: start.toISOString(),
+      note: row.note ?? "",
+      staffName: (employee?.name as string | undefined) ?? undefined,
+    };
 
-    // The new time waits for the owner, who answers with the buttons.
-    notifyOwner(
-      row.workspace_id,
-      CHANGE_REQUEST_TITLE,
-      {
-        clientName: row.client_name,
-        phone: row.phone,
-        email: row.email,
-        serviceName,
-        startTime: start.toISOString(),
-        note: row.note ?? "",
-        staffName: (employee?.name as string | undefined) ?? undefined,
-      },
-      pendingKeyboard(row.id, await getAppOrigin()),
-    );
+    if (moved?.status !== "confirmed") {
+      // The new time waits for the owner, who answers with the buttons.
+      notifyOwner(
+        row.workspace_id,
+        CHANGE_REQUEST_TITLE,
+        notice,
+        pendingKeyboard(row.id, origin),
+      );
+      return { ok: true as const, confirmed: false };
+    }
 
-    return { ok: true as const };
+    // The new time already holds: the owner is only told (and picks an
+    // employee if there is none yet), and the client gets it by email.
+    const endIso = end.toISOString();
+    const manageToken = normalizeToken(token);
+    after(async () => {
+      const choices = row.staff_id
+        ? []
+        : await staffChoicesFor(supabase, row.workspace_id, {
+            id: row.id,
+            serviceIds,
+            startTime: notice.startTime,
+            endTime: endIso,
+          }).catch(() => []);
+      await Promise.all([
+        notifySalonTelegram(
+          row.workspace_id,
+          formatTelegramBooking(CLIENT_MOVED_TITLE, notice),
+          row.staff_id
+            ? calendarLinkKeyboard(origin)
+            : staffChoiceKeyboard(row.id, choices, origin),
+        ),
+        // A visitor's sandbox holds made-up addresses; nobody is emailed.
+        (await isRealSalon(supabase, row.workspace_id))
+          ? sendConfirmedEmail(supabase, row.workspace_id, {
+              staffId: row.staff_id,
+              serviceIds,
+              manageToken,
+              clientName: row.client_name,
+              phone: row.phone,
+              email: row.email,
+              startTime: notice.startTime,
+              note: row.note ?? "",
+              origin,
+            })
+          : null,
+      ]);
+    });
+
+    return { ok: true as const, confirmed: true };
   } catch (error) {
     return failure("change", error, "Greška pri slanju zahteva.");
   }

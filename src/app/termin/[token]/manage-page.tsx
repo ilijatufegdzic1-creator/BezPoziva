@@ -6,8 +6,10 @@ import {
   getChangeSlots,
   getManagedAppointment,
   requestChangeByManageToken,
-  type ManagedAppointmentView,
 } from "@/app/termin/actions";
+// The type comes straight from its module: re-exported from the actions file
+// it is taken for a server action and every action there fails to load.
+import type { ManagedAppointmentView } from "@/lib/managed-appointment";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { Dialog } from "@/components/Dialog";
 import {
@@ -192,7 +194,9 @@ export function ManageAppointmentPage({
     setShowChange(false);
     setPickedSlot(null);
     setMessage(
-      "Zahtev za promenu je poslat. Novi termin važi tek kada salon potvrdi.",
+      result.confirmed
+        ? "Termin je pomeren. Potvrda Vam stiže na email."
+        : "Zahtev za promenu je poslat. Novi termin važi tek kada salon potvrdi.",
     );
     await refresh();
   };
@@ -258,7 +262,7 @@ export function ManageAppointmentPage({
               }}
               className="rounded-full bg-accent px-6 py-3 font-display font-medium text-on-accent transition hover:bg-accent-hover"
             >
-              Zatraži promenu
+              {appointment.autoConfirm ? "Promeni termin" : "Zatraži promenu"}
             </button>
           ) : null}
           {appointment.canCancel ? (
@@ -275,8 +279,9 @@ export function ManageAppointmentPage({
 
       {appointment.canRequestChange ? (
         <p className="mt-4 text-xs text-muted">
-          Promenom šaljete novi zahtev salonu. Stari termin prestaje da važi čim
-          pošaljete zahtev; novi važi tek posle potvrde.
+          {appointment.autoConfirm
+            ? "Novi termin važi odmah, a stari se oslobađa. Salon će biti obavešten."
+            : "Promenom šaljete novi zahtev salonu. Stari termin prestaje da važi čim pošaljete zahtev; novi važi tek posle potvrde."}
         </p>
       ) : null}
 
@@ -300,10 +305,12 @@ export function ManageAppointmentPage({
         >
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-4">
                 <h3 id="request-change-title" className="text-xl font-semibold">
-                  Zatraži promenu
+                  {appointment.autoConfirm ? "Promeni termin" : "Zatraži promenu"}
                 </h3>
                 <p className="mt-2 text-sm text-muted">
-                  Izaberite novi datum i sat. Zahtev ide salonu na potvrdu.
+                  {appointment.autoConfirm
+                    ? "Izaberite novi datum i sat. Novi termin važi odmah."
+                    : "Izaberite novi datum i sat. Zahtev ide salonu na potvrdu."}
                 </p>
 
                 <div className="mt-4 mb-3 flex items-center justify-between gap-3">
@@ -425,6 +432,8 @@ export function ManageAppointmentPage({
                 >
                   {saving ? (
                     <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : appointment.autoConfirm ? (
+                    "Promeni termin"
                   ) : (
                     "Pošalji zahtev"
                   )}

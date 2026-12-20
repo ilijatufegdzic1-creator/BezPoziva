@@ -417,6 +417,7 @@ const composeDailyReview = async (
         .length,
       pending: todayAppointments.filter((item) => item.status === "pending")
         .length,
+      unassigned: done.filter((item) => !item.staffId).length,
       earnings,
       staffEarnings: staffEarningsLine(done, services, staffNames),
       tomorrowCount: tomorrowConfirmed.length,

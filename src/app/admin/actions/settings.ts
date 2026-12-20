@@ -5,6 +5,8 @@ import {
   CLOSED_DAY_PAST_MESSAGE,
   todayInSalon,
 } from "@/lib/booking";
+import type { BookingAutomation } from "@/lib/booking-automation";
+import { confirmWaitingReservations } from "@/lib/confirm-waiting";
 import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder";
 import {
   adminScope,
@@ -241,6 +243,66 @@ export const updateClientReminder = async (value: ClientReminder) => {
     ok: true as const,
     clientReminder: parseClientReminder(data.client_reminder),
   };
+};
+
+/**
+ * The two switches on the waiting-reservations page. „Uvek potvrdi“ decides
+ * whether an online booking is confirmed at once; „Zaposlenog biram sam“
+ * (only with the first one on) leaves the choice of employee to the owner.
+ * Only the switch that is passed changes.
+ */
+export const updateBookingAutomation = async (input: {
+  autoConfirm?: boolean;
+  manualStaffChoice?: boolean;
+}) => {
+  const patch: {
+    auto_confirm?: boolean;
+    manual_staff_choice?: boolean;
+    updated_at: string;
+  } = { updated_at: new Date().toISOString() };
+  if (typeof input.autoConfirm === "boolean") {
+    patch.auto_confirm = input.autoConfirm;
+  }
+  if (typeof input.manualStaffChoice === "boolean") {
+    patch.manual_staff_choice = input.manualStaffChoice;
+  }
+  if (patch.auto_confirm === undefined && patch.manual_staff_choice === undefined) {
+    return { ok: false as const, error: "Nema šta da se sačuva." };
+  }
+  // Bookings read the switches fresh, so the public cache has nothing to drop.
+  const { supabase, workspaceId, isOwner } = await adminWriteScope({
+    publicData: false,
+  });
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update(patch)
+    .eq("workspace_id", workspaceId)
+    .select("auto_confirm, manual_staff_choice")
+    .maybeSingle();
+
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) {
+    return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
+  }
+  const automation: BookingAutomation = {
+    autoConfirm: data.auto_confirm === true,
+    manualStaffChoice: data.manual_staff_choice === true,
+  };
+
+  // Turning „Uvek potvrdi“ on also confirms what is already waiting.
+  let waiting = { confirmed: 0, left: 0 };
+  if (input.autoConfirm === true && automation.autoConfirm) {
+    try {
+      waiting = await confirmWaitingReservations(supabase, workspaceId, {
+        manualStaffChoice: automation.manualStaffChoice,
+        // A guest's sandbox holds copies of demo bookings; nobody is emailed.
+        sendEmail: isOwner,
+      });
+    } catch (confirmError) {
+      console.error("[booking automation] confirm waiting", confirmError);
+    }
+  }
+  return { ok: true as const, automation, waiting };
 };
 
 export const updateAllowMultiService = async (allowMultiService: boolean) => {

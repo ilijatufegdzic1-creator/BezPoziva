@@ -3,6 +3,7 @@ import "server-only";
 import { after } from "next/server";
 import type { AppointmentStatus } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { readBookingAutomation } from "@/lib/booking-automation";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -19,6 +20,8 @@ export type ManagedAppointmentView = {
   salonName: string;
   canCancel: boolean;
   canRequestChange: boolean;
+  /** The salon confirms at once: a new time holds without waiting for it. */
+  autoConfirm: boolean;
 };
 
 // The appointment with everything the page names, in one request: its linked
@@ -72,7 +75,8 @@ export const loadManagedAppointment = async (
   const normalized = token.trim();
   if (!normalized) return { ok: false, error: "Link nije važeći." };
 
-  const { data, error } = await createAdminClient()
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
     .from("appointments")
     .select(VIEW_COLUMNS)
     .eq("manage_token", normalized)
@@ -91,7 +95,10 @@ export const loadManagedAppointment = async (
   }
   const status = (lapsed ? "cancelled" : row.status) as AppointmentStatus;
 
-  const appearance = await fetchSiteAppearanceByWorkspace(row.workspace_id);
+  const [appearance, automation] = await Promise.all([
+    fetchSiteAppearanceByWorkspace(row.workspace_id),
+    readBookingAutomation(supabase, row.workspace_id),
+  ]);
 
   return {
     ok: true,
@@ -108,6 +115,7 @@ export const loadManagedAppointment = async (
       salonName: appearance.salonName.trim() || "Salon",
       canCancel: future && (status === "confirmed" || status === "pending"),
       canRequestChange: future && status === "confirmed",
+      autoConfirm: automation.autoConfirm,
     },
   };
 };
