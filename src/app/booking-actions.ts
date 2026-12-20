@@ -473,6 +473,7 @@ export const createAppointment = async (input: {
         recordAppointmentEvent(admin, workspaceId, appointmentId, "booked"),
         notifySalonTelegram(
           workspaceId,
+          "bookings",
           formatTelegramBooking(NEW_BOOKING_TITLE, {
             ...notice,
             staffName: savedStaffName ?? "Prvi slobodni",
@@ -529,6 +530,7 @@ export const createAppointment = async (input: {
       ),
       notifySalonTelegram(
         workspaceId,
+        "bookings",
         formatTelegramBooking(
           savedStaffId ? CONFIRMED_BOOKING_TITLE : PICK_STAFF_TITLE,
           { ...notice, staffName: savedStaffName },

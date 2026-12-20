@@ -170,7 +170,7 @@ export const sendDailyReview = async (
       throw error;
     }
 
-    delivery = await notifySalonTelegram(workspaceId, message);
+    delivery = await notifySalonTelegram(workspaceId, "daily_review", message);
     if (delivery === "failed") {
       await releaseClaim();
       return { ok: true, sent: false, reason: "telegram_unavailable" };

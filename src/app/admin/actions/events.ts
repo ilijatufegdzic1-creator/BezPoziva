@@ -1,7 +1,8 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { adminScope } from "@/lib/admin/scope";
+import { adminScope, adminWriteScope } from "@/lib/admin/scope";
+import { readBookingAutomation } from "@/lib/booking-automation";
 import {
   type SalonEventFilter,
   isSalonEventFilter,
@@ -15,6 +16,11 @@ import {
   listSalonEvents,
 } from "@/lib/salon-events-data";
 import { DEMO_UNSEEN_WINDOW_MS } from "@/lib/salon-events-demo";
+import { isTelegramKind, telegramKindsShown } from "@/lib/telegram-notify";
+import {
+  readTelegramChoices,
+  saveTelegramChoice,
+} from "@/lib/telegram-notify-data";
 
 /**
  * When this device last opened "Obaveštenja". Kept in a cookie, not in the
@@ -51,18 +57,56 @@ export const getAdminNavEventsCount = async () => {
   }
 };
 
+/**
+ * Whether the salon has a Telegram chat to write to. Our demos count as
+ * connected, so a visitor can see the switches; nothing reaches them anyway.
+ */
+const telegramConnected = async (
+  scope: Awaited<ReturnType<typeof adminScope>>,
+) => {
+  if (scope.isDemo) return true;
+  const { data, error } = await scope.supabase
+    .from("salon_accounts")
+    .select("telegram_chat_ids")
+    .eq("workspace_id", scope.workspaceId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (
+    Array.isArray(data?.telegram_chat_ids) && data.telegram_chat_ids.length > 0
+  );
+};
+
+/** What the row on top of the page needs: the switches and their state. */
+const readTelegramPanel = async (
+  scope: Awaited<ReturnType<typeof adminScope>>,
+) => {
+  const [choices, automation, connected] = await Promise.all([
+    readTelegramChoices(scope.supabase, scope.workspaceId),
+    readBookingAutomation(scope.supabase, scope.workspaceId),
+    telegramConnected(scope),
+  ]);
+  return {
+    choices,
+    kinds: telegramKindsShown(automation),
+    connected,
+    /** Bookings wait for the owner's answer, so their message matters more. */
+    bookingsWait: !automation.autoConfirm,
+  };
+};
+
 /** The page as it opens: the newest events and what counts as not seen yet. */
 export const getSalonEventsPage = async () => {
-  const [{ supabase, workspaceId, isDemo }, seenAt] = await Promise.all([
-    adminScope(),
-    readSeenAt(),
-  ]);
+  const [scope, seenAt] = await Promise.all([adminScope(), readSeenAt()]);
+  const { supabase, workspaceId, isDemo } = scope;
   const now = Date.now();
-  // Our demo salons show a made-up list; a client's salon its own rows.
-  const page = isDemo
-    ? await listDemoSalonEvents(supabase, workspaceId, "all", now)
-    : await listSalonEvents(supabase, workspaceId, "all");
-  return { ...page, unseenSince: sinceFor(seenAt, now, isDemo) };
+  const [page, telegram] = await Promise.all([
+    // Our demo salons show a made-up list; a client's salon its own rows.
+    isDemo
+      ? listDemoSalonEvents(supabase, workspaceId, "all", now)
+      : listSalonEvents(supabase, workspaceId, "all"),
+    readTelegramPanel(scope),
+  ]);
+  return { ...page, telegram, unseenSince: sinceFor(seenAt, now, isDemo) };
 };
 
 export type SalonEventsPageData = Awaited<ReturnType<typeof getSalonEventsPage>>;
@@ -77,6 +121,24 @@ export const loadSalonEvents = async (
   return isDemo
     ? listDemoSalonEvents(supabase, workspaceId, chosen, Date.now())
     : listSalonEvents(supabase, workspaceId, chosen, cursor);
+};
+
+/** Turns one kind of Telegram message on or off for the salon. */
+export const setTelegramNotify = async (kind: string, on: boolean) => {
+  if (!isTelegramKind(kind) || typeof on !== "boolean") {
+    return { ok: false as const, error: "Nepoznato obaveštenje." };
+  }
+  // Nothing the public site shows depends on this.
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  try {
+    return {
+      ok: true as const,
+      choices: await saveTelegramChoice(supabase, workspaceId, kind, on),
+    };
+  } catch (error) {
+    console.error("[telegram notify] save", error);
+    return { ok: false as const, error: "Izbor nije sačuvan. Pokušajte ponovo." };
+  }
 };
 
 /** Everything up to now has been seen on this device; the bell goes quiet. */

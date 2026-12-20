@@ -93,6 +93,7 @@ export const sendDueStaffReminders = async (): Promise<StaffRemindersResult> => 
       ]);
       outcome = await notifySalonTelegram(
         workspaceId,
+        "staff_pick",
         formatTelegramBooking(STAFF_REMINDER_TITLE, {
           clientName: row.client_name as string,
           phone: (row.phone as string | null) ?? "",

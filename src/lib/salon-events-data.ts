@@ -13,7 +13,16 @@ import {
   demoSalonEvents,
   sortEventsNewestFirst,
 } from "@/lib/salon-events-demo";
+import { formatTelegramNotice } from "@/lib/notify";
+import { notifySalonTelegram } from "@/lib/salon-notify";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { calendarLinkKeyboard } from "@/lib/telegram-actions";
+import {
+  type TelegramKind,
+  telegramEventKind,
+  telegramEventNotice,
+} from "@/lib/telegram-notify";
+import { readTelegramChoices } from "@/lib/telegram-notify-data";
 import { isWorkspaceId } from "@/lib/tenant-host";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -115,9 +124,38 @@ const snapshotOf = (row: SnapshotRow) => {
 };
 
 /**
+ * The Telegram message for the kinds that have none of their own where they
+ * happen: a rating, and what an employee did from their own page. Sent only
+ * to a salon that has turned that kind on.
+ */
+const tellOnTelegram = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  kind: TelegramKind,
+  events: SalonEvent[],
+) => {
+  if (!(await readTelegramChoices(supabase, workspaceId))[kind]) return;
+  // Loaded here, not at the top: staff-choice reaches back to this file.
+  const { salonOrigin } = await import("@/lib/staff-choice");
+  const keyboard = calendarLinkKeyboard(await salonOrigin(supabase, workspaceId));
+  await Promise.all(
+    events.map((event) => {
+      const { title, lines } = telegramEventNotice(event);
+      return notifySalonTelegram(
+        workspaceId,
+        kind,
+        formatTelegramNotice(title, lines),
+        keyboard,
+      );
+    }),
+  );
+};
+
+/**
  * Tells about something that happened to appointments, reading their names
- * and times as they stand now. Call it after the change is saved. Like
- * recordSalonEvent it never throws.
+ * and times as they stand now: a row on "Obaveštenja", and for some kinds a
+ * Telegram message. Call it after the change is saved. Like recordSalonEvent
+ * it never throws.
  */
 export const recordAppointmentEvents = async (
   supabase: AdminClient,
@@ -129,7 +167,11 @@ export const recordAppointmentEvents = async (
   const ids = [...new Set(appointmentIds.filter(Boolean))];
   if (ids.length === 0) return;
   try {
-    if (!(await keepsEvents(supabase, workspaceId))) return;
+    const actorName = extra.actorName?.trim() ?? "";
+    const meta = extra.meta ?? {};
+    const telegramKind = telegramEventKind(type, actorName);
+    const keeps = await keepsEvents(supabase, workspaceId);
+    if (!keeps && !telegramKind) return;
     const { data, error } = await supabase
       .from("appointments")
       .select(SNAPSHOT_COLUMNS)
@@ -141,10 +183,11 @@ export const recordAppointmentEvents = async (
     }
     const rows = (data ?? []) as unknown as SnapshotRow[];
     if (rows.length === 0) return;
-    const { error: insertError } = await supabase.from("salon_events").insert(
-      rows.map((row) => {
-        const snapshot = snapshotOf(row);
-        return {
+    const snapshots = rows.map(snapshotOf);
+    const write = async () => {
+      if (!keeps) return;
+      const { error: insertError } = await supabase.from("salon_events").insert(
+        snapshots.map((snapshot) => ({
           workspace_id: workspaceId,
           type,
           appointment_id: snapshot.appointmentId,
@@ -152,14 +195,32 @@ export const recordAppointmentEvents = async (
           service_name: snapshot.serviceName,
           staff_name: snapshot.staffName,
           start_time: snapshot.startTime,
-          actor_name: extra.actorName?.trim() ?? "",
-          meta: extra.meta ?? {},
-        };
-      }),
-    );
-    if (insertError) {
-      console.error("[salon events] record", type, insertError.message);
-    }
+          actor_name: actorName,
+          meta,
+        })),
+      );
+      if (insertError) {
+        console.error("[salon events] record", type, insertError.message);
+      }
+    };
+    const tell = async () => {
+      if (!telegramKind) return;
+      const createdAt = new Date().toISOString();
+      await tellOnTelegram(
+        supabase,
+        workspaceId,
+        telegramKind,
+        snapshots.map((snapshot) => ({
+          ...snapshot,
+          id: snapshot.appointmentId,
+          type,
+          actorName,
+          meta,
+          createdAt,
+        })),
+      );
+    };
+    await Promise.all([write(), tell()]);
   } catch (error) {
     console.error("[salon events] record", type, error);
   }

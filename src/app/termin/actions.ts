@@ -20,6 +20,7 @@ import {
 } from "@/lib/notify";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { notifySalonTelegram } from "@/lib/salon-notify";
+import type { TelegramKind } from "@/lib/telegram-notify";
 import { isRealSalon, staffChoicesFor } from "@/lib/staff-choice";
 import {
   type TelegramKeyboard,
@@ -131,6 +132,7 @@ const loadRowByToken = async (token: string) => {
 
 const notifyOwner = (
   workspaceId: string,
+  kind: TelegramKind,
   title: string,
   input: {
     clientName: string;
@@ -146,6 +148,7 @@ const notifyOwner = (
   after(() =>
     notifySalonTelegram(
       workspaceId,
+      kind,
       formatTelegramBooking(title, input),
       keyboard,
     ),
@@ -234,7 +237,7 @@ export const cancelByManageToken = async (token: string) => {
         "client_cancelled",
       ),
     );
-    notifyOwner(row.workspace_id, "Klijent je otkazao termin", {
+    notifyOwner(row.workspace_id, "cancellations", "Klijent je otkazao termin", {
       clientName: row.client_name,
       phone: row.phone,
       email: row.email,
@@ -397,6 +400,7 @@ export const requestChangeByManageToken = async (
       // The new time waits for the owner, who answers with the buttons.
       notifyOwner(
         row.workspace_id,
+        "changes",
         CHANGE_REQUEST_TITLE,
         notice,
         pendingKeyboard(row.id, origin),
@@ -420,6 +424,7 @@ export const requestChangeByManageToken = async (
       await Promise.all([
         notifySalonTelegram(
           row.workspace_id,
+          "changes",
           formatTelegramBooking(CLIENT_MOVED_TITLE, notice),
           row.staff_id
             ? calendarLinkKeyboard(origin)

@@ -113,9 +113,12 @@ export const formatReviewGuestEmail = (input: {
 export const formatTelegramBooking = (
   title: string,
   input: BookingNoticeInput,
-) => {
+) => formatTelegramNotice(title, bookingNoticeLines(input));
+
+/** A bold first line, then "Label: value" rows with the label in bold. */
+export const formatTelegramNotice = (title: string, lines: string[]) => {
   const rows = [`<b>${escapeHtml(title)}</b>`, ""];
-  for (const line of bookingNoticeLines(input)) {
+  for (const line of lines) {
     const sep = line.indexOf(": ");
     if (sep <= 0) {
       rows.push(escapeHtml(line));

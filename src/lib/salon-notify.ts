@@ -3,6 +3,8 @@ import "server-only";
 import { sendTelegramMessage } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TelegramKeyboard } from "@/lib/telegram-actions";
+import type { TelegramKind } from "@/lib/telegram-notify";
+import { readTelegramChoices } from "@/lib/telegram-notify-data";
 
 export type SalonNotifyResult = "sent" | "failed" | "no_target";
 
@@ -40,17 +42,23 @@ const salonTelegramChats = async (workspaceId: string) => {
 
 /**
  * Telegram message to whoever runs the salon, with buttons under it when a
- * keyboard is given. Never throws; a booking must not fail because Telegram
- * is down.
+ * keyboard is given. `kind` says what the message is about: one the owner
+ * has turned off on "Obaveštenja" is not sent, and counts as having nobody
+ * to tell. Never throws; a booking must not fail because Telegram is down.
  */
 export const notifySalonTelegram = async (
   workspaceId: string,
+  kind: TelegramKind,
   text: string,
   keyboard?: TelegramKeyboard,
 ): Promise<SalonNotifyResult> => {
   try {
-    const { kind, chats } = await salonTelegramChats(workspaceId);
-    if (chats.length === 0) return kind === "canonical" ? "failed" : "no_target";
+    const [{ kind: salon, chats }, choices] = await Promise.all([
+      salonTelegramChats(workspaceId),
+      readTelegramChoices(createAdminClient(), workspaceId),
+    ]);
+    if (!choices[kind]) return "no_target";
+    if (chats.length === 0) return salon === "canonical" ? "failed" : "no_target";
 
     const results = await Promise.all(
       chats.map((chat) => sendTelegramMessage(chat, text, keyboard)),

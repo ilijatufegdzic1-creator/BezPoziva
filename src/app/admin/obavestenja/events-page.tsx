@@ -25,6 +25,7 @@ import {
   salonEventTitle,
   salonEventTone,
 } from "@/lib/salon-events";
+import { TelegramChoices } from "./telegram-choices";
 
 const TICK_MS = 30_000;
 
@@ -222,6 +223,8 @@ export function EventsPage({
 
   return (
     <AdminPageFrame title="Obaveštenja">
+      {initial ? <TelegramChoices initial={initial.telegram} /> : null}
+
       <div
         className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1"
         role="group"
