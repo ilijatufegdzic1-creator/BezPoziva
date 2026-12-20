@@ -4,7 +4,7 @@ import { after } from "next/server";
 import type { AppointmentStatus } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { readBookingAutomation } from "@/lib/booking-automation";
-import { manageBlockFor, readBookingRules } from "@/lib/booking-rules-data";
+import { cancelBlockFor, readBookingRules } from "@/lib/booking-rules-data";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -22,9 +22,9 @@ export type ManagedAppointmentView = {
   canCancel: boolean;
   canRequestChange: boolean;
   /**
-   * Why a button is missing although the appointment is still ahead: the
-   * salon's rule, as a sentence for the client. Empty when nothing is held
-   * back.
+   * Why the cancel button is missing although the appointment is still
+   * ahead: the salon's monthly limit, as a sentence for the client. Empty
+   * when nothing is held back.
    */
   manageNotice: string;
   /** The salon confirms at once: a new time holds without waiting for it. */
@@ -109,18 +109,17 @@ export const loadManagedAppointment = async (
     readBookingRules(supabase, row.workspace_id),
   ]);
 
-  // What the appointment itself allows, before the salon's rules.
+  // What the appointment itself allows; only the monthly limit of
+  // cancellations can still hold the cancel button back.
   const cancellable = future && (status === "confirmed" || status === "pending");
   const changeable = future && status === "confirmed";
-  const subject = {
-    workspaceId: row.workspace_id,
-    phoneKey: row.phone_key ?? "",
-    startTime: row.start_time,
-  };
-  const [cancelNotice, changeNotice] = await Promise.all([
-    cancellable ? manageBlockFor(supabase, subject, "cancel", rules) : null,
-    changeable ? manageBlockFor(supabase, subject, "change", rules) : null,
-  ]);
+  const cancelNotice = cancellable
+    ? await cancelBlockFor(
+        supabase,
+        { workspaceId: row.workspace_id, phoneKey: row.phone_key ?? "" },
+        rules,
+      )
+    : null;
 
   return {
     ok: true,
@@ -136,8 +135,8 @@ export const loadManagedAppointment = async (
       clientRescheduleRequested: Boolean(row.client_reschedule_requested),
       salonName: appearance.salonName.trim() || "Salon",
       canCancel: cancellable && !cancelNotice,
-      canRequestChange: changeable && !changeNotice,
-      manageNotice: cancelNotice ?? changeNotice ?? "",
+      canRequestChange: changeable,
+      manageNotice: cancelNotice ?? "",
       autoConfirm: automation.autoConfirm,
     },
   };

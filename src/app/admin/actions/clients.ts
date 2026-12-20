@@ -37,7 +37,13 @@ import {
   APPOINTMENT_WITH_SERVICES_COLUMNS,
   mapAppointmentWithServices,
 } from "@/lib/appointments-data";
-import { isBookingPaused } from "@/lib/booking-rules";
+import {
+  type BookingRules,
+  BOOKING_RULES_COLUMNS,
+  bookingRulesFromRow,
+  isBookingPaused,
+  parseRuleNumber,
+} from "@/lib/booking-rules";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 
 export type ClientSummary = {
@@ -554,4 +560,57 @@ export const redeemLoyaltyReward = async (phone: string) => {
   }
   const loyalty = await fetchClientLoyalty(supabase, workspaceId, [phoneKey]);
   return { ok: true as const, loyalty: loyalty.get(phoneKey) ?? null };
+};
+
+/** The „Pravila“ tab: the monthly limit of cancellations and the pause. */
+export const getBookingRules = async (): Promise<BookingRules> => {
+  const { supabase, workspaceId } = await adminScope();
+  return readBookingRules(supabase, workspaceId);
+};
+
+/**
+ * Each rule's switch and its number. Only what is passed changes, so a
+ * switch saves the moment it is flipped.
+ */
+export const updateBookingRules = async (input: Partial<BookingRules>) => {
+  const patch: Record<string, boolean | number> = {};
+  const flags = [
+    ["cancelLimitEnabled", "cancel_limit_enabled"],
+    ["noShowPauseEnabled", "no_show_pause_enabled"],
+  ] as const;
+  for (const [key, column] of flags) {
+    const value = input[key];
+    if (typeof value === "boolean") patch[column] = value;
+  }
+  const numbers = [
+    ["cancelLimitPerMonth", "cancel_limit_per_month"],
+    ["noShowPauseAfter", "no_show_pause_after"],
+  ] as const;
+  for (const [key, column] of numbers) {
+    if (input[key] === undefined) continue;
+    const value = parseRuleNumber(key, input[key]);
+    if (value === null) {
+      return { ok: false as const, error: "Unesite broj u dozvoljenom opsegu." };
+    }
+    patch[column] = value;
+  }
+  if (Object.keys(patch).length === 0) {
+    return { ok: false as const, error: "Nema šta da se sačuva." };
+  }
+  // The rules are read fresh wherever they apply; the public cache holds none.
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .select(BOOKING_RULES_COLUMNS)
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) {
+    return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
+  }
+  return {
+    ok: true as const,
+    rules: bookingRulesFromRow(data as unknown as Record<string, unknown>),
+  };
 };

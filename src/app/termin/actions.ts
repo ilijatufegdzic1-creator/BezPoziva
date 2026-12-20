@@ -12,7 +12,7 @@ import {
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
 import { saveReview } from "@/lib/appointment-review";
-import { manageBlockFor } from "@/lib/booking-rules-data";
+import { cancelBlockFor } from "@/lib/booking-rules-data";
 import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { getAppOrigin } from "@/lib/manage-token";
 import {
@@ -67,22 +67,6 @@ const failure = (scope: string, error: unknown, message: string) => {
 
 const isFutureStart = (startIso: string) =>
   new Date(startIso).getTime() > Date.now();
-
-/** The salon's rule that stops this client's cancel or move, if any. */
-const ruleBlock = (
-  supabase: ReturnType<typeof createAdminClient>,
-  row: ManageRow,
-  action: "cancel" | "change",
-) =>
-  manageBlockFor(
-    supabase,
-    {
-      workspaceId: row.workspace_id,
-      phoneKey: row.phone_key ?? "",
-      startTime: row.start_time,
-    },
-    action,
-  );
 
 const mapManagedAppointment = (row: ManageRow): Appointment => ({
   id: row.id,
@@ -201,7 +185,11 @@ export const cancelByManageToken = async (token: string) => {
         error: "Ovaj termin više nije moguće otkazati.",
       };
     }
-    const blocked = await ruleBlock(supabase, row, "cancel");
+    // Cancelling is always open, except past the salon's monthly limit.
+    const blocked = await cancelBlockFor(supabase, {
+      workspaceId: row.workspace_id,
+      phoneKey: row.phone_key ?? "",
+    });
     if (blocked) return { ok: false as const, error: blocked };
 
     const { data, error } = await supabase
@@ -315,9 +303,6 @@ export const requestChangeByManageToken = async (
         error: "Promena nije dostupna za ovaj termin.",
       };
     }
-    const blocked = await ruleBlock(supabase, row, "change");
-    if (blocked) return { ok: false as const, error: blocked };
-
     await expireUnconfirmedAppointments(row.workspace_id, supabase);
     const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
     const appointment: Appointment = {

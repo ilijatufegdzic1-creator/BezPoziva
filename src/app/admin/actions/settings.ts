@@ -7,12 +7,8 @@ import {
 } from "@/lib/booking";
 import type { BookingAutomation } from "@/lib/booking-automation";
 import {
-  type BookingRules,
-  BOOKING_RULES_COLUMNS,
   REVIEW_SETTINGS_COLUMNS,
-  bookingRulesFromRow,
   parseReviewDelay,
-  parseRuleNumber,
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
 import { confirmWaitingReservations } from "@/lib/confirm-waiting";
@@ -74,7 +70,7 @@ export const getSettingsAdmin = async () => {
       supabase
         .from("site_settings")
         .select(
-          `salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible, staff_permissions, ${BOOKING_RULES_COLUMNS}, ${REVIEW_SETTINGS_COLUMNS}`,
+          `salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible, staff_permissions, ${REVIEW_SETTINGS_COLUMNS}`,
         )
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
@@ -104,7 +100,6 @@ export const getSettingsAdmin = async () => {
       address: settings.data?.address?.trim() ?? "",
     },
     clientReminder: parseClientReminder(settings.data?.client_reminder),
-    bookingRules: bookingRulesFromRow(settings.data),
     reviews: reviewSettingsFromRow(settings.data),
     staffPermissions: parseStaffPermissions(
       (settings.data as { staff_permissions?: unknown } | null)
@@ -267,54 +262,6 @@ export const updateClientReminder = async (value: ClientReminder) => {
 const settingsNotFound = {
   ok: false as const,
   error: "Podešavanja salona nisu pronađena.",
-};
-
-/**
- * „Pravila zakazivanja“: each rule's switch and its number. Only what is
- * passed changes, so a switch saves the moment it is flipped.
- */
-export const updateBookingRules = async (input: Partial<BookingRules>) => {
-  const patch: Record<string, boolean | number | string> = {};
-  const flags = [
-    ["cancelDeadlineEnabled", "cancel_deadline_enabled"],
-    ["cancelLimitEnabled", "cancel_limit_enabled"],
-    ["noShowPauseEnabled", "no_show_pause_enabled"],
-    ["clientManageEnabled", "client_manage_enabled"],
-  ] as const;
-  for (const [key, column] of flags) {
-    const value = input[key];
-    if (typeof value === "boolean") patch[column] = value;
-  }
-  const numbers = [
-    ["cancelDeadlineHours", "cancel_deadline_hours"],
-    ["cancelLimitPerMonth", "cancel_limit_per_month"],
-    ["noShowPauseAfter", "no_show_pause_after"],
-  ] as const;
-  for (const [key, column] of numbers) {
-    if (input[key] === undefined) continue;
-    const value = parseRuleNumber(key, input[key]);
-    if (value === null) {
-      return { ok: false as const, error: "Unesite broj u dozvoljenom opsegu." };
-    }
-    patch[column] = value;
-  }
-  if (Object.keys(patch).length === 0) {
-    return { ok: false as const, error: "Nema šta da se sačuva." };
-  }
-  // The rules are read fresh wherever they apply; the public cache holds none.
-  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
-  const { data, error } = await supabase
-    .from("site_settings")
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq("workspace_id", workspaceId)
-    .select(BOOKING_RULES_COLUMNS)
-    .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
-  if (!data) return settingsNotFound;
-  return {
-    ok: true as const,
-    rules: bookingRulesFromRow(data as unknown as Record<string, unknown>),
-  };
 };
 
 /**

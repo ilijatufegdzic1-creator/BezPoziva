@@ -12,8 +12,10 @@ import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { LoyaltySettingsCard } from "@/components/LoyaltySettingsCard";
 import { PendingLink } from "@/components/PendingLink";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import type { BookingRules } from "@/lib/booking-rules";
 import type { ClientLoyalty, LoyaltySettings } from "@/lib/loyalty";
 import { clientCardPath } from "./client-path";
+import { RulesSection } from "./rules-section";
 import { agoLabel } from "./client-text";
 import {
   forgetClientList,
@@ -23,16 +25,30 @@ import {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-type Tab = "clients" | "loyalty";
+type Tab = "clients" | "loyalty" | "rules";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "clients", label: "Klijenti" },
   { id: "loyalty", label: "Program lojalnosti" },
+  { id: "rules", label: "Pravila" },
 ];
 
-/** The tab is kept in the address as ?tab=lojalnost; no value means clients. */
+/**
+ * The tab is kept in the address as ?tab=lojalnost or ?tab=pravila; no value
+ * means clients.
+ */
 const TAB_PARAM = "tab";
-const LOYALTY_TAB_VALUE = "lojalnost";
+const TAB_VALUES: Record<Exclude<Tab, "clients">, string> = {
+  loyalty: "lojalnost",
+  rules: "pravila",
+};
+
+const tabFromParam = (value: string | null): Tab =>
+  value === TAB_VALUES.loyalty
+    ? "loyalty"
+    : value === TAB_VALUES.rules
+      ? "rules"
+      : "clients";
 
 const loadMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Greška pri učitavanju.";
@@ -51,16 +67,18 @@ export function ClientsPage({
   clients = [],
   hasMore = false,
   loyalty = null,
+  rules = null,
   loadError = "",
 }: {
   clients: ClientSummary[];
   hasMore: boolean;
   loyalty?: LoyaltySettings | null;
+  rules?: BookingRules | null;
   loadError?: string;
 }) {
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<Tab>(
-    searchParams.get(TAB_PARAM) === LOYALTY_TAB_VALUE ? "loyalty" : "clients",
+  const [tab, setTab] = useState<Tab>(() =>
+    tabFromParam(searchParams.get(TAB_PARAM)),
   );
   // Back from a client's card: the list as it was left.
   const [restored] = useState(savedClientList);
@@ -90,8 +108,8 @@ export function ClientsPage({
   const selectTab = (next: Tab) => {
     setTab(next);
     const params = new URLSearchParams(window.location.search);
-    if (next === "loyalty") params.set(TAB_PARAM, LOYALTY_TAB_VALUE);
-    else params.delete(TAB_PARAM);
+    if (next === "clients") params.delete(TAB_PARAM);
+    else params.set(TAB_PARAM, TAB_VALUES[next]);
     const search = params.toString();
     // Replaces the entry instead of adding one: Back leaves the page, and
     // returning to it (or reloading) opens the tab that was left open.
@@ -302,6 +320,16 @@ export function ClientsPage({
       <div hidden={tab !== "loyalty"} className="mt-4">
         {loyalty ? (
           <LoyaltySettingsCard initial={loyalty} onSaved={handleLoyaltySaved} />
+        ) : (
+          <p className={`${noticeClass} text-danger`}>
+            {loadError || "Greška pri učitavanju."}
+          </p>
+        )}
+      </div>
+
+      <div hidden={tab !== "rules"} className="mt-4">
+        {rules ? (
+          <RulesSection initial={rules} />
         ) : (
           <p className={`${noticeClass} text-danger`}>
             {loadError || "Greška pri učitavanju."}

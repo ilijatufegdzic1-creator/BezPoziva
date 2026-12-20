@@ -7,9 +7,8 @@ import {
   BOOKING_RULES_DEFAULT,
   REVIEW_SETTINGS_COLUMNS,
   bookingRulesFromRow,
-  cancelBlock,
-  changeBlock,
-  manageBlockMessage,
+  cancelLimitMessage,
+  isCancelLimitReached,
   monthStartIso,
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
@@ -111,41 +110,30 @@ export const countNoShows = async (
 };
 
 /**
- * Why the client may not cancel or move this appointment through the link,
- * as the sentence they read; null when they may. `rules` can be passed by a
+ * Why the client may not cancel this appointment through the link, as the
+ * sentence they read; null when they may. Only the salon's monthly limit can
+ * stop it; asking for another time is always open. `rules` can be passed by a
  * caller that already read them.
  */
-export const manageBlockFor = async (
+export const cancelBlockFor = async (
   supabase: AdminClient,
   appointment: {
     workspaceId: string;
     phoneKey: string;
-    startTime: string;
   },
-  action: "cancel" | "change",
   rules?: BookingRules,
 ) => {
   const current =
     rules ?? (await readBookingRules(supabase, appointment.workspaceId));
-  const timing = {
-    rules: current,
-    startMs: new Date(appointment.startTime).getTime(),
-    nowMs: Date.now(),
-  };
-  let block = changeBlock(timing);
-  if (!block && action === "cancel" && current.cancelLimitEnabled) {
-    block = cancelBlock({
-      ...timing,
-      cancelsThisMonth: await countClientCancels(
-        supabase,
-        appointment.workspaceId,
-        appointment.phoneKey,
-      ),
-    });
-  }
-  if (!block) return null;
+  if (!current.cancelLimitEnabled) return null;
+  const cancelsThisMonth = await countClientCancels(
+    supabase,
+    appointment.workspaceId,
+    appointment.phoneKey,
+  );
+  if (!isCancelLimitReached(current, cancelsThisMonth)) return null;
   const appearance = await fetchSiteAppearanceByWorkspace(
     appointment.workspaceId,
   ).catch(() => null);
-  return manageBlockMessage(block, current, appearance?.contactPhone);
+  return cancelLimitMessage(current, appearance?.contactPhone);
 };
