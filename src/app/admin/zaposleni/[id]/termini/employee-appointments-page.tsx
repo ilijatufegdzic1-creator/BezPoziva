@@ -151,24 +151,31 @@ export function EmployeeAppointmentsPage({
   initial?: EmployeeAppointmentsData | null;
   loadError?: string;
 }) {
-  const [name] = useState(initial?.employee.name ?? "");
+  // Nothing on this page changes these, so they are read straight from what
+  // the server sent. It sends the page anew when a demo guest's first change
+  // moves them to their own copy of the salon, where every employee, service
+  // and appointment has a new id: kept in state, the old ids would no longer
+  // match the appointments read after the change.
+  const name = initial?.employee.name ?? "";
   // The URL id can differ from the stored one (demo workspaces remap it).
-  const [focusId] = useState(initial?.employee.id ?? employeeId);
+  const focusId = initial?.employee.id ?? employeeId;
+  const employees: Array<{ id: string; name: string }> =
+    initial?.employees ?? [];
+  const services: Service[] = initial?.services ?? [];
+  const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;
+  const employeeServices = initial?.employeeServices ?? [];
   const [appointments, setAppointments] = useState<Appointment[]>(
     initial?.appointments ?? [],
   );
-  const [employees] = useState<Array<{ id: string; name: string }>>(
-    initial?.employees ?? [],
-  );
-  const [services] = useState<Service[]>(initial?.services ?? []);
-  const [schedule] = useState<StaffSchedule>(
-    initial?.schedule ?? EMPTY_STAFF_SCHEDULE,
-  );
-  const [employeeServices] = useState(
-    initial?.employeeServices ?? [],
-  );
+  // The appointments follow a page sent anew, so they change ids together
+  // with the employees and services above.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    if (initial) setAppointments(initial.appointments);
+  }
   const [message, setMessage] = useState(loadError);
-  const [missing] = useState(initial === null && !loadError);
+  const missing = initial === null && !loadError;
   const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
 
   const loadSeq = useRef(0);
