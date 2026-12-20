@@ -8,6 +8,11 @@ import {
   isSalonEventType,
   salonEventFilterTypes,
 } from "@/lib/salon-events";
+import {
+  countDemoSalonEventsSince,
+  demoSalonEvents,
+  sortEventsNewestFirst,
+} from "@/lib/salon-events-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isWorkspaceId } from "@/lib/tenant-host";
 
@@ -32,6 +37,23 @@ export type NewSalonEvent = {
 };
 
 /**
+ * Whether rows are written for this salon. A client's salon keeps all of
+ * them. Our own demo salons keep none: their page shows a made-up list (see
+ * salon-events-demo), so nightly jobs do not fill the table forever. A
+ * guest's copy of a demo keeps what the guest does in it, to show next to
+ * the made-up list; those rows go when the copy is deleted.
+ */
+const keepsEvents = async (supabase: AdminClient, workspaceId: string) => {
+  const { data, error } = await supabase
+    .from("demo_workspaces")
+    .select("kind")
+    .eq("id", workspaceId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.kind === "client" || data?.kind === "sandbox";
+};
+
+/**
  * Writes one row of the salon's "Obaveštenja". Never throws and never fails
  * the caller: what happened has already been saved, this only tells about it.
  */
@@ -41,6 +63,7 @@ export const recordSalonEvent = async (
   event: NewSalonEvent,
 ) => {
   try {
+    if (!(await keepsEvents(supabase, workspaceId))) return;
     const { error } = await supabase.from("salon_events").insert({
       workspace_id: workspaceId,
       type: event.type,
@@ -106,6 +129,7 @@ export const recordAppointmentEvents = async (
   const ids = [...new Set(appointmentIds.filter(Boolean))];
   if (ids.length === 0) return;
   try {
+    if (!(await keepsEvents(supabase, workspaceId))) return;
     const { data, error } = await supabase
       .from("appointments")
       .select(SNAPSHOT_COLUMNS)
@@ -237,6 +261,68 @@ export const countSalonEventsSince = async (
   if (error) throw new Error(error.message);
   return count ?? 0;
 };
+
+/**
+ * A demo salon's list: the made-up events of the last days, named after the
+ * salon's own employees and services, together with what the guest has done
+ * in their copy. Short enough to come whole, so it has no further pages.
+ */
+export const listDemoSalonEvents = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  filter: SalonEventFilter,
+  nowMs: number,
+): Promise<SalonEventsPage> => {
+  const [staff, services, hours, own] = await Promise.all([
+    supabase
+      .from("employees")
+      .select("id, name")
+      .eq("workspace_id", workspaceId)
+      .order("created_at"),
+    supabase
+      .from("services")
+      .select("name, price")
+      .eq("workspace_id", workspaceId)
+      .order("sort_order"),
+    supabase
+      .from("salon_hours")
+      .select("day, enabled")
+      .eq("workspace_id", workspaceId),
+    listSalonEvents(supabase, workspaceId, filter),
+  ]);
+  if (staff.error) throw new Error(staff.error.message);
+  if (services.error) throw new Error(services.error.message);
+  if (hours.error) throw new Error(hours.error.message);
+  const types = salonEventFilterTypes(filter);
+  const madeUp = demoSalonEvents({
+    nowMs,
+    staff: (staff.data ?? []).map((row) => ({
+      id: String(row.id),
+      name: String(row.name ?? ""),
+    })),
+    services: (services.data ?? []).map((row) => ({
+      name: String(row.name ?? ""),
+      price: String(row.price ?? ""),
+    })),
+    closedWeekdays: (hours.data ?? [])
+      .filter((row) => row.enabled === false)
+      .map((row) => Number(row.day)),
+  }).filter((event) => !types || types.includes(event.type));
+  return {
+    events: sortEventsNewestFirst([...own.events, ...madeUp]),
+    hasMore: false,
+  };
+};
+
+/** The bell's number in a demo salon: made-up events and the guest's own. */
+export const countDemoEventsSince = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  sinceIso: string,
+  nowMs: number,
+) =>
+  countDemoSalonEventsSince(sinceIso, nowMs) +
+  (await countSalonEventsSince(supabase, workspaceId, sinceIso));
 
 /** Deletes events too old to be shown, in every salon. */
 export const pruneSalonEvents = async () => {

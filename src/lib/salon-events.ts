@@ -251,8 +251,12 @@ export const groupEventsByDay = (events: SalonEvent[]) => {
  */
 export const UNSEEN_WINDOW_MS = 48 * 60 * 60 * 1000;
 
-export const unseenSince = (seenAt: string | null, nowMs: number) => {
-  const floor = nowMs - UNSEEN_WINDOW_MS;
+export const unseenSince = (
+  seenAt: string | null,
+  nowMs: number,
+  windowMs: number = UNSEEN_WINDOW_MS,
+) => {
+  const floor = nowMs - windowMs;
   const seen = seenAt ? new Date(seenAt).getTime() : NaN;
   return new Date(Number.isNaN(seen) ? floor : Math.max(seen, floor)).toISOString();
 };
