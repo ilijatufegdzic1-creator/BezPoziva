@@ -44,6 +44,7 @@ import { getPublicWorkspaceId } from "@/lib/workspace";
 import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { createManageToken, getAppOrigin } from "@/lib/manage-token";
 import { formatTelegramBooking } from "@/lib/notify";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { notifySalonTelegram } from "@/lib/salon-notify";
 import { isRealSalon } from "@/lib/staff-choice";
 import {
@@ -468,14 +469,17 @@ export const createAppointment = async (input: {
     // The owner confirms or cancels with the buttons under the message.
     // A guest's sandbox has nobody to notify; notifySalonTelegram skips it.
     after(() =>
-      notifySalonTelegram(
-        workspaceId,
-        formatTelegramBooking(NEW_BOOKING_TITLE, {
-          ...notice,
-          staffName: savedStaffName ?? "Prvi slobodni",
-        }),
-        pendingKeyboard(appointmentId, origin),
-      ),
+      Promise.all([
+        recordAppointmentEvent(admin, workspaceId, appointmentId, "booked"),
+        notifySalonTelegram(
+          workspaceId,
+          formatTelegramBooking(NEW_BOOKING_TITLE, {
+            ...notice,
+            staffName: savedStaffName ?? "Prvi slobodni",
+          }),
+          pendingKeyboard(appointmentId, origin),
+        ),
+      ]),
     );
     return { ok: true as const, confirmed: false };
   }
@@ -517,6 +521,12 @@ export const createAppointment = async (input: {
   const serviceIds = selectedServices.map((item) => item.id);
   after(async () => {
     await Promise.all([
+      recordAppointmentEvent(
+        admin,
+        workspaceId,
+        appointmentId,
+        "booked_confirmed",
+      ),
       notifySalonTelegram(
         workspaceId,
         formatTelegramBooking(

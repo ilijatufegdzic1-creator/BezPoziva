@@ -2,6 +2,7 @@ import "server-only";
 
 import { MAX_REVIEW_COMMENT, parseRating } from "@/lib/booking-rules";
 import { readReviewSettings } from "@/lib/booking-rules-data";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -154,6 +155,11 @@ export const saveReview = async (
   if (error && error.code !== "23505") {
     console.error("[reviews] save", error.message);
     return { ok: false as const, error: "Ocena nije sačuvana. Pokušajte ponovo." };
+  }
+  if (!error) {
+    await recordAppointmentEvent(supabase, row.workspace_id, row.id, "review", {
+      meta: { rating, comment, staffId: row.staff_id },
+    });
   }
   return { ok: true as const, alreadyRated: error?.code === "23505" };
 };

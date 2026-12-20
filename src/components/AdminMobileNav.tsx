@@ -7,9 +7,9 @@ import {
   ADMIN_BOTTOM_NAV,
   ADMIN_CLIENT_VIEW_LINK,
   ADMIN_MORE_LINKS,
-  ADMIN_PENDING_HREF,
   ADMIN_WANT_SITE_LABEL,
   EMPTY_ADMIN_NAV_STATUS,
+  adminNavBadgeCount,
   adminNavStatusLabel,
   isAdminNavActive,
   type AdminNavItem,
@@ -114,6 +114,26 @@ function PersonIcon({ className }: { className?: string }) {
   );
 }
 
+function BellIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      className={className}
+      aria-hidden
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M6.5 16.5v-5.75a5.5 5.5 0 0 1 11 0v5.75l1.5 1.75H5l1.5-1.75Z"
+      />
+      <path strokeLinecap="round" d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
 function HoursIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -189,8 +209,15 @@ function MoreIcon({ className }: { className?: string }) {
   );
 }
 
-const BOTTOM_ICONS = [CalendarIcon, PendingIcon, PersonIcon] as const;
-const MORE_ICONS = [HoursIcon, TagIcon, UsersIcon, ChartIcon, GearIcon] as const;
+const BOTTOM_ICONS = [CalendarIcon, PendingIcon, BellIcon] as const;
+const MORE_ICONS = [
+  PersonIcon,
+  HoursIcon,
+  TagIcon,
+  UsersIcon,
+  ChartIcon,
+  GearIcon,
+] as const;
 /** Bottom-bar columns: the links plus the „Više“ button. */
 const BAR_COLUMNS = ADMIN_BOTTOM_NAV.length + 1;
 
@@ -262,10 +289,12 @@ type SheetState = "closed" | "open" | "leaving";
 
 export function AdminMobileNav({
   pendingCount = 0,
+  eventsCount = 0,
   navStatus = EMPTY_ADMIN_NAV_STATUS,
   isDemo = false,
 }: {
   pendingCount?: number;
+  eventsCount?: number;
   navStatus?: AdminNavStatus;
   isDemo?: boolean;
 }) {
@@ -457,8 +486,10 @@ export function AdminMobileNav({
           {ADMIN_BOTTOM_NAV.map((item, index) => {
             const Icon = BOTTOM_ICONS[index]!;
             const active = index === navIndex;
-            const showBadge =
-              item.href === ADMIN_PENDING_HREF && pendingCount > 0;
+            const badgeCount = adminNavBadgeCount(item, {
+              pendingCount,
+              eventsCount,
+            });
             return (
               <PendingLink
                 key={item.href}
@@ -470,9 +501,9 @@ export function AdminMobileNav({
                 <span className="flex flex-col items-center gap-0.5">
                   <span className="relative">
                     <Icon className="size-5" />
-                    {showBadge ? (
+                    {badgeCount > 0 ? (
                       <PendingBadge
-                        count={pendingCount}
+                        count={badgeCount}
                         className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold text-on-accent"
                       />
                     ) : null}

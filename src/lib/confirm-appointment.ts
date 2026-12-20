@@ -12,6 +12,7 @@ import {
   manageAppointmentUrl,
 } from "@/lib/manage-token";
 import { formatConfirmedGuestEmail, notifyGuestEmail } from "@/lib/notify";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -330,6 +331,8 @@ export const confirmPendingAppointment = async (
   if (!updated?.length) {
     return { ok: false as const, error: NOT_PENDING_ERROR };
   }
+
+  await recordAppointmentEvent(supabase, workspaceId, appointmentId, "confirmed");
 
   if (options.sendEmail) {
     await sendConfirmedEmail(supabase, workspaceId, {

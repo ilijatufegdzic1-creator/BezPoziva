@@ -20,6 +20,7 @@ import {
 } from "@/lib/appointments-data";
 import { formatTelegramDailyReview } from "@/lib/notify";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { recordSalonEvent } from "@/lib/salon-events-data";
 import { notifySalonTelegram } from "@/lib/salon-notify";
 import {
   closingTimeOn,
@@ -148,6 +149,7 @@ export const sendDailyReview = async (
       : "Salon";
 
   let delivery: Awaited<ReturnType<typeof notifySalonTelegram>> = "no_target";
+  let summary: DailySummary | null = null;
   if (!quiet) {
     let message: string;
     try {
@@ -162,6 +164,7 @@ export const sendDailyReview = async (
         return composed;
       }
       message = composed.message;
+      summary = composed.summary;
     } catch (error) {
       await releaseClaim();
       throw error;
@@ -184,6 +187,14 @@ export const sendDailyReview = async (
     .lt("start_time", toDateTime(tomorrow, "00:00").toISOString());
   if (completeError) return { ok: false, error: completeError.message };
 
+  // The same numbers on "Obaveštenja", with or without Telegram.
+  if (summary) {
+    await recordSalonEvent(admin, workspaceId, {
+      type: "daily_review",
+      meta: summary,
+    });
+  }
+
   if (quiet) return { ok: true, sent: false, reason: quiet };
   if (delivery === "no_target") {
     return { ok: true, sent: false, reason: "no_telegram" };
@@ -192,6 +203,8 @@ export const sendDailyReview = async (
 };
 
 type AdminClient = ReturnType<typeof createAdminClient>;
+/** The day's numbers as "Obaveštenja" shows them. */
+type DailySummary = { completed: number; noShow: number; earnings: string };
 type ReviewWorkspace = { id: string; kind: "canonical" | "client" };
 
 /** Demo salons and every client salon that is not switched off. */
@@ -348,7 +361,10 @@ const composeDailyReview = async (
   workspaceId: string,
   today: string,
   salonName: string,
-): Promise<{ ok: true; message: string } | { ok: false; error: string }> => {
+): Promise<
+  | { ok: true; message: string; summary: DailySummary }
+  | { ok: false; error: string }
+> => {
   const tomorrow = addCalendarDays(today, 1);
   const startIso = toDateTime(today, "00:00").toISOString();
   const rangeEndIso = toDateTime(addCalendarDays(today, 2), "00:00").toISOString();
@@ -406,15 +422,18 @@ const composeDailyReview = async (
     done.flatMap((item) => appointmentServicePrices(services, item)),
   );
   const tomorrowFirst = tomorrowConfirmed[0];
+  const noShow = todayAppointments.filter(
+    (item) => item.status === "no_show",
+  ).length;
 
   return {
     ok: true,
+    summary: { completed: done.length, noShow, earnings },
     message: formatTelegramDailyReview({
       salonName,
       dateKey: today,
       completed: done.length,
-      noShow: todayAppointments.filter((item) => item.status === "no_show")
-        .length,
+      noShow,
       pending: todayAppointments.filter((item) => item.status === "pending")
         .length,
       unassigned: done.filter((item) => !item.staffId).length,

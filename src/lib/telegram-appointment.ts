@@ -7,6 +7,7 @@ import {
   NOT_PENDING_ERROR,
 } from "@/lib/confirm-appointment";
 import { formatTelegramBooking } from "@/lib/notify";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { salonHasTelegramChat } from "@/lib/salon-notify";
 import {
   assignAppointmentStaff,
@@ -195,6 +196,14 @@ export const handleAppointmentTap = async (
       .eq("status", "pending")
       .select("id");
     if (error) return current("Otkazivanje nije uspelo. Pokušajte ponovo.", true);
+    if (data?.length) {
+      await recordAppointmentEvent(
+        supabase,
+        workspaceId,
+        appointmentId,
+        "salon_cancelled",
+      );
+    }
     return current(data?.length ? "Otkazano." : NOT_PENDING_ERROR);
   }
 

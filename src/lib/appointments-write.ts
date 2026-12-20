@@ -33,6 +33,7 @@ import {
 } from "@/lib/confirm-appointment";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createManageToken } from "@/lib/manage-token";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import {
   appointmentDuration,
   loadSchedulingCatalog,
@@ -55,6 +56,8 @@ export const setAppointmentStatus = async (
   workspaceId: string,
   appointmentId: string,
   status: AppointmentStatus,
+  /** The employee doing it from their own page; empty for the owner. */
+  actorName = "",
 ) => {
   if (status === "no_show") {
     const { data: row, error: loadError } = await supabase
@@ -87,6 +90,15 @@ export const setAppointmentStatus = async (
   if (error) return { ok: false as const, error: error.message };
   if (!data?.length) {
     return { ok: false as const, error: "Termin nije pronađen." };
+  }
+  if (status === "cancelled" || status === "no_show") {
+    await recordAppointmentEvent(
+      supabase,
+      workspaceId,
+      appointmentId,
+      status === "cancelled" ? "salon_cancelled" : "no_show",
+      { actorName },
+    );
   }
   return { ok: true as const };
 };
@@ -223,6 +235,8 @@ export const moveSalonAppointment = async (
   date: string,
   slot: string,
   options: RescheduleOptions = {},
+  /** The employee doing it from their own page; empty for the owner. */
+  actorName = "",
 ) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
@@ -261,6 +275,17 @@ export const moveSalonAppointment = async (
     return { ok: false as const, error: "Salon ne radi tog dana." };
   }
   const pending = loaded.appointment.status === "pending";
+  // Told on "Obaveštenja" only when the start changes, not for a new length.
+  const recordMove = () =>
+    start.getTime() === new Date(loaded.appointment.startTime).getTime()
+      ? Promise.resolve()
+      : recordAppointmentEvent(
+          supabase,
+          workspaceId,
+          nextAppointmentId,
+          "salon_moved",
+          { actorName, meta: { previousStart: loaded.appointment.startTime } },
+        );
   const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
   if (problem && !options.force) {
     // `conflict` lets the dialog offer the move anyway.
@@ -300,6 +325,7 @@ export const moveSalonAppointment = async (
           : "Samo potvrđen termin može da se pomeri.",
       };
     }
+    await recordMove();
     return { ok: true as const };
   }
 
@@ -327,6 +353,7 @@ export const moveSalonAppointment = async (
   if (outcome === "not_confirmed") {
     return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
   }
+  await recordMove();
   return { ok: true as const };
 };
 
@@ -358,7 +385,14 @@ export const createSalonAppointment = async (
   supabase: Db,
   workspaceId: string,
   input: NewAppointmentInput,
-  { sendEmail }: { sendEmail: boolean },
+  {
+    sendEmail,
+    actorName = "",
+  }: {
+    sendEmail: boolean;
+    /** The employee writing it in from their own page; empty for the owner. */
+    actorName?: string;
+  },
 ) => {
   const dateKey = normalizeDateKey(input.date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
@@ -509,6 +543,10 @@ export const createSalonAppointment = async (
     await supabase.from("appointments").delete().eq("id", id);
     return { ok: false as const, error: linkError.message };
   }
+
+  await recordAppointmentEvent(supabase, workspaceId, id, "salon_added", {
+    actorName,
+  });
 
   if (sendEmail && email) {
     await sendConfirmedEmail(supabase, workspaceId, {

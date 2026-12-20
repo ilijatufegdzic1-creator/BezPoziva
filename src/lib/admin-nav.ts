@@ -31,6 +31,7 @@ export const ADMIN_HOME_HREF = "/admin";
 
 export const ADMIN_PROMO_HREF = "/admin/promocije";
 export const ADMIN_PENDING_HREF = "/admin/rezervacije";
+export const ADMIN_EVENTS_HREF = "/admin/obavestenja";
 export const ADMIN_HOURS_HREF = "/admin/radno-vreme";
 
 /** Bottom bar on phones (the „Više“ button follows it) and the sidebar's top. */
@@ -48,14 +49,20 @@ export const ADMIN_BOTTOM_NAV: AdminNavItem[] = [
     match: startsWith(ADMIN_PENDING_HREF),
   },
   {
-    href: "/admin/zaposleni",
-    label: "Zaposleni",
-    match: startsWith("/admin/zaposleni"),
+    href: ADMIN_EVENTS_HREF,
+    label: "Obaveštenja",
+    match: startsWith(ADMIN_EVENTS_HREF),
   },
 ];
 
 /** The „Više“ sheet on phones and the sidebar's second group. */
 export const ADMIN_MORE_LINKS: AdminNavItem[] = [
+  {
+    href: "/admin/zaposleni",
+    label: "Zaposleni",
+    description: "Profili, usluge i termini zaposlenih",
+    match: startsWith("/admin/zaposleni"),
+  },
   {
     href: ADMIN_HOURS_HREF,
     label: "Radno vreme",
@@ -102,6 +109,16 @@ export const ADMIN_CLIENT_VIEW_LINK: AdminNavItem = {
 };
 
 export const ADMIN_WANT_SITE_LABEL = "Želim ovakav sajt";
+
+/** The number on a link's badge: what waits for an answer, what is not seen yet. */
+export const adminNavBadgeCount = (
+  item: AdminNavItem,
+  counts: { pendingCount: number; eventsCount: number },
+) => {
+  if (item.href === ADMIN_PENDING_HREF) return counts.pendingCount;
+  if (item.href === ADMIN_EVENTS_HREF) return counts.eventsCount;
+  return 0;
+};
 
 /** Short state shown at the right of a navigation row; null when there is none. */
 export const adminNavStatusLabel = (

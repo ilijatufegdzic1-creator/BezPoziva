@@ -6,9 +6,9 @@ import { ButtonSpinner } from "@/components/BusyButton";
 import {
   ADMIN_CLIENT_VIEW_LINK,
   ADMIN_NAV_GROUPS,
-  ADMIN_PENDING_HREF,
   ADMIN_WANT_SITE_LABEL,
   EMPTY_ADMIN_NAV_STATUS,
+  adminNavBadgeCount,
   adminNavStatusLabel,
   isAdminNavActive,
   type AdminNavItem,
@@ -32,19 +32,23 @@ function NavGroup({
   pathname,
   hash,
   pendingCount,
+  eventsCount,
   navStatus,
 }: {
   items: AdminNavItem[];
   pathname: string;
   hash: string;
   pendingCount: number;
+  eventsCount: number;
   navStatus: AdminNavStatus;
 }) {
   return (
     <div className="grid gap-0.5">
       {items.map((item) => {
-        const showBadge =
-          item.href === ADMIN_PENDING_HREF && pendingCount > 0;
+        const badgeCount = adminNavBadgeCount(item, {
+          pendingCount,
+          eventsCount,
+        });
         // Today's hours are too long for this column; only the promotion shows.
         const status = adminNavStatusLabel(item, navStatus);
         const statusPill = status?.tone === "on" ? status.text : null;
@@ -56,9 +60,9 @@ function NavGroup({
           >
             <span className="flex w-full items-center justify-between gap-2">
               <span className="min-w-0">{item.label}</span>
-              {showBadge ? (
+              {badgeCount > 0 ? (
                 <PendingBadge
-                  count={pendingCount}
+                  count={badgeCount}
                   className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent"
                 />
               ) : null}
@@ -77,10 +81,12 @@ function NavGroup({
 
 export function AdminSidebar({
   pendingCount = 0,
+  eventsCount = 0,
   navStatus = EMPTY_ADMIN_NAV_STATUS,
   isDemo = false,
 }: {
   pendingCount?: number;
+  eventsCount?: number;
   navStatus?: AdminNavStatus;
   isDemo?: boolean;
 }) {
@@ -127,6 +133,7 @@ export function AdminSidebar({
               pathname={pathname}
               hash={hash}
               pendingCount={pendingCount}
+              eventsCount={eventsCount}
               navStatus={navStatus}
             />
           </div>

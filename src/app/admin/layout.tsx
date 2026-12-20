@@ -5,6 +5,7 @@ import { AdminPageTransition } from "@/components/AdminPageTransition";
 import { AdminShell } from "@/components/AdminShell";
 import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
+import { getAdminNavEventsCount } from "@/app/admin/actions/events";
 import { getAdminNavStatus } from "@/app/admin/actions/nav";
 import { getAdminSession } from "@/app/admin/actions/session";
 import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
@@ -33,12 +34,14 @@ export default async function AdminLayout({
 
   // One round of reads. Without a session the nav status resolves to its
   // empty value on its own, so it does not have to wait for the session.
-  const [appearance, session, pendingCount, navStatus] = await Promise.all([
-    fetchPublicSiteAppearance(),
-    getAdminSession(),
-    getAdminNavPendingCount(),
-    getAdminNavStatus(),
-  ]);
+  const [appearance, session, pendingCount, eventsCount, navStatus] =
+    await Promise.all([
+      fetchPublicSiteAppearance(),
+      getAdminSession(),
+      getAdminNavPendingCount(),
+      getAdminNavEventsCount(),
+      getAdminNavStatus(),
+    ]);
   preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
@@ -56,6 +59,7 @@ export default async function AdminLayout({
       {session.authenticated ? (
         <AdminShell
           pendingCount={pendingCount}
+          eventsCount={eventsCount}
           navStatus={navStatus}
           isDemo={session.isDemo}
         >

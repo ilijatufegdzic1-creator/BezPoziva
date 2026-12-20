@@ -18,6 +18,7 @@ import { getAppOrigin } from "@/lib/manage-token";
 import {
   formatTelegramBooking,
 } from "@/lib/notify";
+import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { notifySalonTelegram } from "@/lib/salon-notify";
 import { isRealSalon, staffChoicesFor } from "@/lib/staff-choice";
 import {
@@ -225,6 +226,14 @@ export const cancelByManageToken = async (token: string) => {
         : Promise.resolve(null),
     ]);
 
+    after(() =>
+      recordAppointmentEvent(
+        supabase,
+        row.workspace_id,
+        row.id,
+        "client_cancelled",
+      ),
+    );
     notifyOwner(row.workspace_id, "Klijent je otkazao termin", {
       clientName: row.client_name,
       phone: row.phone,
@@ -373,6 +382,16 @@ export const requestChangeByManageToken = async (
       note: row.note ?? "",
       staffName: (employee?.name as string | undefined) ?? undefined,
     };
+
+    after(() =>
+      recordAppointmentEvent(
+        supabase,
+        row.workspace_id,
+        row.id,
+        moved?.status === "confirmed" ? "client_moved" : "client_move_request",
+        { meta: { previousStart: row.start_time } },
+      ),
+    );
 
     if (moved?.status !== "confirmed") {
       // The new time waits for the owner, who answers with the buttons.

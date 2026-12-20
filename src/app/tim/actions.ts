@@ -88,6 +88,7 @@ export const staffMarkNoShow = async (appointmentId: string) =>
       scope.workspaceId,
       own.id,
       "no_show",
+      scope.employeeName,
     );
   });
 
@@ -106,6 +107,7 @@ export const staffCancel = async (appointmentId: string) =>
       scope.workspaceId,
       own.id,
       "cancelled",
+      scope.employeeName,
     );
   });
 
@@ -155,6 +157,7 @@ export const staffReschedule = async (
       date,
       slot,
       minutes === undefined ? {} : { minutes },
+      scope.employeeName,
     );
     return result.ok ? result : fail(result.error);
   });
@@ -169,7 +172,7 @@ export const staffCreateAppointment = async (
       scope.workspaceId,
       { ...input, staffId: scope.employeeId, force: false },
       // Demo salons and guests' copies of them email nobody.
-      { sendEmail: scope.isClientSalon },
+      { sendEmail: scope.isClientSalon, actorName: scope.employeeName },
     );
     if (!result.ok) return fail(result.error);
     return {
