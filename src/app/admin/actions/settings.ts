@@ -6,6 +6,15 @@ import {
   todayInSalon,
 } from "@/lib/booking";
 import type { BookingAutomation } from "@/lib/booking-automation";
+import {
+  type BookingRules,
+  BOOKING_RULES_COLUMNS,
+  REVIEW_SETTINGS_COLUMNS,
+  bookingRulesFromRow,
+  parseReviewDelay,
+  parseRuleNumber,
+  reviewSettingsFromRow,
+} from "@/lib/booking-rules";
 import { confirmWaitingReservations } from "@/lib/confirm-waiting";
 import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder";
 import {
@@ -61,7 +70,7 @@ export const getSettingsAdmin = async () => {
       supabase
         .from("site_settings")
         .select(
-          "salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible",
+          `salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible, ${BOOKING_RULES_COLUMNS}, ${REVIEW_SETTINGS_COLUMNS}`,
         )
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
@@ -91,6 +100,8 @@ export const getSettingsAdmin = async () => {
       address: settings.data?.address?.trim() ?? "",
     },
     clientReminder: parseClientReminder(settings.data?.client_reminder),
+    bookingRules: bookingRulesFromRow(settings.data),
+    reviews: reviewSettingsFromRow(settings.data),
     summary: {
       services: services.count ?? 0,
       categories: categories.count ?? 0,
@@ -242,6 +253,91 @@ export const updateClientReminder = async (value: ClientReminder) => {
   return {
     ok: true as const,
     clientReminder: parseClientReminder(data.client_reminder),
+  };
+};
+
+const settingsNotFound = {
+  ok: false as const,
+  error: "Podešavanja salona nisu pronađena.",
+};
+
+/**
+ * „Pravila zakazivanja“: each rule's switch and its number. Only what is
+ * passed changes, so a switch saves the moment it is flipped.
+ */
+export const updateBookingRules = async (input: Partial<BookingRules>) => {
+  const patch: Record<string, boolean | number | string> = {};
+  const flags = [
+    ["cancelDeadlineEnabled", "cancel_deadline_enabled"],
+    ["cancelLimitEnabled", "cancel_limit_enabled"],
+    ["noShowPauseEnabled", "no_show_pause_enabled"],
+    ["clientManageEnabled", "client_manage_enabled"],
+  ] as const;
+  for (const [key, column] of flags) {
+    const value = input[key];
+    if (typeof value === "boolean") patch[column] = value;
+  }
+  const numbers = [
+    ["cancelDeadlineHours", "cancel_deadline_hours"],
+    ["cancelLimitPerMonth", "cancel_limit_per_month"],
+    ["noShowPauseAfter", "no_show_pause_after"],
+  ] as const;
+  for (const [key, column] of numbers) {
+    if (input[key] === undefined) continue;
+    const value = parseRuleNumber(key, input[key]);
+    if (value === null) {
+      return { ok: false as const, error: "Unesite broj u dozvoljenom opsegu." };
+    }
+    patch[column] = value;
+  }
+  if (Object.keys(patch).length === 0) {
+    return { ok: false as const, error: "Nema šta da se sačuva." };
+  }
+  // The rules are read fresh wherever they apply; the public cache holds none.
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .select(BOOKING_RULES_COLUMNS)
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return settingsNotFound;
+  return {
+    ok: true as const,
+    rules: bookingRulesFromRow(data as unknown as Record<string, unknown>),
+  };
+};
+
+/** „Ocene“: whether clients are asked to rate, and how long after the visit. */
+export const updateReviewSettings = async (input: {
+  enabled?: boolean;
+  delayHours?: number;
+}) => {
+  const patch: Record<string, boolean | number | string> = {};
+  if (typeof input.enabled === "boolean") patch.reviews_enabled = input.enabled;
+  if (input.delayHours !== undefined) {
+    const delay = parseReviewDelay(input.delayHours);
+    if (delay === null) {
+      return { ok: false as const, error: "Nepoznato vreme slanja." };
+    }
+    patch.review_delay_hours = delay;
+  }
+  if (Object.keys(patch).length === 0) {
+    return { ok: false as const, error: "Nema šta da se sačuva." };
+  }
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .select(REVIEW_SETTINGS_COLUMNS)
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return settingsNotFound;
+  return {
+    ok: true as const,
+    reviews: reviewSettingsFromRow(data as unknown as Record<string, unknown>),
   };
 };
 

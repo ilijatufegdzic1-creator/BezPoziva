@@ -9,6 +9,7 @@ import {
   formatTime,
   normalizeDateKey,
   normalizePhone,
+  shortDayLabel,
   sumPrices,
   toDateKey,
 } from "@/lib/booking";
@@ -36,6 +37,8 @@ import {
   APPOINTMENT_WITH_SERVICES_COLUMNS,
   mapAppointmentWithServices,
 } from "@/lib/appointments-data";
+import { isBookingPaused } from "@/lib/booking-rules";
+import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 
 export type ClientSummary = {
   phone: string;
@@ -55,15 +58,6 @@ export type ClientSummary = {
     serviceName: string;
   };
   loyalty: ClientLoyalty | null;
-};
-
-/** "13. dec", with the year when it is not this year: "13. dec 2025." */
-const shortDayLabel = (dateKey: string, today: string) => {
-  const { day, month } = formatDayLabel(dateKey);
-  const year = dateKey.slice(0, 4);
-  return year === today.slice(0, 4)
-    ? `${day}. ${month}`
-    : `${day}. ${month} ${year}.`;
 };
 
 /**
@@ -192,6 +186,11 @@ export type ClientCard = {
   historyHasMore: boolean;
   /** What the salon wrote down about this client; only the salon sees it. */
   note: string;
+  /**
+   * Set while the client cannot book online because of missed appointments:
+   * how many count, and how many the salon allows.
+   */
+  bookingPause: { noShows: number; after: number } | null;
 };
 
 const CLIENT_HISTORY_PAGE_SIZE = 30;
@@ -312,7 +311,16 @@ export const getClientCard = async (
   const phoneKey = clientPhoneKey(String(phone ?? ""));
   if (!phoneKey || phoneKey.length > MAX_CLIENT_KEY_LENGTH) return null;
   const { supabase, workspaceId } = await adminScope();
-  const [visits, history, loyaltyByPhone, settings, note] = await Promise.all([
+  const readPause = async () => {
+    const rules = await readBookingRules(supabase, workspaceId);
+    if (!rules.noShowPauseEnabled) return null;
+    const noShows = await countNoShows(supabase, workspaceId, phoneKey);
+    return isBookingPaused(rules, noShows)
+      ? { noShows, after: rules.noShowPauseAfter }
+      : null;
+  };
+  const [visits, history, loyaltyByPhone, settings, note, bookingPause] =
+    await Promise.all([
     readClientVisits(supabase, workspaceId, phoneKey),
     readClientHistory(supabase, workspaceId, phoneKey, 0),
     fetchClientLoyalty(supabase, workspaceId, [phoneKey]),
@@ -323,6 +331,7 @@ export const getClientCard = async (
       .eq("workspace_id", workspaceId)
       .eq("phone_key", phoneKey)
       .maybeSingle(),
+    readPause(),
   ]);
   if (note.error) throw new Error(note.error.message);
   if (visits.length === 0) return null;
@@ -372,7 +381,30 @@ export const getClientCard = async (
     history: history.items,
     historyHasMore: history.hasMore,
     note: ((note.data?.note as string | null) ?? "").trim(),
+    bookingPause,
   };
+};
+
+/**
+ * Lets a client paused for missed appointments book online again: the
+ * no-shows so far stop counting, later ones count from zero.
+ */
+export const allowClientBooking = async (phone: string) => {
+  const phoneKey = clientPhoneKey(String(phone ?? ""));
+  if (!phoneKey || phoneKey.length > MAX_CLIENT_KEY_LENGTH) {
+    return { ok: false as const, error: "Nepoznat klijent." };
+  }
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { error } = await supabase.from("client_notes").upsert(
+    {
+      workspace_id: workspaceId,
+      phone_key: phoneKey,
+      no_show_reset_at: new Date().toISOString(),
+    },
+    { onConflict: "workspace_id,phone_key" },
+  );
+  if (error) return { ok: false as const, error: error.message };
+  return { ok: true as const };
 };
 
 /** Saves the salon's note on a client; an empty note removes it. */
@@ -399,9 +431,11 @@ export const saveClientNote = async (phone: string, note: string) => {
         },
         { onConflict: "workspace_id,phone_key" },
       )
-    : await supabase
+    : // The row may also hold when the client was let to book again, so an
+      // emptied note is cleared, not deleted.
+      await supabase
         .from("client_notes")
-        .delete()
+        .update({ note: "", updated_at: new Date().toISOString() })
         .eq("workspace_id", workspaceId)
         .eq("phone_key", phoneKey);
   if (error) return { ok: false as const, error: error.message };

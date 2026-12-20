@@ -87,6 +87,29 @@ export const formatReminderGuestEmail = (input: {
   return lines.join("\n");
 };
 
+/** The email that asks a client to rate the employee they were with. */
+export const formatReviewGuestEmail = (input: {
+  salonName: string;
+  serviceName: string;
+  startTime: string;
+  staffName?: string;
+  reviewUrl: string;
+}) => {
+  const lines = [
+    `Hvala što ste bili kod nas (${input.salonName}).`,
+    "",
+    `Usluga: ${input.serviceName}`,
+    `Termin: ${formatVisitWhen(input.startTime)}`,
+  ];
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  lines.push(
+    "",
+    "Kako je bilo? Ocenite uslugu jednim dodirom:",
+    input.reviewUrl,
+  );
+  return lines.join("\n");
+};
+
 export const formatTelegramBooking = (
   title: string,
   input: BookingNoticeInput,

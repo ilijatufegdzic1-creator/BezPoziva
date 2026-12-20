@@ -6,6 +6,10 @@ import { logoutAdmin } from "@/app/admin/actions/session";
 import type { SettingsAdminData } from "@/app/admin/actions/settings";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { PendingLink } from "@/components/PendingLink";
+import {
+  bookingRulesSummary,
+  reviewSettingsSummary,
+} from "@/lib/booking-rules";
 import { clientReminderLabel } from "@/lib/client-reminder";
 
 type Row = {
@@ -163,6 +167,16 @@ export function SettingsPage({
               href: "/admin/podesavanja/podsetnik",
               label: "Podsetnik klijentima",
               detail: `Mejl: ${clientReminderLabel(initial.clientReminder).toLowerCase()}`,
+            },
+            {
+              href: "/admin/podesavanja/zakazivanje",
+              label: "Pravila zakazivanja",
+              detail: bookingRulesSummary(initial.bookingRules),
+            },
+            {
+              href: "/admin/podesavanja/ocene",
+              label: "Ocene zaposlenih",
+              detail: reviewSettingsSummary(initial.reviews),
             },
           ]}
         />

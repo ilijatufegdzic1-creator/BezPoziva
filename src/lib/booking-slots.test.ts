@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   INITIAL_HOURS,
   clampHoursToSalon,
+  findFirstAvailable,
   getAvailableSlots,
   type BusyInterval,
   type BusinessHours,
@@ -173,5 +174,58 @@ describe("pauses", () => {
   it("ignores a pause whose end is not after its start", () => {
     const hours = withBreak(weekdayHours("09:00", "10:30"), "10:00", "10:00");
     expect(slotsFor([employee("a", hours)])).toEqual(["09:00", "09:30", "10:00"]);
+  });
+});
+
+describe("findFirstAvailable", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-16T06:00:00+01:00"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const busyAll = (date: string): BusyInterval => ({
+    staffId: "e1",
+    startTime: new Date(`${date}T09:00:00+01:00`).toISOString(),
+    endTime: new Date(`${date}T12:00:00+01:00`).toISOString(),
+    status: "confirmed",
+  });
+
+  it("returns today's first time when today has room", () => {
+    expect(
+      findFirstAvailable({
+        service,
+        employees: [employee("e1")],
+        appointments: [],
+        staffId: null,
+      }),
+    ).toEqual({ date: "2026-03-16", slot: "09:00" });
+  });
+
+  it("skips full and closed days", () => {
+    expect(
+      findFirstAvailable({
+        service,
+        employees: [employee("e1")],
+        appointments: [busyAll("2026-03-16")],
+        staffId: null,
+        closedDays: ["2026-03-17"],
+      }),
+    ).toEqual({ date: "2026-03-18", slot: "09:00" });
+  });
+
+  it("returns null when nothing is free up to the last day", () => {
+    expect(
+      findFirstAvailable({
+        service,
+        employees: [employee("e1")],
+        appointments: [busyAll("2026-03-16"), busyAll("2026-03-17")],
+        staffId: null,
+        lastDate: "2026-03-17",
+      }),
+    ).toBeNull();
   });
 });

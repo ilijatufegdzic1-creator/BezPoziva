@@ -12,6 +12,7 @@ import {
   combinedDuration,
   combinedServiceName,
   employeesOfferingAll,
+  findFirstAvailable,
   formatDayLabel,
   getAvailableSlots,
   getUpcomingDates,
@@ -101,6 +102,8 @@ export function BookingFlow({
   const [dayCount, setDayCount] = useState(10);
   const [selectedDate, setSelectedDate] = useState("");
   const [confirmedSlot, setConfirmedSlot] = useState("");
+  // The time „Prvi slobodan termin“ pointed at, marked among the day's times.
+  const [suggestedSlot, setSuggestedSlot] = useState("");
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [finalConfirmed, setFinalConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
@@ -238,6 +241,31 @@ export function BookingFlow({
     ? formatDayLabel(selectedDate).full
     : "";
 
+  // Looked for only on the day step: it walks the days until one has room.
+  const firstAvailable = useMemo(
+    () =>
+      step === "days" && !refreshing
+        ? findFirstAvailable({
+            service: bookingService,
+            employees,
+            appointments,
+            staffId: selectedStaffId,
+            closedDays,
+            requiredServiceIds: activeSelectedIds,
+          })
+        : null,
+    [
+      activeSelectedIds,
+      appointments,
+      bookingService,
+      closedDays,
+      employees,
+      refreshing,
+      selectedStaffId,
+      step,
+    ],
+  );
+
   const hasPromo = Boolean(promoUrl || promoText);
 
   const goToStep = (next: Step, dir: Direction) => {
@@ -289,6 +317,7 @@ export function BookingFlow({
     }
     setComboError("");
     setSelectedDate("");
+    setSuggestedSlot("");
     setConfirmedSlot("");
     setDayCount(10);
     setFormError("");
@@ -297,8 +326,18 @@ export function BookingFlow({
     void onVisitDays?.();
   };
 
+  const goToFirstAvailable = () => {
+    if (!firstAvailable) return;
+    // The day may lie past the ones shown so far.
+    const position = getUpcomingDates(horizonDays).indexOf(firstAvailable.date);
+    if (position >= 0) setDayCount((count) => Math.max(count, position + 1));
+    if (firstAvailable.date !== selectedDate) selectDay(firstAvailable.date);
+    setSuggestedSlot(firstAvailable.slot);
+  };
+
   const selectDay = (dateKey: string) => {
     setSelectedDate(dateKey);
+    setSuggestedSlot("");
     setConfirmedSlot("");
     setFormError("");
     setDaysError("");
@@ -508,6 +547,9 @@ export function BookingFlow({
           daysError={daysError}
           promoWeekdayHint={promoWeekdayHint}
           refreshing={refreshing}
+          suggestedSlot={suggestedSlot}
+          firstAvailableDate={firstAvailable?.date ?? ""}
+          onFirstAvailable={goToFirstAvailable}
           onSelectDay={selectDay}
           onShowMoreDays={() => setDayCount((count) => count + 5)}
           onSelectSlot={selectSlot}

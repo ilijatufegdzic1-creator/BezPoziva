@@ -560,6 +560,15 @@ export const getUpcomingDates = (count: number, fromDate = new Date()) => {
   return dates;
 };
 
+/** "13. dec", with the year when it is not this year: "13. dec 2025." */
+export const shortDayLabel = (dateKey: string, today: string) => {
+  const { day, month } = formatDayLabel(dateKey);
+  const year = dateKey.slice(0, 4);
+  return year === today.slice(0, 4)
+    ? `${day}. ${month}`
+    : `${day}. ${month} ${year}.`;
+};
+
 export const toTimeInput = (value: string) => value.slice(0, 5);
 
 export const staffLabel = (
@@ -954,6 +963,29 @@ export const getAvailableSlots = ({
   }
 
   return slots;
+};
+
+/**
+ * The earliest free time from `fromDate` to the end of the booking horizon,
+ * or null when nothing is free in it.
+ */
+export const findFirstAvailable = ({
+  fromDate = todayInSalon(),
+  lastDate = lastBookableDate(fromDate),
+  ...options
+}: Omit<Parameters<typeof getAvailableSlots>[0], "date"> & {
+  fromDate?: string;
+  lastDate?: string;
+}) => {
+  for (
+    let date = fromDate;
+    date <= lastDate;
+    date = addCalendarDays(date, 1)
+  ) {
+    const [slot] = getAvailableSlots({ ...options, date });
+    if (slot) return { date, slot };
+  }
+  return null;
 };
 
 export const isWorkingDay = (

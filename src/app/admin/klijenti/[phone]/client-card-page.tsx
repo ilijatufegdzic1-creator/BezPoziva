@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  allowClientBooking,
   getClientHistory,
   redeemLoyaltyReward,
   saveClientNote,
@@ -14,6 +15,7 @@ import { BusyButton } from "@/components/BusyButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PendingLink } from "@/components/PendingLink";
 import { contactLinks } from "@/lib/contact-links";
+import { noShowsLabel } from "@/lib/booking-rules";
 import { type ClientLoyalty, pointsWord } from "@/lib/loyalty";
 import { CLIENTS_PATH } from "../client-path";
 import { SaveButton } from "@/components/SaveButton";
@@ -90,6 +92,65 @@ export function ClientCardPage({
     );
   }
   return <ClientCardView card={card} />;
+}
+
+/**
+ * Shown while missed appointments keep the client from booking online, with
+ * the one button that lets them book again.
+ */
+function BookingPauseCard({
+  phone,
+  pause,
+}: {
+  phone: string;
+  pause: NonNullable<ClientCard["bookingPause"]>;
+}) {
+  const [allowed, setAllowed] = useState(false);
+  const [error, setError] = useState("");
+
+  const allow = async () => {
+    const result = await allowClientBooking(phone);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError("");
+    setAllowed(true);
+  };
+
+  if (allowed) {
+    return (
+      <p className={`${cardClass} text-[13px] text-muted`}>
+        Klijent ponovo može da zakazuje preko sajta.
+      </p>
+    );
+  }
+  return (
+    <section
+      aria-label="Online zakazivanje pauzirano"
+      className="grid gap-2.5 rounded-xl border border-danger/30 bg-danger-tint p-3.5"
+    >
+      <div>
+        <h2 className="text-sm font-semibold">Online zakazivanje je pauzirano</h2>
+        <p className="mt-1 text-[13px] text-muted">
+          Klijent ima {noShowsLabel(pause.noShows)}, a pauza se uključuje posle{" "}
+          {noShowsLabel(pause.after)}. Preko sajta ne može da zakaže dok mu to
+          ne dozvolite; Vi ga i dalje možete upisati iz admina.
+        </p>
+      </div>
+      <BusyButton
+        onClick={allow}
+        className="w-fit rounded-full border border-accent-muted/40 bg-surface px-4 py-2 text-[13px] transition hover:border-accent"
+      >
+        Dozvoli ponovo
+      </BusyButton>
+      {error ? (
+        <p role="alert" className="text-[13px] text-danger">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
 }
 
 function ClientCardView({ card }: { card: ClientCard }) {
@@ -174,6 +235,10 @@ function ClientCardView({ card }: { card: ClientCard }) {
               </div>
             ) : null}
           </section>
+
+          {card.bookingPause ? (
+            <BookingPauseCard phone={card.phone} pause={card.bookingPause} />
+          ) : null}
 
           <ClientNoteCard phone={card.phone} initial={card.note} />
 

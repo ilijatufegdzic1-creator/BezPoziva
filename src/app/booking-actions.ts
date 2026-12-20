@@ -24,6 +24,12 @@ import {
   toDateTime,
   todayInSalon,
 } from "@/lib/booking";
+import {
+  BOOKING_PAUSED_FOR_CLIENT_MESSAGE,
+  clientPhoneKey,
+  isBookingPaused,
+} from "@/lib/booking-rules";
+import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 import { loyaltyActiveOn, loyaltySettingsFromRow } from "@/lib/loyalty";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -237,6 +243,21 @@ export const getBookingSnapshot = async ({
 
 export type BookingSnapshot = Awaited<ReturnType<typeof getBookingSnapshot>>;
 
+/**
+ * Whether the salon's rule keeps this phone number from booking online: it
+ * has missed as many appointments as the salon allows. Only the salon's own
+ * rule is read unless it is on, so most bookings pay one small query.
+ */
+const pausedForNoShows = async (workspaceId: string, phone: string) => {
+  const admin = createAdminClient();
+  const rules = await readBookingRules(admin, workspaceId);
+  if (!rules.noShowPauseEnabled) return false;
+  return isBookingPaused(
+    rules,
+    await countNoShows(admin, workspaceId, clientPhoneKey(phone)),
+  );
+};
+
 export const createAppointment = async (input: {
   id?: string;
   clientName: string;
@@ -290,10 +311,11 @@ export const createAppointment = async (input: {
     try {
       const id = await getPublicWorkspaceId();
       await expireUnconfirmedAppointments(id);
-      return {
-        workspaceId: id,
-        catalog: await loadBookingCatalog(id, { cached: false }),
-      };
+      const [catalog, paused] = await Promise.all([
+        loadBookingCatalog(id, { cached: false }),
+        pausedForNoShows(id, phone),
+      ]);
+      return { workspaceId: id, catalog, paused };
     } catch (error) {
       console.error("[createAppointment] catalog", error);
       return null;
@@ -310,6 +332,9 @@ export const createAppointment = async (input: {
     return { ok: false as const, error: "Greška pri proveri termina." };
   }
   const { workspaceId, catalog } = loaded;
+  if (loaded.paused) {
+    return { ok: false as const, error: BOOKING_PAUSED_FOR_CLIENT_MESSAGE };
+  }
 
   const requestedIds = [
     ...new Set(

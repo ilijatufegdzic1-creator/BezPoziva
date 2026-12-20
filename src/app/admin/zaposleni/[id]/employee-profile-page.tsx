@@ -16,9 +16,11 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
+import { RatingStars } from "@/components/RatingStars";
 import { SaveButton } from "@/components/SaveButton";
 import { MAX_ABOUT_BIO } from "@/lib/about-page";
 import { ownBreak } from "@/lib/booking";
+import { formatRating } from "@/lib/booking-rules";
 
 const cardClass = "rounded-xl border border-accent-muted/25 bg-surface p-4";
 const editLinkClass =
@@ -338,6 +340,69 @@ export function EmployeeProfilePage({
             </ul>
           )}
         </Card>
+
+        {initial.reviews.enabled || initial.reviews.count > 0 ? (
+          <Card
+            title="Ocene klijenata"
+            action={
+              <PendingLink
+                href="/admin/podesavanja/ocene"
+                className={editLinkClass}
+              >
+                Podesi
+              </PendingLink>
+            }
+          >
+            {initial.reviews.average == null ? (
+              <p className="text-sm text-muted">
+                Još nema ocena. Klijent dobija mejl za ocenu posle termina kod
+                ove osobe.
+              </p>
+            ) : (
+              <>
+                <p className="flex flex-wrap items-center gap-2">
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {formatRating(initial.reviews.average)}
+                  </span>
+                  <RatingStars value={initial.reviews.average} />
+                  <span className="text-sm text-muted">
+                    {initial.reviews.count}{" "}
+                    {initial.reviews.count % 10 === 1 &&
+                    initial.reviews.count % 100 !== 11
+                      ? "ocena"
+                      : initial.reviews.count % 10 >= 2 &&
+                          initial.reviews.count % 10 <= 4 &&
+                          (initial.reviews.count % 100 < 12 ||
+                            initial.reviews.count % 100 > 14)
+                        ? "ocene"
+                        : "ocena"}
+                  </span>
+                </p>
+                <ul className="mt-3 grid gap-2">
+                  {initial.reviews.recent.map((review) => (
+                    <li
+                      key={review.id}
+                      className="rounded-lg bg-background px-3 py-2 text-sm"
+                    >
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <RatingStars value={review.rating} />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {review.clientName}
+                        </span>
+                        <span className="text-xs text-muted">{review.day}</span>
+                      </p>
+                      {review.comment ? (
+                        <p className="mt-1 text-muted [overflow-wrap:anywhere]">
+                          {review.comment}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+        ) : null}
 
         {month ? (
           <Card title="Ovaj mesec">

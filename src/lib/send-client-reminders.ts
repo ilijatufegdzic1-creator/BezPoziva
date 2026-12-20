@@ -5,6 +5,11 @@ import {
   isClientReminderDue,
   parseClientReminder,
 } from "@/lib/client-reminder";
+import {
+  type ReviewSettings,
+  REVIEW_SETTINGS_COLUMNS,
+  reviewSettingsFromRow,
+} from "@/lib/booking-rules";
 import { manageAppointmentPath } from "@/lib/manage-token";
 import { formatReminderGuestEmail, notifyGuestEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,9 +18,10 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 
 const FIRST_AVAILABLE_LABEL = "Prvi slobodni";
 
-type Salon = {
+export type ClientSalon = {
   id: string;
   reminder: ClientReminder;
+  reviews: ReviewSettings;
   name: string;
   address: string;
   phone: string;
@@ -32,11 +38,13 @@ export type ClientRemindersResult = {
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /**
- * Client salons that are active and have reminders on. Our demos and the
- * visitors' sandboxes are left out on purpose: people type made-up or other
- * people's addresses there.
+ * Client salons that are active: the only ones whose clients get emails on a
+ * schedule. Our demos and the visitors' sandboxes are left out on purpose:
+ * people type made-up or other people's addresses there.
  */
-const listReminderSalons = async (admin: AdminClient): Promise<Salon[]> => {
+export const listClientSalons = async (
+  admin: AdminClient,
+): Promise<ClientSalon[]> => {
   const [workspaces, accounts] = await Promise.all([
     admin.from("demo_workspaces").select("id").eq("kind", "client"),
     admin.from("salon_accounts").select("workspace_id").eq("status", "active"),
@@ -55,7 +63,7 @@ const listReminderSalons = async (admin: AdminClient): Promise<Salon[]> => {
     admin
       .from("site_settings")
       .select(
-        "workspace_id, client_reminder, salon_name, address, contact_phone, contact_email",
+        `workspace_id, client_reminder, salon_name, address, contact_phone, contact_email, ${REVIEW_SETTINGS_COLUMNS}`,
       )
       .in("workspace_id", ids),
     admin
@@ -72,17 +80,18 @@ const listReminderSalons = async (admin: AdminClient): Promise<Salon[]> => {
     if (row.is_primary === true || !hostOf.has(id)) hostOf.set(id, text(row.host));
   }
 
-  return (settings.data ?? [])
-    .map((row) => ({
+  return ((settings.data ?? []) as unknown as Record<string, unknown>[]).map(
+    (row) => ({
       id: row.workspace_id as string,
       reminder: parseClientReminder(row.client_reminder),
+      reviews: reviewSettingsFromRow(row),
       name: text(row.salon_name),
       address: text(row.address),
       phone: text(row.contact_phone),
       email: text(row.contact_email),
       host: hostOf.get(row.workspace_id as string) ?? "",
-    }))
-    .filter((salon) => salon.reminder !== "off");
+    }),
+  );
 };
 
 const staffName = async (admin: AdminClient, staffId: string | null) => {
@@ -105,7 +114,9 @@ const staffName = async (admin: AdminClient, staffId: string | null) => {
  */
 export const sendDueClientReminders = async (): Promise<ClientRemindersResult> => {
   const admin = createAdminClient();
-  const salons = await listReminderSalons(admin);
+  const salons = (await listClientSalons(admin)).filter(
+    (salon) => salon.reminder !== "off",
+  );
   const result: ClientRemindersResult = { due: 0, sent: 0, failed: 0 };
   if (salons.length === 0) return result;
 

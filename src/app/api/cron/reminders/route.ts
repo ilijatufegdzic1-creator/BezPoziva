@@ -1,4 +1,5 @@
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
+import { sendDueReviewRequests } from "@/lib/send-review-requests";
 import { sendDueStaffReminders } from "@/lib/send-staff-reminders";
 
 export const runtime = "nodejs";
@@ -13,22 +14,26 @@ const isAuthorized = (request: Request) => {
 
 /**
  * Every 10 minutes: email reminders to clients whose appointment reached its
- * reminder time, and Telegram reminders to owners to pick an employee for a
- * confirmed appointment that starts within two hours and still has none.
+ * reminder time, Telegram reminders to owners to pick an employee for a
+ * confirmed appointment that starts within two hours and still has none, and
+ * "rate us" emails to clients whose appointment ended as long ago as their
+ * salon chose.
  */
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // One kind failing must not hold back the other.
-  const [clients, staff] = await Promise.allSettled([
+  // One kind failing must not hold back the others.
+  const [clients, staff, reviews] = await Promise.allSettled([
     sendDueClientReminders(),
     sendDueStaffReminders(),
+    sendDueReviewRequests(),
   ]);
   for (const [name, outcome] of [
     ["clients", clients],
     ["staff", staff],
+    ["reviews", reviews],
   ] as const) {
     if (outcome.status === "rejected") {
       console.error(`[cron] reminders ${name}`, outcome.reason);
@@ -40,8 +45,10 @@ export async function GET(request: Request) {
   const failed =
     clients.status === "rejected" ||
     staff.status === "rejected" ||
+    reviews.status === "rejected" ||
     (clients.value.due > 0 && clients.value.sent === 0) ||
-    (staff.value.due > 0 && staff.value.sent === 0 && staff.value.failed > 0);
+    (staff.value.due > 0 && staff.value.sent === 0 && staff.value.failed > 0) ||
+    (reviews.value.due > 0 && reviews.value.sent === 0 && reviews.value.failed > 0);
   return Response.json(
     {
       ...(clients.status === "fulfilled"
@@ -51,6 +58,10 @@ export async function GET(request: Request) {
         staff.status === "fulfilled"
           ? staff.value
           : { error: message(staff.reason) },
+      reviews:
+        reviews.status === "fulfilled"
+          ? reviews.value
+          : { error: message(reviews.reason) },
     },
     { status: failed ? 500 : 200 },
   );

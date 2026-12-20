@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   type Employee,
   formatDayLabel,
@@ -26,6 +27,11 @@ type DaysStepProps = {
   daysError: string;
   promoWeekdayHint: string;
   refreshing: boolean;
+  /** The time „Prvi slobodan termin“ pointed at; marked among the times. */
+  suggestedSlot: string;
+  /** The first day with a free time; empty when there is none. */
+  firstAvailableDate: string;
+  onFirstAvailable: () => void;
   onSelectDay: (dateKey: string) => void;
   onShowMoreDays: () => void;
   onSelectSlot: (slot: string) => void;
@@ -48,18 +54,48 @@ export function DaysStep({
   daysError,
   promoWeekdayHint,
   refreshing,
+  suggestedSlot,
+  firstAvailableDate,
+  onFirstAvailable,
   onSelectDay,
   onShowMoreDays,
   onSelectSlot,
 }: DaysStepProps) {
+  const selectedDayRef = useRef<HTMLButtonElement>(null);
+
+  // The chosen day may be off the edge of the strip, most of all when
+  // „Prvi slobodan termin“ picked it; bring it into view.
+  useEffect(() => {
+    if (!selectedDate) return;
+    selectedDayRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [selectedDate]);
+
+  // Offered until the visitor stands on that day with its time marked.
+  const offerFirst =
+    Boolean(firstAvailableDate) &&
+    !(selectedDate === firstAvailableDate && suggestedSlot);
+
   return (
     <>
-      {selectedName ? (
-        <p className="mb-3 shrink-0 text-sm text-muted">
+      <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
+        <p className="min-w-0 text-sm text-muted">
           {selectedName}
-          {bookingDuration ? ` · ${bookingDuration} min` : ""}
+          {selectedName && bookingDuration ? ` · ${bookingDuration} min` : ""}
         </p>
-      ) : null}
+        {offerFirst ? (
+          <button
+            type="button"
+            onClick={onFirstAvailable}
+            className="shrink-0 rounded-full border border-accent-muted/40 px-3 py-1.5 text-xs font-medium text-accent-text transition hover:border-accent"
+          >
+            Prvi slobodan termin ›
+          </button>
+        ) : null}
+      </div>
 
       <div className="w-full min-w-0 shrink-0">
         <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
@@ -78,6 +114,7 @@ export function DaysStep({
               <button
                 type="button"
                 key={dateKey}
+                ref={selected ? selectedDayRef : undefined}
                 disabled={!working}
                 onClick={() => onSelectDay(dateKey)}
                 className={`snap-start w-[4.75rem] shrink-0 rounded-2xl border px-3 py-3 text-center transition ${
@@ -146,9 +183,20 @@ export function DaysStep({
               Salon ne radi izabranog dana.
             </p>
           ) : availableSlots.length === 0 ? (
-            <p className="rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm">
-              Trenutno nema slobodnih termina za ovaj dan i izabrane usluge.
-            </p>
+            <div className="rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm">
+              <p>
+                Trenutno nema slobodnih termina za ovaj dan i izabrane usluge.
+              </p>
+              {offerFirst ? (
+                <button
+                  type="button"
+                  onClick={onFirstAvailable}
+                  className="mt-3 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
+                >
+                  Prvi slobodan termin ›
+                </button>
+              ) : null}
+            </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {availableSlots.map((slot, index) => (
@@ -157,7 +205,14 @@ export function DaysStep({
                   key={slot}
                   disabled={refreshing}
                   onClick={() => onSelectSlot(slot)}
-                  className="settle-in rounded-lg border border-accent-muted/30 bg-surface px-3 py-3 text-sm transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label={
+                    slot === suggestedSlot ? `${slot}, prvi slobodan` : undefined
+                  }
+                  className={`settle-in rounded-lg border px-3 py-3 text-sm transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${
+                    slot === suggestedSlot
+                      ? "border-accent bg-accent-muted/20 font-semibold"
+                      : "border-accent-muted/30 bg-surface"
+                  }`}
                   // The times arrive one after another; a long day still
                   // finishes in well under half a second.
                   style={{

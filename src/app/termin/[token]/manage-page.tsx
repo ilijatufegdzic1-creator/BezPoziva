@@ -250,6 +250,12 @@ export function ManageAppointmentPage({
         </p>
       ) : null}
 
+      {appointment.manageNotice ? (
+        <p className="mt-4 rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm text-muted">
+          {appointment.manageNotice}
+        </p>
+      ) : null}
+
       {(appointment.canCancel || appointment.canRequestChange) && (
         <div className="mt-6 grid gap-3">
           {appointment.canRequestChange ? (

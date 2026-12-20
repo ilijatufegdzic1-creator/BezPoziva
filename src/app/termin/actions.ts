@@ -11,6 +11,8 @@ import {
 } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
+import { saveReview } from "@/lib/appointment-review";
+import { manageBlockFor } from "@/lib/booking-rules-data";
 import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { getAppOrigin } from "@/lib/manage-token";
 import {
@@ -37,13 +39,14 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MANAGE_COLUMNS =
-  "id, workspace_id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
+  "id, workspace_id, client_name, phone, phone_key, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
 
 type ManageRow = {
   id: string;
   workspace_id: string;
   client_name: string;
   phone: string;
+  phone_key: string | null;
   email: string;
   service_id: string;
   staff_id: string | null;
@@ -64,6 +67,22 @@ const failure = (scope: string, error: unknown, message: string) => {
 
 const isFutureStart = (startIso: string) =>
   new Date(startIso).getTime() > Date.now();
+
+/** The salon's rule that stops this client's cancel or move, if any. */
+const ruleBlock = (
+  supabase: ReturnType<typeof createAdminClient>,
+  row: ManageRow,
+  action: "cancel" | "change",
+) =>
+  manageBlockFor(
+    supabase,
+    {
+      workspaceId: row.workspace_id,
+      phoneKey: row.phone_key ?? "",
+      startTime: row.start_time,
+    },
+    action,
+  );
 
 const mapManagedAppointment = (row: ManageRow): Appointment => ({
   id: row.id,
@@ -182,10 +201,17 @@ export const cancelByManageToken = async (token: string) => {
         error: "Ovaj termin više nije moguće otkazati.",
       };
     }
+    const blocked = await ruleBlock(supabase, row, "cancel");
+    if (blocked) return { ok: false as const, error: blocked };
 
     const { data, error } = await supabase
       .from("appointments")
-      .update({ status: "cancelled", client_reschedule_requested: false })
+      .update({
+        status: "cancelled",
+        client_reschedule_requested: false,
+        // Counted toward the salon's monthly limit of cancellations.
+        client_cancelled_at: new Date().toISOString(),
+      })
       .eq("id", row.id)
       .eq("manage_token", normalizeToken(token))
       .in("status", ["confirmed", "pending"])
@@ -289,6 +315,8 @@ export const requestChangeByManageToken = async (
         error: "Promena nije dostupna za ovaj termin.",
       };
     }
+    const blocked = await ruleBlock(supabase, row, "change");
+    if (blocked) return { ok: false as const, error: blocked };
 
     await expireUnconfirmedAppointments(row.workspace_id, supabase);
     const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
@@ -413,5 +441,21 @@ export const requestChangeByManageToken = async (
     return { ok: true as const, confirmed: true };
   } catch (error) {
     return failure("change", error, "Greška pri slanju zahteva.");
+  }
+};
+
+/** The client's rating of the appointment behind their link. */
+export const submitReview = async (
+  token: string,
+  rating: number,
+  comment: string,
+) => {
+  try {
+    if (!(await consumeRateLimit("review", 20, 60 * 60))) {
+      return { ok: false as const, error: RATE_LIMITED_MESSAGE };
+    }
+    return await saveReview(token, rating, comment);
+  } catch (error) {
+    return failure("review", error, "Ocena nije sačuvana. Pokušajte ponovo.");
   }
 };
