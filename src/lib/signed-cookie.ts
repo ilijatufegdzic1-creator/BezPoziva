@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type SignedCookieKind = "admin" | "field" | "ws";
+export type SignedCookieKind = "admin" | "field" | "ws" | "staff";
 
 type SignedPayload = {
   k: SignedCookieKind;

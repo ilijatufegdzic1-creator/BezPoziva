@@ -14,6 +14,7 @@ import {
 } from "@/app/admin/actions/employees";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
+import { EmployeeAccessCard } from "@/components/EmployeeAccessCard";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
 import { RatingStars } from "@/components/RatingStars";
@@ -340,6 +341,12 @@ export function EmployeeProfilePage({
             </ul>
           )}
         </Card>
+
+        <EmployeeAccessCard
+          employeeId={employeeId}
+          name={name}
+          initial={initial.access}
+        />
 
         {initial.reviews.enabled || initial.reviews.count > 0 ? (
           <Card

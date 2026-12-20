@@ -1,0 +1,849 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  refreshStaffHome,
+  staffCancel,
+  staffCreateAppointment,
+  staffMarkNoShow,
+  staffReschedule,
+  staffRescheduleDay,
+  staffSaveHours,
+  staffSignOut,
+} from "@/app/tim/actions";
+import { AdminDayAgenda } from "@/components/AdminDayAgenda";
+import { AdminNewAppointmentDialog } from "@/components/AdminNewAppointmentDialog";
+import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
+import { Dialog } from "@/components/Dialog";
+import { HoursDayRows, useSavedHours } from "@/components/HoursDayRows";
+import { HoursSummaryList } from "@/components/HoursSummaryList";
+import { RatingStars } from "@/components/RatingStars";
+import { RescheduleModal } from "@/components/RescheduleModal";
+import {
+  type Appointment,
+  addCalendarDays,
+  appointmentServiceLabel,
+  canMarkNoShow,
+  formatDayLabel,
+  formatTime,
+  toDateKey,
+  weekdayInSalon,
+} from "@/lib/booking";
+import { formatRating } from "@/lib/booking-rules";
+import {
+  buildDayGrid,
+  minutesToTime,
+  termsLabel,
+  timeToMinutes,
+} from "@/lib/day-grid";
+// Types only: the module itself stays on the server.
+import type { StaffHome } from "@/lib/staff/data";
+import { seesTeam } from "@/lib/staff-access";
+import { staffColorResolver } from "@/lib/staff-colors";
+import { useSalonNow } from "@/lib/use-salon-now";
+
+type Tab = "day" | "week" | "team" | "me";
+
+const cardClass = "rounded-2xl border border-accent-muted/25 bg-surface p-4";
+const quietButton =
+  "rounded-full border border-accent-muted/40 px-4 py-2 text-sm transition hover:border-accent disabled:opacity-50";
+const mainButton =
+  "rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50";
+
+const timeRange = (appointment: Appointment) =>
+  `${formatTime(new Date(appointment.startTime))}–${formatTime(
+    new Date(appointment.endTime),
+  )}`;
+
+const dayOf = (appointment: { startTime: string }) =>
+  toDateKey(new Date(appointment.startTime));
+
+/**
+ * An employee's own page: today's appointments first, then the week, the
+ * colleagues (when the salon shows them) and their own details. What can be
+ * seen and done here is decided by the salon and checked again on the server.
+ */
+export function StaffApp({ initial }: { initial: StaffHome }) {
+  const now = useSalonNow();
+  const [home, setHome] = useState(initial);
+  const [tab, setTab] = useState<Tab>("day");
+  const [date, setDate] = useState(initial.today);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ start: number | null } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+
+  const { permissions, employee, services, appointments } = home;
+  const today = now.dateKey;
+  // Alone in the salon there is no team to show.
+  const showTeam = seesTeam(permissions) && home.team.length > 0;
+
+  const refresh = useCallback(async () => {
+    const result = await refreshStaffHome();
+    if (result.ok) setHome(result.home);
+    // The owner may have taken the link away since the page was opened.
+    else if (result.error.startsWith("Link više ne važi")) setSignedOut(true);
+  }, []);
+
+  // A phone keeps the page open for hours; catch up when it comes back.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refresh]);
+
+  const self = useMemo(
+    () => [{ id: employee.id, name: employee.name }],
+    [employee.id, employee.name],
+  );
+  const colorFor = useMemo(
+    () => staffColorResolver([{ id: employee.id }, ...home.team]),
+    [employee.id, home.team],
+  );
+
+  const grid = useMemo(
+    () =>
+      buildDayGrid({
+        dateKey: date,
+        appointments,
+        employees: self,
+        schedule: home.schedule,
+        onlyEmployeeId: employee.id,
+      }),
+    [appointments, date, employee.id, home.schedule, self],
+  );
+
+  const dayAppointments = useMemo(
+    () => appointments.filter((item) => dayOf(item) === date),
+    [appointments, date],
+  );
+
+  /** Whether that moment has come, by the salon's clock (half a minute fine). */
+  const reached = (iso: string) => {
+    const moment = new Date(iso);
+    const day = toDateKey(moment);
+    return (
+      day < now.dateKey ||
+      (day === now.dateKey && timeToMinutes(formatTime(moment)) <= now.minutes)
+    );
+  };
+
+  // The one in the chair now, or else the next one today.
+  const upNext =
+    date === today
+      ? (dayAppointments.find(
+          (item) => item.status === "confirmed" && !reached(item.endTime),
+        ) ?? null)
+      : null;
+
+  const opened = appointments.find((item) => item.id === openId) ?? null;
+  const moving = appointments.find((item) => item.id === movingId) ?? null;
+
+  const started = (appointment: Appointment) => reached(appointment.startTime);
+  const mayMarkNoShow = (appointment: Appointment) =>
+    permissions.markNoShow &&
+    started(appointment) &&
+    canMarkNoShow(appointment.startTime, appointment.status);
+  const mayChange = (appointment: Appointment) =>
+    permissions.cancelMove &&
+    appointment.status === "confirmed" &&
+    !started(appointment);
+
+  const act = async (
+    work: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    done: string,
+  ) => {
+    setNotice("");
+    const result = await work();
+    if (!result.ok) {
+      setNotice(result.error);
+      return false;
+    }
+    setOpenId(null);
+    setNotice(done);
+    await refresh();
+    return true;
+  };
+
+  if (signedOut) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-6 py-10 text-foreground">
+        <h1 className="font-display text-2xl font-semibold">Link više ne važi</h1>
+        <p className="mt-3 text-sm text-muted">
+          Zatražite nov link od vlasnika salona.
+        </p>
+      </main>
+    );
+  }
+
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: "day", label: "Danas" },
+    { id: "week", label: "Nedelja" },
+    ...(showTeam ? [{ id: "team" as const, label: "Tim" }] : []),
+    { id: "me", label: "Ja" },
+  ];
+
+  const dayHeader = (
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        aria-label="Prethodni dan"
+        disabled={date <= addCalendarDays(today, -1)}
+        onClick={() => setDate(addCalendarDays(date, -1))}
+        className="grid size-10 place-items-center rounded-full border border-accent-muted/30 text-lg disabled:opacity-30"
+      >
+        ‹
+      </button>
+      <div className="min-w-0 text-center">
+        <p className="truncate font-display text-lg font-semibold first-letter:uppercase">
+          {formatDayLabel(date).full}
+        </p>
+        {date === today ? null : (
+          <button
+            type="button"
+            onClick={() => setDate(today)}
+            className="text-xs text-accent-text underline"
+          >
+            Nazad na danas
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        aria-label="Sledeći dan"
+        onClick={() => setDate(addCalendarDays(date, 1))}
+        className="grid size-10 place-items-center rounded-full border border-accent-muted/30 text-lg"
+      >
+        ›
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col text-foreground">
+      <main className="flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
+        <p className="font-display text-xs tracking-[0.25em] text-accent-text">
+          {home.salonName}
+        </p>
+
+        {notice ? (
+          <p
+            role="status"
+            className="mt-3 rounded-xl border border-accent-muted/30 bg-surface px-3 py-2 text-sm"
+          >
+            {notice}
+          </p>
+        ) : null}
+
+        {tab === "day" ? (
+          <section className="mt-3 grid gap-4">
+            {dayHeader}
+            <p className="text-center text-sm text-muted">
+              {employee.name} ·{" "}
+              {dayAppointments.length === 0
+                ? "nema termina"
+                : termsLabel(dayAppointments.length)}
+            </p>
+
+            {upNext ? (
+              <div className="rounded-2xl border border-accent bg-accent-muted/15 p-4">
+                <p className="text-xs font-medium text-accent-text">
+                  {started(upNext) ? "U toku" : "Sledeći"} · {timeRange(upNext)}
+                </p>
+                <p className="mt-1 text-lg font-semibold [overflow-wrap:anywhere]">
+                  {upNext.clientName}
+                </p>
+                <p className="text-sm text-muted">
+                  {appointmentServiceLabel(services, upNext)}
+                </p>
+                {upNext.note ? (
+                  <p className="mt-2 text-sm [overflow-wrap:anywhere]">
+                    „{upNext.note}“
+                  </p>
+                ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {upNext.phone ? (
+                    <a href={`tel:${upNext.phone}`} className={mainButton}>
+                      Pozovi
+                    </a>
+                  ) : null}
+                  {mayMarkNoShow(upNext) ? (
+                    <button
+                      type="button"
+                      className={quietButton}
+                      onClick={() =>
+                        void act(
+                          () => staffMarkNoShow(upNext.id),
+                          "Upisano: klijent nije došao.",
+                        )
+                      }
+                    >
+                      Nije došao
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={quietButton}
+                    onClick={() => setOpenId(upNext.id)}
+                  >
+                    Detalji
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {grid ? (
+              <AdminDayAgenda
+                dateKey={date}
+                grid={grid}
+                services={services}
+                showStaff={false}
+                colorFor={colorFor}
+                onOpen={(appointment) => setOpenId(appointment.id)}
+                onAdd={
+                  permissions.book && date >= today
+                    ? (range) => setAdding({ start: range.start })
+                    : undefined
+                }
+              />
+            ) : (
+              <p className="text-center text-sm text-muted">
+                Ovog dana ne radite i nema upisanih termina.
+              </p>
+            )}
+
+            {permissions.book && date >= today ? (
+              <button
+                type="button"
+                className={`${mainButton} justify-self-center px-6 py-3`}
+                onClick={() => setAdding({ start: null })}
+              >
+                + Nov termin
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+
+        {tab === "week" ? (
+          <WeekTab
+            home={home}
+            today={today}
+            onPick={(dateKey) => {
+              setDate(dateKey);
+              setTab("day");
+            }}
+          />
+        ) : null}
+
+        {tab === "team" && showTeam ? (
+          <section className="mt-3 grid gap-4">
+            {dayHeader}
+            <TeamTab home={home} date={date} />
+          </section>
+        ) : null}
+
+        {tab === "me" ? (
+          <MeTab
+            home={home}
+            onSaved={() => void refresh()}
+            onSignOut={async () => {
+              await staffSignOut();
+              setSignedOut(true);
+            }}
+          />
+        ) : null}
+      </main>
+
+      <nav
+        aria-label="Stranice"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-accent-muted/20 bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-sm"
+      >
+        <div
+          className="mx-auto grid max-w-lg"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        >
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => {
+                setTab(item.id);
+                setNotice("");
+              }}
+              className={`py-4 text-sm transition ${
+                tab === item.id
+                  ? "font-semibold text-accent-text"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {opened ? (
+        <Dialog
+          onClose={() => setOpenId(null)}
+          labelledBy="staff-appointment-title"
+          closeOnBackdropClick
+          className="animate-modal-panel w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
+        >
+          <p className="text-sm text-muted first-letter:uppercase">
+            {formatDayLabel(dayOf(opened)).full} · {timeRange(opened)}
+          </p>
+          <h2
+            id="staff-appointment-title"
+            className="mt-1 text-xl font-semibold [overflow-wrap:anywhere]"
+          >
+            {opened.clientName}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {appointmentServiceLabel(services, opened)}
+          </p>
+          {opened.phone ? (
+            <p className="mt-3 text-sm">
+              Telefon:{" "}
+              <a href={`tel:${opened.phone}`} className="underline">
+                {opened.phone}
+              </a>
+            </p>
+          ) : null}
+          {opened.note ? (
+            <p className="mt-3 text-sm [overflow-wrap:anywhere]">
+              <span className="text-muted">Napomena klijenta: </span>
+              {opened.note}
+            </p>
+          ) : null}
+          {home.clientNotes[opened.id] ? (
+            <p className="mt-3 rounded-xl bg-background px-3 py-2 text-sm [overflow-wrap:anywhere]">
+              <span className="text-muted">Beleška salona: </span>
+              {home.clientNotes[opened.id]}
+            </p>
+          ) : null}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {opened.phone ? (
+              <a href={`tel:${opened.phone}`} className={mainButton}>
+                Pozovi
+              </a>
+            ) : null}
+            {mayMarkNoShow(opened) ? (
+              <button
+                type="button"
+                className={quietButton}
+                onClick={() =>
+                  void act(
+                    () => staffMarkNoShow(opened.id),
+                    "Upisano: klijent nije došao.",
+                  )
+                }
+              >
+                Nije došao
+              </button>
+            ) : null}
+            {mayChange(opened) ? (
+              <>
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={() => {
+                    setMovingId(opened.id);
+                    setOpenId(null);
+                  }}
+                >
+                  Pomeri
+                </button>
+                <button
+                  type="button"
+                  className="rounded-full border border-danger/40 px-4 py-2 text-sm text-danger transition hover:bg-danger/10"
+                  onClick={() => {
+                    setCancelId(opened.id);
+                    setOpenId(null);
+                  }}
+                >
+                  Otkaži
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className={`${quietButton} ml-auto`}
+              onClick={() => setOpenId(null)}
+            >
+              Zatvori
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {cancelId ? (
+        <ConfirmCancelModal
+          onConfirm={async () => {
+            const id = cancelId;
+            setCancelId(null);
+            await act(() => staffCancel(id), "Termin je otkazan.");
+          }}
+          onClose={() => setCancelId(null)}
+        />
+      ) : null}
+
+      {moving ? (
+        <RescheduleModal
+          appointment={moving}
+          services={services}
+          onLoadDay={(appointmentId, dateKey) =>
+            staffRescheduleDay(appointmentId, dateKey)
+          }
+          onConfirm={async (dateKey, slot, options) => {
+            const result = await staffReschedule(
+              moving.id,
+              dateKey,
+              slot,
+              options.minutes,
+            );
+            if (!result.ok) return result;
+            setMovingId(null);
+            setDate(dateKey);
+            setNotice("Termin je pomeren.");
+            await refresh();
+            return { ok: true as const };
+          }}
+          onClose={() => setMovingId(null)}
+          allowOverlap={false}
+        />
+      ) : null}
+
+      {adding ? (
+        <AdminNewAppointmentDialog
+          initialDate={date < today ? today : date}
+          initialStart={adding.start}
+          initialStaffId={employee.id}
+          employees={self}
+          services={services}
+          employeeServices={home.ownServiceIds.map((serviceId) => ({
+            employeeId: employee.id,
+            serviceId,
+          }))}
+          schedule={home.schedule}
+          appointments={appointments}
+          colorFor={colorFor}
+          onSave={async (input) => {
+            const result = await staffCreateAppointment({
+              serviceIds: input.serviceIds,
+              date: input.date,
+              slot: input.slot,
+              minutes: input.minutes,
+              clientName: input.clientName,
+              phone: input.phone,
+              email: input.email,
+              note: input.note,
+            });
+            if (!result.ok) return result;
+            setAdding(null);
+            setDate(input.date);
+            setNotice("Termin je upisan.");
+            await refresh();
+            return { ok: true as const };
+          }}
+          onClose={() => setAdding(null)}
+          allowOverlap={false}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Fourteen days from today: how many appointments, and the working hours. */
+function WeekTab({
+  home,
+  today,
+  onPick,
+}: {
+  home: StaffHome;
+  today: string;
+  onPick: (dateKey: string) => void;
+}) {
+  const hours = home.schedule.hoursByEmployee[home.employee.id] ?? [];
+  const days = Array.from({ length: 14 }, (_, index) =>
+    addCalendarDays(today, index),
+  );
+  return (
+    <section className="mt-3 grid gap-2">
+      <h1 className="font-display text-lg font-semibold">Naredne dve nedelje</h1>
+      <ul className="grid gap-2">
+        {days.map((dateKey) => {
+          const label = formatDayLabel(dateKey);
+          const count = home.appointments.filter(
+            (item) => dayOf(item) === dateKey,
+          ).length;
+          const day = hours.find((item) => item.day === weekdayInSalon(dateKey));
+          const closed = home.schedule.closedDays.includes(dateKey);
+          const working = Boolean(day?.enabled) && !closed;
+          return (
+            <li key={dateKey}>
+              <button
+                type="button"
+                onClick={() => onPick(dateKey)}
+                className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition hover:border-accent ${
+                  dateKey === today
+                    ? "border-accent bg-accent-muted/15"
+                    : "border-accent-muted/25 bg-surface"
+                } ${working || count > 0 ? "" : "opacity-60"}`}
+              >
+                <span className="w-12 shrink-0 text-center">
+                  <span className="block text-xs text-muted uppercase">
+                    {label.short}
+                  </span>
+                  <span className="block text-lg font-semibold tabular-nums">
+                    {label.day}
+                  </span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">
+                    {count === 0 ? "Nema termina" : termsLabel(count)}
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {closed
+                      ? "Salon ne radi"
+                      : working && day
+                        ? `${day.start}–${day.end}`
+                        : "Ne radite"}
+                  </span>
+                </span>
+                <span aria-hidden className="text-muted">
+                  ›
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Colleagues on one day, as much of it as the salon shows. */
+function TeamTab({ home, date }: { home: StaffHome; date: string }) {
+  const { permissions } = home;
+  const weekday = weekdayInSalon(date);
+  const closed = home.schedule.closedDays.includes(date);
+  if (home.team.length === 0) {
+    return <p className="text-sm text-muted">U salonu nema drugih zaposlenih.</p>;
+  }
+  return (
+    <ul className="grid gap-3">
+      {home.team.map((person) => {
+        const day = home.schedule.hoursByEmployee[person.id]?.find(
+          (item) => item.day === weekday,
+        );
+        const blocks = home.teamBlocks
+          .filter((item) => item.staffId === person.id && dayOf(item) === date)
+          .sort((left, right) => left.startTime.localeCompare(right.startTime));
+        return (
+          <li key={person.id} className={cardClass}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-semibold">{person.name}</h2>
+              {permissions.teamHours ? (
+                <span className="text-sm text-muted">
+                  {closed
+                    ? "Salon ne radi"
+                    : day?.enabled
+                      ? `${day.start}–${day.end}`
+                      : "Ne radi"}
+                </span>
+              ) : null}
+            </div>
+            {permissions.teamCalendar === "none" ? null : blocks.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Nema termina.</p>
+            ) : (
+              <ul className="mt-2 grid gap-1.5">
+                {blocks.map((block) => {
+                  const names = block.serviceIds
+                    .map((id) => home.services.find((item) => item.id === id)?.name)
+                    .filter(Boolean)
+                    .join(" + ");
+                  return (
+                    <li
+                      key={block.id}
+                      className="flex items-baseline gap-3 rounded-lg bg-background px-3 py-2 text-sm"
+                    >
+                      <span className="shrink-0 tabular-nums">
+                        {minutesToTime(
+                          timeToMinutes(formatTime(new Date(block.startTime))),
+                        )}
+                        –{formatTime(new Date(block.endTime))}
+                      </span>
+                      <span className="min-w-0 text-muted [overflow-wrap:anywhere]">
+                        {block.clientName
+                          ? `${block.clientName}${names ? ` · ${names}` : ""}`
+                          : "Zauzeto"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The employee's own corner: this month, ratings, working hours, sign out. */
+function MeTab({
+  home,
+  onSaved,
+  onSignOut,
+}: {
+  home: StaffHome;
+  onSaved: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const { permissions, month, reviews } = home;
+  const [editing, setEditing] = useState(false);
+  const ownHours = home.schedule.hoursByEmployee[home.employee.id] ?? [];
+  const saved = useSavedHours(ownHours, async (hours) => {
+    const result = await staffSaveHours(hours);
+    if (result.ok) onSaved();
+    return result;
+  });
+
+  const figures = month
+    ? [
+        { value: String(month.reservations), label: "termina" },
+        ...(month.earningsLabel
+          ? [{ value: month.earningsLabel, label: "zarada" }]
+          : []),
+        { value: String(month.noShow), label: "nije došlo" },
+      ]
+    : [];
+
+  return (
+    <section className="mt-3 grid gap-4">
+      <h1 className="font-display text-2xl font-semibold [overflow-wrap:anywhere]">
+        {home.employee.name}
+      </h1>
+
+      {figures.length > 0 ? (
+        <div className={cardClass}>
+          <h2 className="mb-2 font-semibold">Ovaj mesec</h2>
+          <dl
+            className="grid gap-2 text-center"
+            style={{
+              gridTemplateColumns: `repeat(${figures.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {figures.map((item) => (
+              <div key={item.label} className="rounded-lg bg-background px-2 py-3">
+                <dd className="text-base font-semibold break-words">
+                  {item.value}
+                </dd>
+                <dt className="mt-0.5 text-xs text-muted">{item.label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
+      {reviews ? (
+        <div className={cardClass}>
+          <h2 className="mb-2 font-semibold">Moje ocene</h2>
+          {reviews.average == null ? (
+            <p className="text-sm text-muted">Još nema ocena.</p>
+          ) : (
+            <>
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="text-2xl font-semibold tabular-nums">
+                  {formatRating(reviews.average)}
+                </span>
+                <RatingStars value={reviews.average} />
+                <span className="text-sm text-muted">
+                  ocena: {reviews.count}
+                </span>
+              </p>
+              <ul className="mt-3 grid gap-2">
+                {reviews.recent.map((review) => (
+                  <li
+                    key={review.id}
+                    className="rounded-lg bg-background px-3 py-2 text-sm"
+                  >
+                    <p className="flex items-center gap-2">
+                      <RatingStars value={review.rating} />
+                      <span className="text-xs text-muted">{review.day}</span>
+                    </p>
+                    {review.comment ? (
+                      <p className="mt-1 text-muted [overflow-wrap:anywhere]">
+                        {review.comment}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      <div className={cardClass}>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="font-semibold">Moje radno vreme</h2>
+          {permissions.editHours ? (
+            <button
+              type="button"
+              className="rounded-lg border border-accent-muted/40 px-3 py-1 text-sm transition hover:bg-accent-muted/20"
+              onClick={() => setEditing((current) => !current)}
+            >
+              {editing ? "Gotovo" : "Izmeni"}
+            </button>
+          ) : null}
+        </div>
+        {editing && permissions.editHours ? (
+          <>
+            <HoursDayRows
+              hours={saved.hours}
+              onChange={(next) => void saved.change(next)}
+              offLabel="Ne radim"
+              pauseHint="Svakog radnog dana. U pauzi niko ne može da zakaže kod Vas."
+            />
+            <p className="mt-2 text-xs text-muted">
+              Čuva se čim promenite. Salon i dalje određuje krajnje granice.
+            </p>
+            {saved.error ? (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {saved.error}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <HoursSummaryList
+              hours={saved.hours}
+              variant="compact"
+              className="space-y-1"
+            />
+            {permissions.editHours ? null : (
+              <p className="mt-2 text-xs text-muted">
+                Radno vreme menja vlasnik salona.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className={`${quietButton} justify-self-start`}
+        onClick={() => void onSignOut()}
+      >
+        Odjavi se sa ovog telefona
+      </button>
+    </section>
+  );
+}

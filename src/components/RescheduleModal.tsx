@@ -44,6 +44,11 @@ type RescheduleModalProps = {
     options: RescheduleOptions,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onClose: () => void;
+  /**
+   * False where a move onto another appointment or outside working hours is
+   * not on offer at all (an employee moving their own appointment).
+   */
+  allowOverlap?: boolean;
 };
 
 const DAY_MINUTES = 24 * 60;
@@ -88,6 +93,7 @@ export function RescheduleModal({
   onLoadDay,
   onConfirm,
   onClose,
+  allowOverlap = true,
 }: RescheduleModalProps) {
   const now = useSalonNow();
   const original = useMemo(() => {
@@ -251,6 +257,8 @@ export function RescheduleModal({
           ? `Slobodno. Posle ostaje još ${formatGap(placement.roomAfter)}.`
           : "Slobodno, bez pauze posle.";
   }
+
+  if (!allowOverlap && tone === "warn") tone = "blocked";
 
   const ready = Boolean(day) && !failed;
   const canSave = ready && tone !== "blocked" && !minutesInvalid && !unchanged && !saving;

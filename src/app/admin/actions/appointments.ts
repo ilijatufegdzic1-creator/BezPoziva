@@ -1,32 +1,29 @@
 "use server";
 
 import {
-  type Appointment,
   type AppointmentStatus,
-  addCalendarDays,
-  appointmentServiceIds,
-  BOOKING_FIELD_LIMITS,
-  canMarkNoShow,
   earliestCalendarMonthStartIso,
   employeeCanTake,
   hasCapacity,
-  isClosedDay,
-  isValidEmail,
-  MAX_APPOINTMENT_DURATION,
-  MIN_APPOINTMENT_DURATION,
-  normalizeDateKey,
-  normalizePhone,
   todayInSalon,
   toDateKey,
   toDateTime,
 } from "@/lib/booking";
 import {
-  APPOINTMENT_COLUMNS,
   APPOINTMENT_WITH_SERVICES_COLUMNS,
-  mapAppointment,
   mapAppointmentWithServices,
-  withAppointmentServices,
 } from "@/lib/appointments-data";
+import {
+  appointmentForReschedule,
+  createSalonAppointment,
+  DURATION_ERROR,
+  isValidDuration,
+  loadRescheduleDay,
+  moveSalonAppointment,
+  setAppointmentStatus,
+  type NewAppointmentInput as SalonAppointmentInput,
+  type RescheduleOptions as MoveOptions,
+} from "@/lib/appointments-write";
 import {
   adminScope,
   adminWriteScope,
@@ -39,26 +36,16 @@ import {
 } from "@/lib/admin/catalog";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import {
-  appointmentDuration,
   busyExcept,
   candidateIdsFor,
   loadSchedulingCatalog,
   moveAppointment,
-  offeringCandidateIds,
-  placementProblem,
-  type SchedulingCatalog,
 } from "@/lib/scheduling";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
-import { createManageToken } from "@/lib/manage-token";
 import { readBookingAutomation } from "@/lib/booking-automation";
 import { assignAppointmentStaff } from "@/lib/staff-choice";
-import {
-  confirmPendingAppointment,
-  employeeIdsOfferingAll,
-  SAME_START_ERROR,
-  sendConfirmedEmail,
-} from "@/lib/confirm-appointment";
+import { confirmPendingAppointment } from "@/lib/confirm-appointment";
 
 const getAppointmentsByStatus = async (
   workspaceId: string,
@@ -284,158 +271,26 @@ export const updateAppointmentStatus = async (
   status: AppointmentStatus,
 ) => {
   const scope = await adminWriteScope({ publicData: false });
-  const { supabase, workspaceId } = scope;
   const appointmentId = await resolveAppointmentId(scope, id);
-  if (status === "no_show") {
-    const { data: row, error: loadError } = await supabase
-      .from("appointments")
-      .select("id, status, start_time")
-      .eq("id", appointmentId)
-      .eq("workspace_id", workspaceId)
-      .maybeSingle();
-    if (loadError) return { ok: false as const, error: loadError.message };
-    if (
-      !row ||
-      !canMarkNoShow(row.start_time as string, row.status as AppointmentStatus)
-    ) {
-      return { ok: false as const, error: "Termin nije pronađen." };
-    }
-  }
-  const statusPatch =
-    status === "cancelled"
-      ? { status, client_reschedule_requested: false }
-      : { status };
-  let query = supabase
-    .from("appointments")
-    .update(statusPatch)
-    .eq("id", appointmentId)
-    .eq("workspace_id", workspaceId);
-  if (status === "no_show") {
-    query = query.in("status", ["confirmed", "completed"]);
-  }
-  const { data, error } = await query.select("id");
-  if (error) return { ok: false as const, error: error.message };
-  if (!data?.length) {
-    return { ok: false as const, error: "Termin nije pronađen." };
-  }
-  return { ok: true as const };
-};
-
-const appointmentForReschedule = async (
-  supabase: ReturnType<typeof createAdminClient>,
-  workspaceId: string,
-  id: string,
-  allowPending = false,
-) => {
-  const { data: row, error } = await supabase
-    .from("appointments")
-    .select(APPOINTMENT_COLUMNS)
-    .eq("id", id)
-    .eq("workspace_id", workspaceId)
-    .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
-  if (!row) return { ok: false as const, error: "Termin nije pronađen." };
-  const mapped = mapAppointment(row as Parameters<typeof mapAppointment>[0]);
-  const appointments = await withAppointmentServices(supabase, [mapped]);
-  const appointment = appointments[0];
-  if (!appointment) return { ok: false as const, error: "Termin nije pronađen." };
-  const movable =
-    appointment.status === "confirmed" ||
-    (allowPending && appointment.status === "pending");
-  if (!movable) {
-    return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
-  }
-  return { ok: true as const, appointment };
+  return setAppointmentStatus(
+    scope.supabase,
+    scope.workspaceId,
+    appointmentId,
+    status,
+  );
 };
 
 /** Optional changes made together with a move, from the reschedule dialog. */
-export type RescheduleOptions = {
-  /** New length in minutes; the current length is kept when left out. */
-  minutes?: number;
-  /**
-   * Move it even where it overlaps another appointment or leaves working
-   * hours: the owner saw the warning and chose to.
-   */
-  force?: boolean;
-};
-
-const SLOT_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const DURATION_ERROR = "Unesite trajanje od 15 do 480 minuta, u koracima od 5.";
-
-const isValidDuration = (minutes: number) =>
-  Number.isInteger(minutes) &&
-  minutes >= MIN_APPOINTMENT_DURATION &&
-  minutes <= MAX_APPOINTMENT_DURATION &&
-  minutes % 5 === 0;
+export type RescheduleOptions = MoveOptions;
 
 /**
  * What the reschedule dialog shows for one day: the people who could take the
  * appointment, their working hours, and everything else booked with them.
  */
 export const getRescheduleDay = async (appointmentId: string, date: string) => {
-  const dateKey = normalizeDateKey(date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
   const scope = await adminScope();
-  const { supabase, workspaceId } = scope;
   const id = await resolveAppointmentId(scope, appointmentId);
-  const loaded = await appointmentForReschedule(supabase, workspaceId, id, true);
-  if (!loaded.ok) return loaded;
-  const { appointment } = loaded;
-  const from = toDateTime(dateKey, "00:00").toISOString();
-  const to = toDateTime(addCalendarDays(dateKey, 1), "00:00").toISOString();
-  try {
-    const [employees, schedule, offeringIds, rows] = await Promise.all([
-      getEmployees(workspaceId),
-      readStaffSchedule(workspaceId),
-      employeeIdsOfferingAll(supabase, appointmentServiceIds(appointment)),
-      supabase
-        .from("appointments")
-        .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
-        .eq("workspace_id", workspaceId)
-        .in("status", ["pending", "confirmed", "completed"])
-        .neq("id", id)
-        .gt("end_time", from)
-        .lt("start_time", to)
-        .order("start_time", { ascending: true }),
-    ]);
-    if (rows.error) throw new Error(rows.error.message);
-
-    const candidates = employees
-      .filter((item) =>
-        appointment.staffId
-          ? item.id === appointment.staffId
-          : offeringIds.includes(item.id),
-      )
-      .map((item) => ({ id: item.id, name: item.name }));
-    const candidateIds = new Set(candidates.map((item) => item.id));
-    // With one person to choose from, bookings not tied to anyone are theirs
-    // in practice, so they are shown in that person's column.
-    const only = candidates.length === 1 ? candidates[0].id : null;
-    const appointments = (
-      (rows.data ?? []) as Parameters<typeof mapAppointmentWithServices>[0][]
-    )
-      .map(mapAppointmentWithServices)
-      .map((item) => (item.staffId || !only ? item : { ...item, staffId: only }))
-      .filter((item) => !item.staffId || candidateIds.has(item.staffId));
-
-    return {
-      ok: true as const,
-      day: {
-        employees: candidates,
-        // Everyone in the salon, in order: keeps each person the same colour
-        // as on the appointments page.
-        staffOrder: employees.map((item) => item.id),
-        appointments,
-        schedule,
-      },
-    };
-  } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri učitavanju.",
-    };
-  }
+  return loadRescheduleDay(scope.supabase, scope.workspaceId, id, date);
 };
 export type RescheduleDayResult = Awaited<ReturnType<typeof getRescheduleDay>>;
 
@@ -451,113 +306,16 @@ export const rescheduleAppointment = async (
   slot: string,
   options: RescheduleOptions = {},
 ) => {
-  const dateKey = normalizeDateKey(date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-  if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
-    return { ok: false as const, error: DURATION_ERROR };
-  }
-  if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
-    return {
-      ok: false as const,
-      error: "Izaberite vreme u koracima od 5 minuta.",
-    };
-  }
   const scope = await adminWriteScope({ publicData: false });
-  const { supabase, workspaceId } = scope;
-  const nextAppointmentId = await resolveAppointmentId(scope, appointmentId);
-  const loaded = await appointmentForReschedule(
-    supabase,
-    workspaceId,
-    nextAppointmentId,
-    true,
+  const id = await resolveAppointmentId(scope, appointmentId);
+  return moveSalonAppointment(
+    scope.supabase,
+    scope.workspaceId,
+    id,
+    date,
+    slot,
+    options,
   );
-  if (!loaded.ok) return loaded;
-  await expireUnconfirmedAppointments(workspaceId, supabase);
-  const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
-  const start = toDateTime(dateKey, slot);
-  if (Number.isNaN(start.getTime())) {
-    return { ok: false as const, error: "Izaberite termin." };
-  }
-  const minutes =
-    options.minutes ?? appointmentDuration(loaded.appointment, catalog);
-  const end = new Date(start.getTime() + minutes * 60 * 1000);
-  if (start.getTime() <= Date.now()) {
-    return { ok: false as const, error: "To vreme je već prošlo." };
-  }
-  if (toDateKey(new Date(end.getTime() - 1)) !== dateKey) {
-    return { ok: false as const, error: "Termin mora da se završi istog dana." };
-  }
-  if (isClosedDay(dateKey, catalog.closedDays)) {
-    return { ok: false as const, error: "Salon ne radi tog dana." };
-  }
-  const pending = loaded.appointment.status === "pending";
-  const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
-  if (problem && !options.force) {
-    // `conflict` lets the dialog offer the move anyway.
-    return {
-      ok: false as const,
-      conflict: true as const,
-      error:
-        problem === "off_hours"
-          ? "Van radnog vremena."
-          : "Termin se preklapa sa drugim.",
-    };
-  }
-
-  if (pending || problem) {
-    // A reservation waiting for confirmation only gets a new time; it stays
-    // pending and is confirmed from its card as usual. A confirmed one comes
-    // this way only when forced: the checked move below would refuse it.
-    const status = pending ? "pending" : "confirmed";
-    const { data: moved, error } = await supabase
-      .from("appointments")
-      .update({ start_time: start.toISOString(), end_time: end.toISOString() })
-      .eq("id", nextAppointmentId)
-      .eq("workspace_id", workspaceId)
-      .eq("status", status)
-      .select("id");
-    if (error) {
-      return {
-        ok: false as const,
-        error: error.code === "23505" ? SAME_START_ERROR : error.message,
-      };
-    }
-    if (!moved?.length) {
-      return {
-        ok: false as const,
-        error: pending
-          ? "Rezervacija više nije na čekanju."
-          : "Samo potvrđen termin može da se pomeri.",
-      };
-    }
-    return { ok: true as const };
-  }
-
-  const outcome = await moveAppointment(supabase, {
-    id: nextAppointmentId,
-    workspaceId,
-    start,
-    end,
-    candidateIds: offeringCandidateIds(
-      loaded.appointment,
-      catalog,
-      dateKey,
-      start,
-      end,
-    ),
-    clientRequest: false,
-  });
-  if (outcome === "slot_taken") {
-    return {
-      ok: false as const,
-      conflict: true as const,
-      error: "Termin više nije slobodan.",
-    };
-  }
-  if (outcome === "not_confirmed") {
-    return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
-  }
-  return { ok: true as const };
 };
 
 export const updateAppointmentDuration = async (
@@ -677,24 +435,7 @@ export const assignReservationStaff = async (
   );
 };
 
-export type NewAppointmentInput = {
-  staffId: string;
-  serviceIds: string[];
-  /** Salon date, YYYY-MM-DD. */
-  date: string;
-  /** Start, HH:MM on the five-minute grid. */
-  slot: string;
-  minutes: number;
-  clientName: string;
-  phone?: string;
-  email?: string;
-  note?: string;
-  /**
-   * Save it even where it overlaps another appointment or leaves working
-   * hours: the owner saw the warning and chose to.
-   */
-  force?: boolean;
-};
+export type NewAppointmentInput = SalonAppointmentInput;
 
 /**
  * An appointment the salon writes in itself (a walk-in, a phone call): it is
@@ -702,183 +443,17 @@ export type NewAppointmentInput = {
  * allowed, so a client already in the chair can be recorded too.
  */
 export const createAdminAppointment = async (input: NewAppointmentInput) => {
-  const dateKey = normalizeDateKey(input.date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-  const slot = input.slot.trim();
-  if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
-    return {
-      ok: false as const,
-      error: "Izaberite vreme u koracima od 5 minuta.",
-    };
-  }
-  if (!isValidDuration(input.minutes)) {
-    return { ok: false as const, error: DURATION_ERROR };
-  }
-  const clientName = input.clientName.trim();
-  const phone = (input.phone ?? "").trim();
-  const email = (input.email ?? "").trim();
-  const note = (input.note ?? "").trim();
-  if (!clientName) return { ok: false as const, error: "Upišite ime klijenta." };
-  if (
-    clientName.length > BOOKING_FIELD_LIMITS.clientName ||
-    phone.length > BOOKING_FIELD_LIMITS.phone ||
-    email.length > BOOKING_FIELD_LIMITS.email ||
-    note.length > BOOKING_FIELD_LIMITS.note
-  ) {
-    return { ok: false as const, error: "Neko polje je predugačko." };
-  }
-  if (email && !isValidEmail(email)) {
-    return { ok: false as const, error: "Unesite ispravan email ili ga ostavite prazno." };
-  }
-  if (dateKey < todayInSalon()) {
-    return { ok: false as const, error: "Taj dan je prošao." };
-  }
-
-  const scope = await adminWriteScope({ publicData: false });
-  const { supabase, workspaceId, isOwner, remapEmployee, remapService } = scope;
-  const staffId = remapEmployee(input.staffId.trim());
-  const serviceIds = [
-    ...new Set(input.serviceIds.map((id) => remapService(id.trim())).filter(Boolean)),
-  ];
-  if (!staffId) return { ok: false as const, error: "Izaberite zaposlenog." };
-  if (serviceIds.length === 0) {
-    return { ok: false as const, error: "Izaberite uslugu." };
-  }
-
-  let catalog: SchedulingCatalog;
-  try {
-    catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
-  } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri proveri termina.",
-    };
-  }
-  const staff = catalog.employees.find((item) => item.id === staffId);
-  if (!staff) return { ok: false as const, error: "Nepoznat zaposleni." };
-  if (!serviceIds.every((id) => catalog.services.some((item) => item.id === id))) {
-    return { ok: false as const, error: "Nepoznata usluga." };
-  }
-  if (!serviceIds.every((id) => staff.serviceIds.includes(id))) {
-    return { ok: false as const, error: "Zaposleni ne radi sve izabrane usluge." };
-  }
-
-  const start = toDateTime(dateKey, slot);
-  if (Number.isNaN(start.getTime())) {
-    return { ok: false as const, error: "Izaberite termin." };
-  }
-  const end = new Date(start.getTime() + input.minutes * 60 * 1000);
-  if (toDateKey(new Date(end.getTime() - 1)) !== dateKey) {
-    return { ok: false as const, error: "Termin mora da se završi istog dana." };
-  }
-  if (isClosedDay(dateKey, catalog.closedDays)) {
-    return { ok: false as const, error: "Salon ne radi tog dana." };
-  }
-
-  const { data: overlaps, error: overlapError } = await supabase
-    .from("appointments")
-    .select("client_name, start_time, end_time")
-    .eq("workspace_id", workspaceId)
-    .eq("staff_id", staffId)
-    .not("status", "in", "(cancelled,no_show)")
-    .lt("start_time", end.toISOString())
-    .gt("end_time", start.toISOString())
-    .order("start_time")
-    .limit(5);
-  if (overlapError) return { ok: false as const, error: overlapError.message };
-  const startMs = start.getTime();
-  const endMs = end.getTime();
-  if (
-    (overlaps ?? []).some(
-      (item) => new Date(item.start_time as string).getTime() === startMs,
-    )
-  ) {
-    return { ok: false as const, error: SAME_START_ERROR };
-  }
-  if (!input.force) {
-    const problems: string[] = [];
-    if (!employeeCanTake(staff, dateKey, start, end)) {
-      problems.push(`${staff.name} ne radi u to vreme.`);
-    }
-    if (overlaps && overlaps.length > 0) {
-      const shared = overlaps.map((item) => {
-        const from = Math.max(startMs, new Date(item.start_time as string).getTime());
-        const to = Math.min(endMs, new Date(item.end_time as string).getTime());
-        return `${item.client_name as string} (${Math.round((to - from) / 60000)} min)`;
-      });
-      problems.push(`Preklapa se sa: ${shared.join(", ")}.`);
-    }
-    if (problems.length > 0) {
-      // `conflict` lets the dialog offer to save it anyway.
-      return { ok: false as const, conflict: true as const, error: problems.join(" ") };
-    }
-  }
-
-  const id = crypto.randomUUID();
-  const manageToken = createManageToken();
-  const { error: insertError } = await supabase.from("appointments").insert({
-    id,
-    workspace_id: workspaceId,
-    client_name: clientName,
-    phone: phone ? normalizePhone(phone) || phone : "",
-    email,
-    service_id: serviceIds[0],
-    staff_id: staffId,
-    start_time: start.toISOString(),
-    end_time: end.toISOString(),
-    note,
-    status: "confirmed",
-    manage_token: manageToken,
-  });
-  if (insertError) {
-    if (insertError.code === "23505") {
-      const text = `${insertError.message} ${insertError.details ?? ""}`;
-      return {
-        ok: false as const,
-        error: /email_start/i.test(text)
-          ? "Ovaj klijent već ima termin u to vreme."
-          : SAME_START_ERROR,
-      };
-    }
-    return { ok: false as const, error: insertError.message };
-  }
-  const { error: linkError } = await supabase.from("appointment_services").insert(
-    serviceIds.map((serviceId, index) => ({
-      appointment_id: id,
-      service_id: serviceId,
-      sort_order: index,
-    })),
+  const { supabase, workspaceId, isOwner, remapEmployee, remapService } =
+    await adminWriteScope({ publicData: false });
+  return createSalonAppointment(
+    supabase,
+    workspaceId,
+    {
+      ...input,
+      staffId: remapEmployee(input.staffId.trim()),
+      serviceIds: input.serviceIds.map((id) => remapService(id.trim())),
+    },
+    // A guest's sandbox holds copies of demo bookings; nobody is emailed.
+    { sendEmail: isOwner },
   );
-  if (linkError) {
-    await supabase.from("appointments").delete().eq("id", id);
-    return { ok: false as const, error: linkError.message };
-  }
-
-  if (isOwner && email) {
-    await sendConfirmedEmail(supabase, workspaceId, {
-      staffId,
-      serviceIds,
-      manageToken,
-      clientName,
-      phone,
-      email,
-      startTime: start.toISOString(),
-      note,
-    });
-  }
-
-  const appointment: Appointment = {
-    id,
-    clientName,
-    phone: phone ? normalizePhone(phone) || phone : "",
-    email,
-    serviceId: serviceIds[0] ?? "",
-    serviceIds,
-    staffId,
-    startTime: start.toISOString(),
-    endTime: end.toISOString(),
-    note,
-    status: "confirmed",
-  };
-  return { ok: true as const, appointment };
 };

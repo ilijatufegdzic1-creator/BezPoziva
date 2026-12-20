@@ -10,6 +10,7 @@ import {
   bookingRulesSummary,
   reviewSettingsSummary,
 } from "@/lib/booking-rules";
+import { staffPermissionsSummary } from "@/lib/staff-access";
 import { clientReminderLabel } from "@/lib/client-reminder";
 
 type Row = {
@@ -156,6 +157,17 @@ export function SettingsPage({
                     )
                   : "bez slika lokala",
               ].join(" · "),
+            },
+          ]}
+        />
+
+        <Group
+          title="TIM"
+          rows={[
+            {
+              href: "/admin/podesavanja/zaposleni",
+              label: "Zaposleni i pristup",
+              detail: `Šta zaposleni vide i smeju: ${staffPermissionsSummary(initial.staffPermissions).toLowerCase()}`,
             },
           ]}
         />

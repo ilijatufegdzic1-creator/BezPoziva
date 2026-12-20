@@ -16,6 +16,10 @@ import {
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
 import { confirmWaitingReservations } from "@/lib/confirm-waiting";
+import {
+  type StaffPermissions,
+  parseStaffPermissions,
+} from "@/lib/staff-access";
 import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder";
 import {
   adminScope,
@@ -70,7 +74,7 @@ export const getSettingsAdmin = async () => {
       supabase
         .from("site_settings")
         .select(
-          `salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible, ${BOOKING_RULES_COLUMNS}, ${REVIEW_SETTINGS_COLUMNS}`,
+          `salon_name, contact_phone, contact_email, address, client_reminder, background, accent, about_visible, staff_permissions, ${BOOKING_RULES_COLUMNS}, ${REVIEW_SETTINGS_COLUMNS}`,
         )
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
@@ -102,6 +106,10 @@ export const getSettingsAdmin = async () => {
     clientReminder: parseClientReminder(settings.data?.client_reminder),
     bookingRules: bookingRulesFromRow(settings.data),
     reviews: reviewSettingsFromRow(settings.data),
+    staffPermissions: parseStaffPermissions(
+      (settings.data as { staff_permissions?: unknown } | null)
+        ?.staff_permissions,
+    ),
     summary: {
       services: services.count ?? 0,
       categories: categories.count ?? 0,
@@ -306,6 +314,32 @@ export const updateBookingRules = async (input: Partial<BookingRules>) => {
   return {
     ok: true as const,
     rules: bookingRulesFromRow(data as unknown as Record<string, unknown>),
+  };
+};
+
+/**
+ * „Zaposleni i pristup“: what employees see and may do on their own page.
+ * The whole set is sent and stored each time; whatever is not a known
+ * permission is dropped on the way in.
+ */
+export const updateStaffPermissions = async (input: StaffPermissions) => {
+  const permissions = parseStaffPermissions(input);
+  // Read fresh on every request of an employee's page; nothing public.
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({
+      staff_permissions: permissions,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", workspaceId)
+    .select("staff_permissions")
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return settingsNotFound;
+  return {
+    ok: true as const,
+    permissions: parseStaffPermissions(data.staff_permissions),
   };
 };
 

@@ -139,6 +139,7 @@ export function AdminNewAppointmentDialog({
   colorFor,
   onSave,
   onClose,
+  allowOverlap = true,
 }: {
   initialDate: string;
   initialStart: number | null;
@@ -152,6 +153,11 @@ export function AdminNewAppointmentDialog({
   colorFor: StaffColorFor;
   onSave: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
   onClose: () => void;
+  /**
+   * False where writing over another appointment or outside working hours is
+   * not on offer at all (an employee writing in their own appointment).
+   */
+  allowOverlap?: boolean;
 }) {
   const now = useSalonNow();
   const [today] = useState(now.dateKey);
@@ -339,7 +345,9 @@ export function AdminNewAppointmentDialog({
   else if (end !== null && end > DAY_MINUTES) blocker = "Termin mora da se završi istog dana.";
   else if (!clientName.trim()) blocker = "Upišite ime klijenta.";
 
-  const canSave = !blocker && !saving;
+  /** The warning can be overridden: "Upiši svejedno". */
+  const override = allowOverlap && Boolean(shownWarning);
+  const canSave = !blocker && !saving && (allowOverlap || !shownWarning);
 
   const handleSave = async () => {
     if (!canSave || start === null || minutes === null) return;
@@ -355,7 +363,7 @@ export function AdminNewAppointmentDialog({
       phone,
       email,
       note,
-      force: Boolean(shownWarning),
+      force: override,
     });
     if (!result.ok) {
       setSaving(false);
@@ -743,12 +751,12 @@ export function AdminNewAppointmentDialog({
             form="new-appointment-form"
             disabled={!canSave}
             className={`h-11 rounded-full px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              shownWarning
+              override
                 ? "border-2 text-foreground hover:brightness-110"
                 : "bg-accent text-on-accent hover:bg-accent-hover"
             }`}
             style={
-              shownWarning
+              override
                 ? {
                     borderColor: WARN,
                     backgroundColor: `color-mix(in srgb, ${WARN} 22%, transparent)`,
@@ -758,7 +766,7 @@ export function AdminNewAppointmentDialog({
           >
             {saving ? (
               <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : shownWarning ? (
+            ) : override ? (
               "Upiši svejedno"
             ) : (
               "Upiši termin"

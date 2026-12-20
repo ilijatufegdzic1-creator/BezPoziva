@@ -15,9 +15,10 @@ import {
   todayInSalon,
   weekStartMonday,
 } from "@/lib/booking";
-import { averageRating } from "@/lib/booking-rules";
-import { readReviewSettings } from "@/lib/booking-rules-data";
+import { saveEmployeeHours } from "@/lib/employee-hours";
+import { readEmployeeReviews } from "@/lib/employee-reviews";
 import { timeToMinutes } from "@/lib/day-grid";
+import { createManageToken, getAppOrigin } from "@/lib/manage-token";
 import {
   type BookedTime,
   dayLoad,
@@ -33,7 +34,6 @@ import {
 import {
   getEmployees,
   hoursInputError,
-  hoursRowValues,
   readSalonHours,
   readStaffSchedule,
 } from "@/lib/admin/catalog";
@@ -54,9 +54,13 @@ export const getEmployeesOverview = async () => {
   // Through the next seven days, so "works again on Friday" can say how many
   // appointments already wait there.
   const until = addCalendarDays(today, 8);
-  const [employees, schedule, rows] = await Promise.all([
+  const [employees, schedule, access, rows] = await Promise.all([
     getEmployees(workspaceId),
     readStaffSchedule(workspaceId),
+    supabase
+      .from("employee_access")
+      .select("employee_id")
+      .eq("workspace_id", workspaceId),
     fetchAllPages((from, to) =>
       supabase
         .from("appointments")
@@ -78,6 +82,11 @@ export const getEmployeesOverview = async () => {
     endTime: row.end_time,
   }));
   const nowMinutes = timeToMinutes(formatTime(new Date()));
+  // Only a mark on the list: without it the page still has to open.
+  if (access.error) console.error("[employees] access", access.error.message);
+  const withLink = new Set(
+    (access.data ?? []).map((row) => row.employee_id as string),
+  );
 
   return {
     today,
@@ -93,6 +102,8 @@ export const getEmployeesOverview = async () => {
       return {
         id: employee.id,
         name: employee.name,
+        /** Has a personal link to /tim. */
+        hasLink: withLink.has(employee.id),
         today: todayLoad,
         /** Minutes from midnight; null when nothing is free any more today. */
         freeFrom: freeFrom(todayLoad, nowMinutes),
@@ -107,71 +118,38 @@ export const getEmployeesOverview = async () => {
 };
 export type EmployeesOverview = Awaited<ReturnType<typeof getEmployeesOverview>>;
 
-const RECENT_REVIEWS = 5;
+type AccessRow = { token: string; last_seen_at: string | null };
 
 /**
- * What clients said about one employee: the average over every rating and
- * the newest few with their comments. The page opens without it if it
- * cannot be read.
+ * An employee's personal link as the owner sees it: the address to hand
+ * over, and when it was last used.
  */
-const readEmployeeReviews = async (
-  supabase: Awaited<ReturnType<typeof adminScope>>["supabase"],
-  workspaceId: string,
-  employeeId: string,
-) => {
-  const [settings, ratings, recent] = await Promise.all([
-    readReviewSettings(supabase, workspaceId),
-    supabase
-      .from("appointment_reviews")
-      .select("rating")
-      .eq("workspace_id", workspaceId)
-      .eq("staff_id", employeeId)
-      .limit(5000),
-    supabase
-      .from("appointment_reviews")
-      .select("id, rating, comment, created_at, appointments(client_name)")
-      .eq("workspace_id", workspaceId)
-      .eq("staff_id", employeeId)
-      .order("created_at", { ascending: false })
-      .limit(RECENT_REVIEWS),
-  ]);
-  if (ratings.error || recent.error) {
-    console.error(
-      "[reviews] read employee",
-      ratings.error?.message ?? recent.error?.message,
-    );
-    return { enabled: settings.enabled, count: 0, average: null, recent: [] };
-  }
-  const values = (ratings.data ?? []).map((item) => Number(item.rating));
-  const today = todayInSalon();
+const accessView = async (row: AccessRow | null) => {
+  if (!row) return null;
+  const seen = row.last_seen_at ? new Date(row.last_seen_at) : null;
   return {
-    enabled: settings.enabled,
-    count: values.length,
-    average: averageRating(values),
-    recent: (
-      (recent.data ?? []) as unknown as Array<{
-        id: string;
-        rating: number;
-        comment: string | null;
-        created_at: string;
-        appointments: { client_name: string | null } | null;
-      }>
-    ).map((item) => ({
-      id: item.id,
-      rating: Number(item.rating),
-      comment: (item.comment ?? "").trim(),
-      clientName: item.appointments?.client_name?.trim() || "Klijent",
-      day: shortDayLabel(toDateKey(new Date(item.created_at)), today),
-    })),
+    link: `${await getAppOrigin()}/tim/${encodeURIComponent(row.token)}`,
+    lastSeen: seen
+      ? `${shortDayLabel(toDateKey(seen), todayInSalon())} u ${formatTime(seen)}`
+      : "",
   };
 };
+export type EmployeeAccess = NonNullable<Awaited<ReturnType<typeof accessView>>>;
 
 /** One employee's page: who they are, when they work and what they do. */
 export const getEmployeeProfile = async (id: string) => {
   const { supabase, workspaceId, remapEmployee } = await adminScope();
   const employeeId = remapEmployee(id);
-  const [employee, hours, links, services, salonHours, staffCount, reviews] =
-    await Promise.all([
+  const [
+    employee,
+    hours,
+    links,
+    services,
+    salonHours,
+    staffCount,
+    reviews,
+    access,
+  ] = await Promise.all([
       supabase
         .from("employees")
         .select("id, name, about_bio, photo_path")
@@ -201,9 +179,16 @@ export const getEmployeeProfile = async (id: string) => {
         .select("id", { count: "exact", head: true })
         .eq("workspace_id", workspaceId),
       readEmployeeReviews(supabase, workspaceId, employeeId),
+      supabase
+        .from("employee_access")
+        .select("token, last_seen_at")
+        .eq("employee_id", employeeId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle(),
     ]);
   if (employee.error) throw new Error(employee.error.message);
   if (!employee.data) return null;
+  if (access.error) throw new Error(access.error.message);
   if (hours.error) throw new Error(hours.error.message);
   if (links.error) throw new Error(links.error.message);
   if (services.error) throw new Error(services.error.message);
@@ -228,6 +213,8 @@ export const getEmployeeProfile = async (id: string) => {
     /** The last employee cannot be deleted. */
     onlyEmployee: (staffCount.count ?? 0) <= 1,
     reviews,
+    /** The personal link to /tim, if the owner has made one. */
+    access: await accessView(access.data as AccessRow | null),
   };
 };
 export type EmployeeProfileData = Awaited<ReturnType<typeof getEmployeeProfile>>;
@@ -315,6 +302,54 @@ export const createEmployee = async (name: string) => {
   return { ok: true as const, id: data.id as string };
 };
 
+/**
+ * Makes the employee's personal link to /tim. A link that already exists is
+ * replaced, which signs out every phone that used the old one.
+ */
+export const createEmployeeAccess = async (id: string) => {
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope({
+    publicData: false,
+  });
+  const employeeId = remapEmployee(id);
+  const { data: employee, error: employeeError } = await supabase
+    .from("employees")
+    .select("id")
+    .eq("id", employeeId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (employeeError) return { ok: false as const, error: employeeError.message };
+  if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
+
+  const row = { token: createManageToken(), last_seen_at: null };
+  const { error } = await supabase.from("employee_access").upsert(
+    {
+      employee_id: employeeId,
+      workspace_id: workspaceId,
+      created_at: new Date().toISOString(),
+      ...row,
+    },
+    { onConflict: "employee_id" },
+  );
+  if (error) return { ok: false as const, error: error.message };
+  const access = await accessView(row);
+  if (!access) return { ok: false as const, error: "Link nije napravljen." };
+  return { ok: true as const, access };
+};
+
+/** Takes the link away; whoever is signed in with it is out at once. */
+export const revokeEmployeeAccess = async (id: string) => {
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope({
+    publicData: false,
+  });
+  const { error } = await supabase
+    .from("employee_access")
+    .delete()
+    .eq("employee_id", remapEmployee(id))
+    .eq("workspace_id", workspaceId);
+  if (error) return { ok: false as const, error: error.message };
+  return { ok: true as const };
+};
+
 export const deleteEmployee = async (id: string) => {
   const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const employeeId = remapEmployee(id);
@@ -400,25 +435,12 @@ export const updateEmployeeHours = async (
   const hoursError = hoursInputError(hours);
   if (hoursError) return { ok: false as const, error: hoursError };
   const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
-  const id = remapEmployee(employeeId);
-  const { data: employee } = await supabase
-    .from("employees")
-    .select("id")
-    .eq("id", id)
-    .eq("workspace_id", workspaceId)
-    .maybeSingle();
-  if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
-
-  const { error } = await supabase.from("employee_hours").upsert(
-    hours.map((item) => ({
-      employee_id: id,
-      ...hoursRowValues(item),
-    })),
-    { onConflict: "employee_id,day" },
+  return saveEmployeeHours(
+    supabase,
+    workspaceId,
+    remapEmployee(employeeId),
+    hours,
   );
-
-  if (error) return { ok: false as const, error: error.message };
-  return { ok: true as const };
 };
 
 export const setEmployeeService = async (

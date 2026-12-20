@@ -1,0 +1,197 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import type { AppointmentStatus, BusinessHours } from "@/lib/booking";
+import {
+  type NewAppointmentInput,
+  createSalonAppointment,
+  loadRescheduleDay,
+  moveSalonAppointment,
+  setAppointmentStatus,
+} from "@/lib/appointments-write";
+import { saveEmployeeHours } from "@/lib/employee-hours";
+import { workspaceCacheTag } from "@/lib/public-cache";
+import {
+  type StaffPermissions,
+  ownAppointmentForStaff,
+} from "@/lib/staff-access";
+import { loadStaffHome } from "@/lib/staff/data";
+import { type StaffScope, staffScope } from "@/lib/staff/scope";
+import { clearStaffCookie } from "@/lib/staff-session";
+import { isWorkspaceId } from "@/lib/tenant-host";
+
+/**
+ * What an employee may do from /tim. Every action settles three things
+ * itself, whatever the page sent: that the link is still live, that the
+ * salon allows the action, and that the appointment is the employee's own.
+ */
+
+const SIGNED_OUT = "Link više ne važi. Zatražite nov od vlasnika salona.";
+const NOT_ALLOWED = "Salon nije uključio ovu mogućnost.";
+const NOT_FOUND = "Termin nije pronađen.";
+
+const fail = (error: string) => ({ ok: false as const, error });
+
+/** Runs `work` for a signed-in employee who holds `permission`. */
+const withStaff = async <T>(
+  permission: keyof StaffPermissions | null,
+  work: (scope: StaffScope) => Promise<T>,
+) => {
+  let scope: StaffScope;
+  try {
+    scope = await staffScope();
+  } catch {
+    return fail(SIGNED_OUT);
+  }
+  if (permission && !scope.permissions[permission]) return fail(NOT_ALLOWED);
+  try {
+    return await work(scope);
+  } catch (error) {
+    console.error("[tim] action", error);
+    return fail("Nešto nije uspelo. Pokušajte ponovo.");
+  }
+};
+
+/** The appointment, only if it belongs to this employee in this salon. */
+const ownAppointment = async (scope: StaffScope, id: string) => {
+  if (!isWorkspaceId(id)) return null;
+  const { data, error } = await scope.supabase
+    .from("appointments")
+    .select("id, status, start_time")
+    .eq("id", id)
+    .eq("workspace_id", scope.workspaceId)
+    .eq("staff_id", scope.employeeId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data
+    ? {
+        id: data.id as string,
+        status: data.status as AppointmentStatus,
+        startTime: data.start_time as string,
+      }
+    : null;
+};
+
+/** Fresh data for the page, after a change or when it comes back to front. */
+export const refreshStaffHome = async () =>
+  withStaff(null, async (scope) => ({
+    ok: true as const,
+    home: await loadStaffHome(scope),
+  }));
+
+export const staffMarkNoShow = async (appointmentId: string) =>
+  withStaff("markNoShow", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    return setAppointmentStatus(
+      scope.supabase,
+      scope.workspaceId,
+      own.id,
+      "no_show",
+    );
+  });
+
+export const staffCancel = async (appointmentId: string) =>
+  withStaff("cancelMove", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    if (
+      own.status !== "confirmed" ||
+      new Date(own.startTime).getTime() <= Date.now()
+    ) {
+      return fail("Samo termin koji tek dolazi može da se otkaže.");
+    }
+    return setAppointmentStatus(
+      scope.supabase,
+      scope.workspaceId,
+      own.id,
+      "cancelled",
+    );
+  });
+
+/** One day of the move dialog: the employee's own other appointments. */
+export const staffRescheduleDay = async (appointmentId: string, date: string) =>
+  withStaff("cancelMove", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    const result = await loadRescheduleDay(
+      scope.supabase,
+      scope.workspaceId,
+      own.id,
+      date,
+    );
+    if (!result.ok) return result;
+    return {
+      ok: true as const,
+      day: {
+        ...result.day,
+        appointments: result.day.appointments
+          .filter((item) => item.staffId === scope.employeeId)
+          .map((item) => ownAppointmentForStaff(item, scope.permissions)),
+      },
+    };
+  });
+
+/**
+ * Moves the employee's own appointment. Unlike the owner, an employee cannot
+ * push it onto another appointment or outside working hours.
+ */
+export const staffReschedule = async (
+  appointmentId: string,
+  date: string,
+  slot: string,
+  minutes?: number,
+) =>
+  withStaff("cancelMove", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    if (own.status !== "confirmed") {
+      return fail("Samo potvrđen termin može da se pomeri.");
+    }
+    const result = await moveSalonAppointment(
+      scope.supabase,
+      scope.workspaceId,
+      own.id,
+      date,
+      slot,
+      minutes === undefined ? {} : { minutes },
+    );
+    return result.ok ? result : fail(result.error);
+  });
+
+/** A new appointment, always with the employee who writes it in. */
+export const staffCreateAppointment = async (
+  input: Omit<NewAppointmentInput, "staffId" | "force">,
+) =>
+  withStaff("book", async (scope) => {
+    const result = await createSalonAppointment(
+      scope.supabase,
+      scope.workspaceId,
+      { ...input, staffId: scope.employeeId, force: false },
+      // Demo salons and guests' copies of them email nobody.
+      { sendEmail: scope.isClientSalon },
+    );
+    if (!result.ok) return fail(result.error);
+    return {
+      ok: true as const,
+      appointment: ownAppointmentForStaff(result.appointment, scope.permissions),
+    };
+  });
+
+export const staffSaveHours = async (hours: BusinessHours[]) =>
+  withStaff("editHours", async (scope) => {
+    const result = await saveEmployeeHours(
+      scope.supabase,
+      scope.workspaceId,
+      scope.employeeId,
+      hours,
+    );
+    // The booking page reads working hours from the public cache.
+    if (result.ok) updateTag(workspaceCacheTag(scope.workspaceId));
+    return result;
+  });
+
+export const staffSignOut = async () => {
+  await clearStaffCookie();
+  return { ok: true as const };
+};

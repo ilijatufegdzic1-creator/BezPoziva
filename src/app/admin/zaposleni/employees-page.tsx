@@ -30,6 +30,23 @@ const loadLabel = (busy: number, work: number) =>
   work > 0 ? `zauzeto ${formatGap(busy)} od ${formatGap(work)}` : "";
 
 /** The working day as a strip: booked time filled, the pause hatched. */
+/** The name, with a mark when the employee has their own link to /tim. */
+function EmployeeName({ employee }: { employee: { name: string; hasLink: boolean } }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span className="min-w-0 truncate font-medium">{employee.name}</span>
+      {employee.hasLink ? (
+        <span
+          title="Ima svoj link za ulaz"
+          className="shrink-0 rounded-full border border-accent-muted/40 px-1.5 text-[11px] leading-4 text-muted"
+        >
+          link
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function DayStrip({ load }: { load: DayLoad }) {
   const working = load.working;
   if (!working) return null;
@@ -95,7 +112,7 @@ function TodayCard({ employee }: { employee: EmployeeRow }) {
   return (
     <>
       <span className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate font-medium">{employee.name}</span>
+        <EmployeeName employee={employee} />
         <span className="shrink-0 text-sm text-muted">
           {working
             ? `${minutesToTime(working.start)}–${minutesToTime(working.end)}`
@@ -142,7 +159,7 @@ function WeekCard({ employee, today }: { employee: EmployeeRow; today: string })
   return (
     <>
       <span className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate font-medium">{employee.name}</span>
+        <EmployeeName employee={employee} />
         <span className="shrink-0 text-sm text-muted">{terminLabel(count)}</span>
       </span>
       <span
