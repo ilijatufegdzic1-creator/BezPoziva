@@ -22,6 +22,8 @@ type ServiceStepProps = {
   showCategoryChips: boolean;
   categoryKeys: string[];
   activeCategory: string;
+  /** Types that hold at least one chosen service. */
+  selectedCategories?: string[];
   allowMultiService: boolean;
   listedServices: Service[];
   employeesCount: number;
@@ -48,6 +50,7 @@ export function ServiceStep({
   showCategoryChips,
   categoryKeys,
   activeCategory,
+  selectedCategories = [],
   allowMultiService,
   listedServices,
   employeesCount,
@@ -101,18 +104,30 @@ export function ServiceStep({
             <div className="-mx-1 mb-4 flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1 pb-3 touch-pan-x [scrollbar-width:thin]">
               {categoryKeys.map((key) => {
                 const selected = key === activeCategory;
+                // A dot on a type that holds a chosen service, so a choice
+                // made under another type is not forgotten.
+                const holdsChoice = selectedCategories.includes(key);
                 return (
                   <button
                     type="button"
                     key={key}
                     onClick={() => onSelectCategory(key)}
-                    className={`shrink-0 rounded-full border px-4 py-2 text-sm transition ${
+                    aria-label={holdsChoice ? `${key}, izabrano` : undefined}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition ${
                       selected
                         ? "border-accent bg-accent text-on-accent"
                         : "border-accent-muted/30 bg-surface text-muted hover:border-accent hover:text-accent-text"
                     }`}
                   >
                     {key}
+                    {holdsChoice ? (
+                      <span
+                        aria-hidden
+                        className={`pop-in size-1.5 rounded-full ${
+                          selected ? "bg-on-accent" : "bg-accent"
+                        }`}
+                      />
+                    ) : null}
                   </button>
                 );
               })}
@@ -273,7 +288,7 @@ export function ServiceStep({
           onClick={onContinue}
           className="w-full rounded-full bg-accent px-6 py-4 font-display text-lg font-medium text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Rezerviši
+          Izaberi termin
         </button>
       </div>
     </>

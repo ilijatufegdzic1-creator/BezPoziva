@@ -2,7 +2,7 @@
 
 import { Dialog } from "@/components/Dialog";
 import { PendingLink } from "@/components/PendingLink";
-import type { Service } from "@/lib/booking";
+import { type Service, displayPrice } from "@/lib/booking";
 
 /** A window with the services that are not on the promotion yet. */
 export function PromoServicePicker({
@@ -53,7 +53,7 @@ export function PromoServicePicker({
                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-accent-muted/30 bg-background px-3 py-3 text-left text-sm transition hover:border-accent"
               >
                 <span className="min-w-0 font-medium">{service.name}</span>
-                <span className="shrink-0 text-muted">{service.price}</span>
+                <span className="shrink-0 text-muted">{displayPrice(service.price)}</span>
               </button>
             </li>
           ))}

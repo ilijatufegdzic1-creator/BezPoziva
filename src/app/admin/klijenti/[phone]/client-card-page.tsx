@@ -14,6 +14,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { BusyButton } from "@/components/BusyButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PendingLink } from "@/components/PendingLink";
+import { displayPrice } from "@/lib/booking";
 import { contactLinks } from "@/lib/contact-links";
 import { noShowsLabel } from "@/lib/booking-rules";
 import { type ClientLoyalty, stampsWord } from "@/lib/loyalty";
@@ -534,7 +535,7 @@ function ClientHistoryRow({ item }: { item: ClientHistoryItem }) {
       <span className="min-w-0 [overflow-wrap:anywhere]">{what}</span>
       {item.price ? (
         <span className="shrink-0 tabular-nums whitespace-nowrap">
-          {item.price}
+          {displayPrice(item.price)}
         </span>
       ) : (
         <span aria-hidden className="shrink-0">

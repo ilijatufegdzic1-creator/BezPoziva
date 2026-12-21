@@ -529,6 +529,7 @@ export function BookingFlow({
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="service"
+        step={1}
         direction={direction}
         salonName={salonName}
       >
@@ -540,6 +541,11 @@ export function BookingFlow({
           showCategoryChips={showCategoryChips}
           categoryKeys={categoryKeys}
           activeCategory={activeCategory}
+          selectedCategories={categoryKeys.filter((key) =>
+            servicesInCategory(offeredServices, key).some((item) =>
+              activeSelectedIds.includes(item.id),
+            ),
+          )}
           allowMultiService={allowMultiService}
           listedServices={listedServices}
           employeesCount={employees.length}
@@ -569,6 +575,7 @@ export function BookingFlow({
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="days"
+        step={2}
         direction={direction}
         salonName={salonName}
       >
@@ -606,6 +613,7 @@ export function BookingFlow({
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="form"
+        step={3}
         direction={direction}
         salonName={salonName}
       >
@@ -644,6 +652,7 @@ export function BookingFlow({
           selectedStaffLabel={selectedStaffLabel}
           selectedDateLabel={selectedDateLabel}
           confirmedSlot={confirmedSlot}
+          price={selectedTotals.current}
           confirmed={bookedConfirmed}
           onNewBooking={startNewBooking}
           onExit={onExit}
@@ -668,6 +677,7 @@ export function BookingFlow({
           staffLabel={showStaffPicker ? selectedStaffLabel : undefined}
           dateLabel={selectedDateLabel}
           slot={confirmedSlot}
+          price={selectedTotals.current}
           clientName={clientName}
           phone={phone}
           email={email}

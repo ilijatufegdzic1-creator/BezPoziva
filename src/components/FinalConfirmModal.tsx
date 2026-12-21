@@ -2,12 +2,15 @@
 
 import { ButtonCheck, ButtonSpinner } from "@/components/BusyButton";
 import { Dialog } from "@/components/Dialog";
+import { displayPrice } from "@/lib/booking";
 
 type FinalConfirmModalProps = {
   serviceName: string;
   staffLabel?: string;
   dateLabel: string;
   slot: string;
+  /** What the chosen services cost together; left out when no price is set. */
+  price?: string;
   clientName: string;
   phone: string;
   email: string;
@@ -22,6 +25,7 @@ export function FinalConfirmModal({
   staffLabel,
   dateLabel,
   slot,
+  price = "",
   clientName,
   phone,
   email,
@@ -54,6 +58,12 @@ export function FinalConfirmModal({
         <p>
           <span className="text-accent-text">Termin:</span> {dateLabel}, {slot}
         </p>
+        {price ? (
+          <p>
+            <span className="text-accent-text">Cena:</span>{" "}
+            {displayPrice(price)}
+          </p>
+        ) : null}
         <p>
           <span className="text-accent-text">Ime:</span> {clientName}
         </p>

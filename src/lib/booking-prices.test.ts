@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  displayPrice,
   formatEarningsByCurrency,
   parsePrice,
   promoPriceFor,
@@ -16,6 +17,28 @@ const service = (price: string): Service => ({
   sortOrder: 0,
   category: "",
   details: "",
+});
+
+describe("displayPrice", () => {
+  it("writes whole prices like the totals", () => {
+    expect(displayPrice("2500 RSD")).toBe("2.500 RSD");
+    expect(displayPrice("2500")).toBe("2.500 RSD");
+    expect(displayPrice("12000 RSD")).toBe("12.000 RSD");
+    expect(displayPrice("2 500 RSD")).toBe("2.500 RSD");
+  });
+
+  it("leaves what is already written out, or is not a whole number", () => {
+    expect(displayPrice("2.500 RSD")).toBe("2.500 RSD");
+    expect(displayPrice("800 RSD")).toBe("800 RSD");
+    expect(displayPrice("25 EUR")).toBe("25 EUR");
+    expect(displayPrice("12,50 EUR")).toBe("12,50 EUR");
+    expect(displayPrice("po dogovoru")).toBe("po dogovoru");
+    expect(displayPrice("")).toBe("");
+  });
+
+  it("handles a total in two currencies", () => {
+    expect(displayPrice("4300 RSD · 25 EUR")).toBe("4.300 RSD · 25 EUR");
+  });
 });
 
 describe("prices & promo", () => {

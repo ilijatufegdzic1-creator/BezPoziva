@@ -16,6 +16,7 @@ import {
   type Currency,
   type Service,
   type ServiceCategory,
+  displayPrice,
   formatPrice,
   parsePrice,
 } from "@/lib/booking";
@@ -505,7 +506,7 @@ export function ServicesPage({
         >
           {name}
           <span className="shrink-0 font-semibold tabular-nums">
-            {item.price}
+            {displayPrice(item.price)}
           </span>
           <span aria-hidden className="shrink-0 text-muted">
             ›

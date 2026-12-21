@@ -1,10 +1,14 @@
 "use client";
 
+import { displayPrice } from "@/lib/booking";
+
 type SuccessStepProps = {
   selectedName: string;
   selectedStaffLabel: string;
   selectedDateLabel: string;
   confirmedSlot: string;
+  /** What the booked services cost together; empty when no price is set. */
+  price?: string;
   /** The salon confirms at once: nothing is left to wait for. */
   confirmed?: boolean;
   onNewBooking: () => void;
@@ -16,6 +20,7 @@ export function SuccessStep({
   selectedStaffLabel,
   selectedDateLabel,
   confirmedSlot,
+  price = "",
   confirmed = false,
   onNewBooking,
   onExit,
@@ -55,7 +60,7 @@ export function SuccessStep({
       <p className="text-muted">
         {confirmed
           ? "Termin je potvrđen. Potvrda Vam stiže na email."
-          : "Salon će potvrditi termin. Hvala na rezervaciji."}
+          : "Salon će potvrditi termin. Kad ga potvrdi, stiže Vam email."}
       </p>
       <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface px-4 py-4 text-left text-sm">
         {selectedName ? (
@@ -80,6 +85,12 @@ export function SuccessStep({
           <p className="mt-1">
             <span className="text-muted">Vreme: </span>
             {confirmedSlot}
+          </p>
+        ) : null}
+        {price ? (
+          <p className="mt-1">
+            <span className="text-muted">Cena: </span>
+            {displayPrice(price)}
           </p>
         ) : null}
         <p className="mt-3 text-xs text-muted">

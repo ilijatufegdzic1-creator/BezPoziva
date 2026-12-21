@@ -759,6 +759,25 @@ const amountNumber = (amount: string) => {
 const formatAmount = (value: number) =>
   new Intl.NumberFormat("sr-RS", { maximumFractionDigits: 0 }).format(value);
 
+/**
+ * A price the way it is shown everywhere: "2500 RSD" and "2500" both read
+ * "2.500 RSD", like the totals. Anything that is not a plain whole number
+ * ("12,50 EUR", "po dogovoru") stays as the salon typed it.
+ */
+export const displayPrice = (price: string) =>
+  price
+    .split(" · ")
+    .map((part) => {
+      const trimmed = part.trim();
+      if (!trimmed) return "";
+      const { amount, currency } = parsePrice(trimmed);
+      const compact = amount.replace(/\s/g, "");
+      if (!/^\d{4,}$/.test(compact)) return trimmed;
+      return formatPrice(formatAmount(Number(compact)), currency);
+    })
+    .filter(Boolean)
+    .join(" · ");
+
 export const sumPrices = (prices: string[]) =>
   prices.some((price) => price.trim()) ? formatEarningsByCurrency(prices) : "";
 

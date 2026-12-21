@@ -1,6 +1,6 @@
 "use client";
 
-import { type Service, parsePrice } from "@/lib/booking";
+import { type Service, displayPrice, parsePrice } from "@/lib/booking";
 import {
   type PromoDealDraft,
   priceIsNotLower,
@@ -60,7 +60,7 @@ export function PromoDealCard({
         <div className="min-w-0">
           <p className="mb-1 text-xs text-muted">Trenutna cena</p>
           <p className="truncate rounded-xl border border-accent-muted/20 px-3 py-3 text-muted">
-            {service.price}
+            {displayPrice(service.price)}
           </p>
         </div>
         <div className="min-w-0">
