@@ -15,7 +15,7 @@ import { adminScope } from "@/lib/admin/scope";
 import {
   getEmployees,
   getServices,
-  readClosedDays,
+  readDaysOff,
   readSalonHours,
 } from "@/lib/admin/catalog";
 import {
@@ -427,7 +427,7 @@ export const getWeekStats = async (
       getServices(workspaceId),
       getEmployees(workspaceId),
       readSalonHours(workspaceId),
-      readClosedDays(workspaceId),
+      readDaysOff(workspaceId, staffFilter),
     ]);
   if (rpc.error) throw new Error(rpc.error.message);
   const payload = readStatsRpc(rpc.data);
@@ -592,7 +592,7 @@ export const getStatsInsights = async (
     await Promise.all([
       countByStartHour(supabase, workspaceId, from, to, staffFilter),
       readSalonHours(workspaceId),
-      readClosedDays(workspaceId),
+      readDaysOff(workspaceId, staffFilter),
       // getWeekStats asked for this period by week, so the weekdays need the
       // same numbers by day.
       weekly ? statsRpc(from, to, false) : null,

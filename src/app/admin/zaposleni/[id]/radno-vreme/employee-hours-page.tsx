@@ -12,9 +12,11 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
+import { TimeOffSection } from "@/components/TimeOffSection";
 import {
   type BusinessHours,
   type Service,
+  clampHoursToSalon,
   hasCategoryStep,
   servicesInCategory,
   uniqueCategories,
@@ -128,6 +130,29 @@ export function EmployeeHoursPage({
             <AdminSkeleton rows={4} />
           )}
         </div>
+
+        {initial ? (
+          <div id="odmor" className="mt-10 scroll-mt-6">
+            <h2 className="mb-1 text-lg font-semibold">Odmor</h2>
+            <p className="mb-3 text-sm text-muted">
+              Godišnji odmor, bolovanje, slobodan dan. Tih dana klijenti ne
+              mogu da zakažu kod ove osobe; termini koji su već upisani ostaju.
+            </p>
+            <TimeOffSection
+              employees={[
+                {
+                  id: initial.id,
+                  name: initial.name,
+                  hours: clampHoursToSalon(hours, salonHours),
+                },
+              ]}
+              initial={initial.timeOff}
+              closedDays={initial.closedDays}
+              today={initial.today}
+              onlyEmployeeId={initial.id}
+            />
+          </div>
+        ) : null}
 
         <div id="usluge" className="mt-10 scroll-mt-6">
           <h2 className="mb-3 text-lg font-semibold">Usluge</h2>

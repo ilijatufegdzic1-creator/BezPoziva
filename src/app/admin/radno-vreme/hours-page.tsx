@@ -13,7 +13,10 @@ import { HoursDayRows, useSavedHours } from "@/components/HoursDayRows";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { PendingLink } from "@/components/PendingLink";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { TimeOffSection } from "@/components/TimeOffSection";
+import { timeOffLabel } from "@/lib/time-off";
 import {
+  clampHoursToSalon,
   CLOSED_DAY_PAST_MESSAGE,
   dateKeyFromDmy,
   formatClosedDateLabel,
@@ -22,11 +25,12 @@ import {
   todayInSalon,
 } from "@/lib/booking";
 
-export type HoursTab = "salon" | "zaposleni" | "neradni";
+export type HoursTab = "salon" | "zaposleni" | "odmor" | "neradni";
 
 const TAB_OPTIONS: { id: HoursTab; label: string }[] = [
   { id: "salon", label: "Salon" },
   { id: "zaposleni", label: "Zaposleni" },
+  { id: "odmor", label: "Odmor" },
   { id: "neradni", label: "Neradni dani" },
 ];
 
@@ -58,7 +62,8 @@ export function HoursPage({
         options={TAB_OPTIONS}
         value={tab}
         onChange={pickTab}
-        className="mb-5 w-full text-[13px] sm:w-auto sm:text-sm [&_button]:px-2 sm:[&_button]:px-4"
+        // Four parts in one row on a phone: small type, hardly any side padding.
+        className="mb-5 w-full text-xs sm:w-auto sm:text-sm [&_button]:px-1 [&_button]:whitespace-nowrap sm:[&_button]:px-4"
       />
 
       {!initial ? (
@@ -68,7 +73,13 @@ export function HoursPage({
       ) : tab === "salon" ? (
         <SalonHoursTab initial={initial.salonHours} />
       ) : tab === "zaposleni" ? (
-        <EmployeesTab employees={initial.employees} />
+        <EmployeesTab
+          employees={initial.employees}
+          timeOff={initial.timeOff}
+          today={initial.today}
+        />
+      ) : tab === "odmor" ? (
+        <TimeOffTab initial={initial} />
       ) : (
         <ClosedDaysTab initial={initial.closedDays} />
       )}
@@ -99,10 +110,38 @@ function SalonHoursTab({ initial }: { initial: HoursAdminData["salonHours"] }) {
   );
 }
 
+function TimeOffTab({ initial }: { initial: HoursAdminData }) {
+  // Working days are counted on the hours booking uses: capped by the salon's.
+  const salonHours = initial.salonHours;
+  return (
+    <div className="max-w-2xl">
+      <p className="mb-3 text-sm text-muted">
+        Dani kada neko od zaposlenih ne radi: godišnji odmor, bolovanje,
+        slobodan dan. Tih dana klijenti ne mogu da zakažu kod te osobe; salon
+        radi normalno.
+      </p>
+      <TimeOffSection
+        employees={initial.employees.map((employee) => ({
+          id: employee.id,
+          name: employee.name,
+          hours: clampHoursToSalon(employee.hours, salonHours),
+        }))}
+        initial={initial.timeOff}
+        closedDays={initial.closedDays}
+        today={initial.today}
+      />
+    </div>
+  );
+}
+
 function EmployeesTab({
   employees,
+  timeOff,
+  today,
 }: {
   employees: HoursAdminData["employees"];
+  timeOff: HoursAdminData["timeOff"];
+  today: string;
 }) {
   return (
     <div className="max-w-2xl">
@@ -114,6 +153,7 @@ function EmployeesTab({
           const pause = employee.hours
             .map((item) => ownBreak(item))
             .find((item) => item !== null);
+          const away = timeOff.filter((item) => item.employeeId === employee.id);
           return (
             <li key={employee.id}>
               <PendingLink
@@ -135,6 +175,14 @@ function EmployeesTab({
                   {pause ? (
                     <span className="mt-2 block text-xs text-muted">
                       Pauza {pause.start}–{pause.end}
+                    </span>
+                  ) : null}
+                  {away.length > 0 ? (
+                    <span className="mt-2 block text-xs text-accent-text">
+                      Odmor{" "}
+                      {away
+                        .map((item) => timeOffLabel(item, today))
+                        .join(", ")}
                     </span>
                   ) : null}
                 </span>
@@ -223,8 +271,9 @@ function ClosedDaysTab({ initial }: { initial: string[] }) {
   return (
     <div className="max-w-2xl">
       <p className="mb-3 text-sm text-muted">
-        Praznici, godišnji odmor i drugi dani kada salon ne radi. Tih dana
-        klijenti ne mogu da zakažu.
+        Praznici, kolektivni odmor i drugi dani kada ceo salon ne radi. Tih
+        dana klijenti ne mogu da zakažu. Odmor jedne osobe upisuje se pod
+        „Odmor“.
       </p>
 
       <div className="rounded-xl border border-accent-muted/25 bg-surface p-4">

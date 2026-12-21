@@ -21,6 +21,8 @@ import { RatingStars } from "@/components/RatingStars";
 import { SaveButton } from "@/components/SaveButton";
 import { MAX_ABOUT_BIO } from "@/lib/about-page";
 import { ownBreak } from "@/lib/booking";
+import { termsLabel } from "@/lib/day-grid";
+import { timeOffLabel } from "@/lib/time-off";
 import { formatRating } from "@/lib/booking-rules";
 
 const cardClass = "rounded-xl border border-accent-muted/25 bg-surface p-4";
@@ -312,6 +314,39 @@ export function EmployeeProfilePage({
               Pauza {pause.start}–{pause.end}
             </p>
           ) : null}
+        </Card>
+
+        <Card
+          title="Odmor"
+          action={
+            <PendingLink href={`${hoursHref}#odmor`} className={editLinkClass}>
+              {initial.timeOff.length > 0 ? "Izmeni" : "Dodaj"}
+            </PendingLink>
+          }
+        >
+          {initial.timeOff.length === 0 ? (
+            <p className="text-sm text-muted">Nema upisanog odmora.</p>
+          ) : (
+            <ul className="grid gap-1 text-sm">
+              {initial.timeOff.map((item) => (
+                <li key={item.id}>
+                  {timeOffLabel(item, initial.today)}
+                  {item.start <= initial.today ? (
+                    <span className="text-xs text-accent-text">
+                      {" "}
+                      · sada na odmoru
+                    </span>
+                  ) : null}
+                  {item.booked > 0 ? (
+                    <span className="text-xs text-muted">
+                      {" "}
+                      · već upisano: {termsLabel(item.booked)}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card

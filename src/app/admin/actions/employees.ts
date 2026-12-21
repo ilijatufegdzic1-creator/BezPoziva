@@ -10,6 +10,7 @@ import {
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
   shortDayLabel,
+  timeOffAround,
   toDateKey,
   toDateTime,
   todayInSalon,
@@ -34,8 +35,10 @@ import {
 import {
   getEmployees,
   hoursInputError,
+  readClosedDays,
   readSalonHours,
   readStaffSchedule,
+  readTimeOff,
 } from "@/lib/admin/catalog";
 
 const MAX_EMPLOYEE_NAME = 60;
@@ -92,16 +95,19 @@ export const getEmployeesOverview = async () => {
     today,
     employees: employees.map((employee) => {
       const hours = schedule.hoursByEmployee[employee.id];
+      const timeOff = schedule.timeOffByEmployee?.[employee.id] ?? [];
       const own = booked.filter((item) => item.staffId === employee.id);
       const load = (dateKey: string) =>
-        dayLoad(hours, schedule.closedDays, own, dateKey);
+        dayLoad(hours, schedule.closedDays, own, dateKey, timeOff);
       const todayLoad = load(today);
       const next = todayLoad.working
         ? null
-        : nextWorkingDay(hours, schedule.closedDays, today);
+        : nextWorkingDay(hours, schedule.closedDays, today, timeOff);
       return {
         id: employee.id,
         name: employee.name,
+        /** The last day of the time off (odmor) that covers today; null when working. */
+        timeOffUntil: timeOffAround(today, timeOff)?.end ?? null,
         /** Has a personal link to /tim. */
         hasLink: withLink.has(employee.id),
         today: todayLoad,
@@ -149,6 +155,7 @@ export const getEmployeeProfile = async (id: string) => {
     staffCount,
     reviews,
     access,
+    timeOff,
   ] = await Promise.all([
       supabase
         .from("employees")
@@ -185,6 +192,7 @@ export const getEmployeeProfile = async (id: string) => {
         .eq("employee_id", employeeId)
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
+      readTimeOff(workspaceId, employeeId),
     ]);
   if (employee.error) throw new Error(employee.error.message);
   if (!employee.data) return null;
@@ -206,6 +214,9 @@ export const getEmployeeProfile = async (id: string) => {
     ),
     hours: hoursForEmployee(hours.data ?? [], employee.data.id as string),
     salonHours: hoursFromRows(salonHours.data ?? []),
+    /** Odmor that is not over yet, earliest first. */
+    timeOff,
+    today: todayInSalon(),
     serviceNames: all
       .filter((item) => done.has(item.id as string))
       .map((item) => item.name as string),
@@ -390,6 +401,8 @@ export const getEmployeeHours = async (id: string) => {
     { data: links, error: linksError },
     { data: services, error: servicesError },
     { data: salonHours, error: salonHoursError },
+    timeOff,
+    closedDays,
   ] = await Promise.all([
     supabase
       .from("employee_hours")
@@ -409,6 +422,8 @@ export const getEmployeeHours = async (id: string) => {
       .from("salon_hours")
       .select("day, enabled, start_time, end_time, break_start, break_end")
       .eq("workspace_id", workspaceId),
+    readTimeOff(workspaceId, employeeId),
+    readClosedDays(workspaceId),
   ]);
 
   if (hoursError) throw new Error(hoursError.message);
@@ -422,6 +437,10 @@ export const getEmployeeHours = async (id: string) => {
     description: ((employee.description as string | null) ?? "").trim(),
     hours: hoursForEmployee(hours ?? [], employee.id as string),
     salonHours: hoursFromRows(salonHours ?? []),
+    /** Odmor that is not over yet, earliest first. */
+    timeOff,
+    closedDays,
+    today: todayInSalon(),
     serviceIds: (links ?? []).map((item) => item.service_id as string),
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),

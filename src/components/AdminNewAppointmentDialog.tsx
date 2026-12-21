@@ -16,6 +16,7 @@ import {
 } from "@/lib/booking";
 import {
   type StaffSchedule,
+  awayOn,
   formatGap,
   minutesToTime,
   timeToMinutes,
@@ -65,6 +66,7 @@ const parseStart = (raw: string) => {
 };
 
 const workingRange = (schedule: StaffSchedule, staffId: string, dateKey: string) => {
+  if (awayOn(schedule, staffId, dateKey)) return null;
   const day = schedule.hoursByEmployee[staffId]?.find(
     (item) => item.day === weekdayInSalon(dateKey),
   );
@@ -79,7 +81,7 @@ const pauseRanges = (schedule: StaffSchedule, staffId: string, dateKey: string) 
   const day = schedule.hoursByEmployee[staffId]?.find(
     (item) => item.day === weekdayInSalon(dateKey),
   );
-  if (!day?.enabled) return [];
+  if (!day?.enabled || awayOn(schedule, staffId, dateKey)) return [];
   return dayBreaks(day).map((pause) => ({
     start: timeToMinutes(pause.start),
     end: timeToMinutes(pause.end),
@@ -301,7 +303,11 @@ export function AdminNewAppointmentDialog({
     const working = workingRange(schedule, staffId, date);
     const name = employees.find((item) => item.id === staffId)?.name ?? "";
     if (!working) {
-      parts.push(`${name} ne radi ovog dana.`);
+      parts.push(
+        awayOn(schedule, staffId, date)
+          ? `${name} je na odmoru ovog dana.`
+          : `${name} ne radi ovog dana.`,
+      );
     } else if (start < working.start || end > working.end) {
       parts.push(
         `Van radnog vremena (${minutesToTime(working.start)}–${minutesToTime(working.end)}).`,
@@ -598,7 +604,11 @@ export function AdminNewAppointmentDialog({
               </p>
             ) : !free.working ? (
               <p className="text-xs text-muted">
-                {closed ? "Salon ne radi ovog dana." : "Ne radi ovog dana."}
+                {closed
+                  ? "Salon ne radi ovog dana."
+                  : awayOn(schedule, staffId, date)
+                    ? "Na odmoru ovog dana."
+                    : "Ne radi ovog dana."}
               </p>
             ) : free.gaps.length === 0 ? (
               <p className="text-xs text-muted">

@@ -273,15 +273,25 @@ export function AdminReservationsCalendar({
   const showList = resolvedView === "list";
   const showGrid = resolvedView === "grid";
 
+  // Who is on time off (odmor) that day; with one person shown the name is known.
+  const away = (grid?.columns ?? []).filter((column) => column.timeOff);
+  const awayText =
+    away.length === 0
+      ? ""
+      : multi
+        ? ` · na odmoru: ${away.map((column) => column.name).join(", ")}`
+        : " · na odmoru";
   const summaryText = closed
     ? "Salon ne radi ovaj dan"
-    : !summary || summary.appointments === 0
-      ? "Nema rezervacija"
-      : `${termsLabel(summary.appointments)}${
-          !multi && summary.freeMinutes > 0
-            ? `, slobodno ${formatGap(summary.freeMinutes)}`
-            : ""
-        }`;
+    : `${
+        !summary || summary.appointments === 0
+          ? "Nema rezervacija"
+          : `${termsLabel(summary.appointments)}${
+              !multi && summary.freeMinutes > 0
+                ? `, slobodno ${formatGap(summary.freeMinutes)}`
+                : ""
+            }`
+      }${awayText}`;
 
   return (
     <div className="@container/cal min-w-0">

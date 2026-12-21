@@ -510,9 +510,11 @@ export function AdminDayGrid({
               <p className="truncate text-[11px] tabular-nums text-muted">
                 {column.working
                   ? `${minutesToTime(column.working.start)}–${minutesToTime(column.working.end)}`
-                  : column.blocks.length > 0
-                    ? "Van radnog vremena"
-                    : "Ne radi"}
+                  : column.timeOff
+                    ? "Odmor"
+                    : column.blocks.length > 0
+                      ? "Van radnog vremena"
+                      : "Ne radi"}
               </p>
             </div>
           ))}

@@ -235,7 +235,9 @@ export function RescheduleModal({
           ? "Niko ne radi u to vreme."
           : placement.working
             ? `Van radnog vremena (${minutesToTime(placement.working.start)}–${minutesToTime(placement.working.end)}).`
-            : "Ne radi ovog dana.",
+            : people[0]?.timeOff
+              ? "Na odmoru ovog dana."
+              : "Ne radi ovog dana.",
       );
     }
     if (clashes && !(several && placement.offHours)) {

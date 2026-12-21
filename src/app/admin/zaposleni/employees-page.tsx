@@ -13,6 +13,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { DAY_SHORT, weekdayInSalon } from "@/lib/booking";
 import { formatGap, minutesToTime } from "@/lib/day-grid";
 import type { DayLoad } from "@/lib/employee-load";
+import { timeOffUntilLabel } from "@/lib/time-off";
 
 type View = "today" | "week";
 type EmployeeRow = EmployeesOverview["employees"][number];
@@ -99,7 +100,7 @@ function DayStrip({ load }: { load: DayLoad }) {
   );
 }
 
-function TodayCard({ employee }: { employee: EmployeeRow }) {
+function TodayCard({ employee, today }: { employee: EmployeeRow; today: string }) {
   const load = employee.today;
   const working = load.working;
   const free = !working
@@ -116,7 +117,9 @@ function TodayCard({ employee }: { employee: EmployeeRow }) {
         <span className="shrink-0 text-sm text-muted">
           {working
             ? `${minutesToTime(working.start)}–${minutesToTime(working.end)}`
-            : "Ne radi danas"}
+            : employee.timeOffUntil
+              ? "Na odmoru"
+              : "Ne radi danas"}
         </span>
       </span>
       {working ? (
@@ -134,13 +137,20 @@ function TodayCard({ employee }: { employee: EmployeeRow }) {
       ) : (
         <span className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-muted">
           <span>
+            {employee.timeOffUntil
+              ? `Odmor do ${timeOffUntilLabel(employee.timeOffUntil, today)}${
+                  employee.next ? " · " : ""
+                }`
+              : ""}
             {employee.next
-              ? `Radi ${employee.next.label}, ${employee.next.hours}${
+              ? `${employee.timeOffUntil ? "radi" : "Radi"} ${employee.next.label}, ${employee.next.hours}${
                   employee.next.count > 0
                     ? ` · već ${terminLabel(employee.next.count)}`
                     : ""
                 }`
-              : "Nema radnih dana u narednih sedam dana"}
+              : employee.timeOffUntil
+                ? ""
+                : "Nema radnih dana u narednih sedam dana"}
             {load.count > 0 ? ` · danas ipak ${terminLabel(load.count)}` : ""}
           </span>
           <span aria-hidden className="text-accent-text">
@@ -187,6 +197,13 @@ function WeekCard({ employee, today }: { employee: EmployeeRow; today: string })
                     className="absolute inset-x-0 bottom-0 bg-accent"
                     style={{ height: `${Math.round(share * 100)}%` }}
                   />
+                ) : day.timeOff ? (
+                  <span
+                    title="Odmor"
+                    className="absolute inset-0 grid place-items-center text-[10px] text-muted"
+                  >
+                    odmor
+                  </span>
                 ) : null}
               </span>
               <span
@@ -204,7 +221,13 @@ function WeekCard({ employee, today }: { employee: EmployeeRow; today: string })
         })}
       </span>
       <span className="mt-2 flex items-baseline justify-between gap-3 text-xs text-muted">
-        <span>{work > 0 ? loadLabel(busy, work) : "Ne radi ove nedelje"}</span>
+        <span>
+          {work > 0
+            ? loadLabel(busy, work)
+            : employee.week.some((day) => day.timeOff)
+              ? "Na odmoru ove nedelje"
+              : "Ne radi ove nedelje"}
+        </span>
         <span aria-hidden className="text-accent-text">
           ›
         </span>
@@ -262,7 +285,7 @@ export function EmployeesPage({
                 >
                   <span className="block text-left">
                     {view === "today" ? (
-                      <TodayCard employee={employee} />
+                      <TodayCard employee={employee} today={initial.today} />
                     ) : (
                       <WeekCard employee={employee} today={initial.today} />
                     )}
