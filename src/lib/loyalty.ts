@@ -6,7 +6,6 @@ export const LOYALTY_MAX_GOAL = 20;
 export const LOYALTY_MAX_REWARD = 120;
 export const LOYALTY_MAX_TITLE = 60;
 export const LOYALTY_MAX_TEXT = 600;
-export const LOYALTY_DEFAULT_TITLE = "🎁 Program lojalnosti";
 
 export type LoyaltySettings = {
   enabled: boolean;
@@ -99,61 +98,84 @@ export const clientLoyaltyFromRow = (row: ClientLoyaltyRow): ClientLoyalty => {
   };
 };
 
-export const pointsWord = (n: number) =>
-  n % 10 === 1 && n % 100 !== 11 ? "poen" : "poena";
+/** Clients collect „pečati“; the code and the database call them points. */
+export const stampsWord = (n: number) =>
+  n % 10 === 1 && n % 100 !== 11 ? "pečat" : "pečata";
 
-const formatAmount = (value: number) =>
+export const formatLoyaltyAmount = (value: number) =>
   new Intl.NumberFormat("sr-RS", { maximumFractionDigits: 2 }).format(value);
 
-const formatFullDate = (dateKey: string) =>
-  `${formatDayLabel(dateKey).date} ${dateKey.slice(0, 4)}.`;
+/** In numbers („21. 12. 2026.“), so it fits after both „od“ and „do“. */
+export const formatLoyaltyDate = (dateKey: string) => {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return `${day}. ${month}. ${year}.`;
+};
 
-export const loyaltySummaryLines = (settings: LoyaltySettings) => {
-  const period =
-    settings.startsOn && settings.endsOn
-      ? `Važi od ${formatFullDate(settings.startsOn)} do ${formatFullDate(settings.endsOn)}`
-      : settings.startsOn
-        ? `Važi od ${formatFullDate(settings.startsOn)}`
-        : settings.endsOn
-          ? `Važi do ${formatFullDate(settings.endsOn)}`
-          : "Važi bez vremenskog ograničenja";
-  const lines = [period];
+/**
+ * An amount as typed, with dots between thousands and a comma before
+ * decimals: „2.000“, „2000“, „12,5“. Null when empty, NaN when it is not a
+ * number.
+ */
+export const parseLoyaltyAmount = (value: string) => {
+  const compact = value.replace(/\s/g, "");
+  if (!compact) return null;
+  const normalized =
+    compact.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(compact)
+      ? compact.replaceAll(".", "").replace(",", ".")
+      : compact;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) ? amount : Number.NaN;
+};
+
+/** The facts under the stamps; the salon's own words are shown apart. */
+export const loyaltyRuleLines = (
+  settings: Pick<LoyaltySettings, "moneyPerPoint" | "currency" | "endsOn">,
+) => {
+  const lines: string[] = [];
   if (settings.moneyPerPoint != null) {
-    lines.push(`${formatAmount(settings.moneyPerPoint)} ${settings.currency} = 1 poen`);
-  }
-  if (settings.pointsGoal != null) {
     lines.push(
-      `${settings.pointsGoal} ${pointsWord(settings.pointsGoal)} = ${settings.reward || "Nagrada"}`,
+      `1 pečat za svakih ${formatLoyaltyAmount(settings.moneyPerPoint)} ${settings.currency}.`,
     );
+  }
+  if (settings.endsOn) {
+    lines.push(`Program traje do ${formatLoyaltyDate(settings.endsOn)}`);
   }
   return lines;
 };
 
-export const loyaltyGuestLines = (settings: LoyaltySettings) => {
-  const lines: string[] = [];
-  if (settings.moneyPerPoint != null) {
-    lines.push(
-      `Za svakih ${formatAmount(settings.moneyPerPoint)} ${settings.currency} potrošenih na usluge dobijate 1 poen.`,
-    );
-  }
-  if (settings.pointsGoal != null) {
-    const goal = `${settings.pointsGoal} ${pointsWord(settings.pointsGoal)}`;
-    lines.push(
-      settings.reward
-        ? `Kada skupite ${goal}, dobijate: ${settings.reward.replace(/[.!\s]+$/, "")}.`
-        : `Kada skupite ${goal}, dobijate nagradu.`,
-    );
-  }
-  lines.push(
-    "Poeni se računaju za termine na koje ste došli, a nagradu iskorišćavate u salonu.",
+export const LOYALTY_PHONE_NOTE =
+  "Pečati se pamte po broju telefona. Pri zakazivanju uvek upišite isti broj.";
+
+export const loyaltyPeriodLabel = (
+  settings: Pick<LoyaltySettings, "startsOn" | "endsOn">,
+) => {
+  const from = settings.startsOn
+    ? `Od ${formatLoyaltyDate(settings.startsOn)}`
+    : "Sa svim ranijim terminima";
+  return settings.endsOn
+    ? `${from} do ${formatLoyaltyDate(settings.endsOn)}`
+    : `${from}, dok ga ne isključite`;
+};
+
+/**
+ * Stamps are counted from past appointments every time, so new rules change
+ * what clients already have. A program that was never on (no amount yet) has
+ * nothing to change, and neither has an end that is still ahead.
+ */
+export const loyaltyChangeRecounts = (
+  before: LoyaltySettings,
+  after: LoyaltySettings,
+  today: string,
+) => {
+  if (before.moneyPerPoint == null || !after.enabled) return false;
+  const ended = (endsOn: string) => endsOn !== "" && endsOn < today;
+  return (
+    before.moneyPerPoint !== after.moneyPerPoint ||
+    before.currency !== after.currency ||
+    before.startsOn !== after.startsOn ||
+    (before.endsOn !== after.endsOn &&
+      (ended(before.endsOn) || ended(after.endsOn)))
   );
-  if (settings.endsOn) {
-    lines.push(`Program traje do ${formatFullDate(settings.endsOn)}`);
-  }
-  lines.push(
-    "Vaše osvojene poene možete da vidite preko emaila posle potvrđene rezervacije.",
-  );
-  return lines;
 };
 
 export const loyaltyEmailLines = (loyalty: ClientLoyalty) => {

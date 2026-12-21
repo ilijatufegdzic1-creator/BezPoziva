@@ -16,7 +16,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PendingLink } from "@/components/PendingLink";
 import { contactLinks } from "@/lib/contact-links";
 import { noShowsLabel } from "@/lib/booking-rules";
-import { type ClientLoyalty, pointsWord } from "@/lib/loyalty";
+import { type ClientLoyalty, stampsWord } from "@/lib/loyalty";
 import { CLIENTS_PATH } from "../client-path";
 import { SaveButton } from "@/components/SaveButton";
 import { MAX_CLIENT_NOTE, agoLabel, daysWord, plural } from "../client-text";
@@ -372,7 +372,7 @@ function ClientLoyaltyCard({
   const rewardText = reward.trim().replace(/[.!\s]+$/, "");
   const progress = loyalty.ready
     ? `Nagrada spremna${rewardText ? `: ${rewardText}` : ""}`
-    : `Još ${missing} ${pointsWord(missing)} do nagrade${
+    : `Još ${missing} ${stampsWord(missing)} do nagrade${
         rewardText ? `: ${rewardText}` : ""
       }`;
 
@@ -402,7 +402,7 @@ function ClientLoyaltyCard({
       </div>
       <div
         role="img"
-        aria-label={`Poeni: ${loyalty.points} od ${loyalty.goal}`}
+        aria-label={`Pečati: ${loyalty.points} od ${loyalty.goal}`}
         className="grid gap-1.5"
         // A dot is at most 2rem wide; with many points they share the row.
         style={{
@@ -447,7 +447,7 @@ function ClientLoyaltyCard({
           title="Iskoristiti nagradu?"
           description={`${names.join(", ")}${
             rewardText ? ` · ${rewardText}` : ""
-          }. Sa kartice se skida ${loyalty.goal} ${pointsWord(loyalty.goal)}.`}
+          }. Sa kartice se skida ${loyalty.goal} ${stampsWord(loyalty.goal)}.`}
           confirmLabel="Iskoristi nagradu"
           onConfirm={redeem}
           onCancel={() => setConfirming(false)}

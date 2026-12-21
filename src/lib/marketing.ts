@@ -377,7 +377,7 @@ export const MARKETING_EXTRAS: readonly {
   {
     id: "lojalnost",
     title: "Program lojalnosti",
-    body: "Klijenti skupljaju poene dolascima. Koliko poena treba i šta je nagrada, određujete Vi.",
+    body: "Klijenti skupljaju pečate prema tome koliko potroše. Koliko pečata treba i šta je nagrada, određujete Vi.",
   },
   {
     id: "klijenti",

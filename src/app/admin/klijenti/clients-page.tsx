@@ -346,7 +346,7 @@ function ClientLoyaltyBar({ loyalty }: { loyalty: ClientLoyalty }) {
     <span className="mt-0.5 flex items-center gap-2.5">
       <span
         role="img"
-        aria-label={`Poeni: ${loyalty.points} od ${loyalty.goal}`}
+        aria-label={`Pečati: ${loyalty.points} od ${loyalty.goal}`}
         className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-accent-muted/25"
       >
         <span

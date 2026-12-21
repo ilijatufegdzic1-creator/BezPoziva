@@ -9,11 +9,8 @@ import {
   promoPriceFor,
   selectedUslugaLabel,
 } from "@/lib/booking";
-import {
-  LOYALTY_DEFAULT_TITLE,
-  type LoyaltySettings,
-  loyaltyGuestLines,
-} from "@/lib/loyalty";
+import type { LoyaltySettings } from "@/lib/loyalty";
+import { LoyaltyCard } from "@/components/LoyaltyCard";
 import { SalonContactInfo } from "@/components/SalonContactInfo";
 import { ServicePrice } from "@/components/ServicePrice";
 
@@ -68,22 +65,10 @@ export function ServiceStep({
     <>
       <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto pb-3">
         {loyalty ? (
-          <section className="rounded-3xl border border-accent-muted/30 bg-surface p-5">
-            <h3 className="text-base font-semibold">
-              {loyalty.title || LOYALTY_DEFAULT_TITLE}
-            </h3>
-            {loyalty.text ? (
-              <p className="mt-2 text-sm whitespace-pre-wrap text-muted">
-                {loyalty.text}
-              </p>
-            ) : (
-              <div className="mt-2 space-y-1 text-sm text-muted">
-                {loyaltyGuestLines(loyalty).map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            )}
-          </section>
+          <LoyaltyCard
+            settings={loyalty}
+            className="rounded-3xl border border-accent-muted/30 bg-surface p-5"
+          />
         ) : null}
         {hasPromo ? (
           <section className="overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface">

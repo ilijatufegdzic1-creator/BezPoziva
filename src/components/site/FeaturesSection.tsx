@@ -167,7 +167,7 @@ const EXTRA_VISUALS: Partial<Record<MarketingExtraId, ReactNode>> = {
             </span>
           ))}
         </div>
-        <p className="mt-3 text-base font-semibold">3 od 5 poena</p>
+        <p className="mt-3 text-base font-semibold">3 od 5 pečata</p>
         <p className="text-sm text-muted">Nagrada: besplatan manikir</p>
       </div>
     </div>

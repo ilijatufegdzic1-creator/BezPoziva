@@ -468,7 +468,7 @@ export const saveLoyaltySettings = async (input: {
       ? input.moneyPerPoint
       : null;
   if (rate != null && rate <= 0) {
-    return { ok: false as const, error: "Iznos za 1 poen mora biti veći od 0." };
+    return { ok: false as const, error: "Iznos za 1 pečat mora biti veći od 0." };
   }
   const goal = input.pointsGoal;
   if (
@@ -477,7 +477,7 @@ export const saveLoyaltySettings = async (input: {
   ) {
     return {
       ok: false as const,
-      error: `Broj poena do nagrade mora biti od 1 do ${LOYALTY_MAX_GOAL}.`,
+      error: `Broj pečata do nagrade mora biti od 1 do ${LOYALTY_MAX_GOAL}.`,
     };
   }
   const reward = input.reward.trim().slice(0, LOYALTY_MAX_REWARD);
@@ -485,10 +485,10 @@ export const saveLoyaltySettings = async (input: {
   const text = input.text.trim().slice(0, LOYALTY_MAX_TEXT);
   if (input.enabled) {
     if (rate == null) {
-      return { ok: false as const, error: "Unesite iznos za 1 poen." };
+      return { ok: false as const, error: "Unesite iznos za 1 pečat." };
     }
     if (goal == null) {
-      return { ok: false as const, error: "Unesite broj poena do nagrade." };
+      return { ok: false as const, error: "Unesite broj pečata do nagrade." };
     }
     if (!reward) return { ok: false as const, error: "Unesite nagradu." };
   }
@@ -527,7 +527,7 @@ export const redeemLoyaltyReward = async (phone: string) => {
   });
   if (error) return { ok: false as const, error: error.message };
   if (data !== true) {
-    return { ok: false as const, error: "Klijent još nema dovoljno poena." };
+    return { ok: false as const, error: "Klijent još nema dovoljno pečata." };
   }
   const loyalty = await fetchClientLoyalty(supabase, workspaceId, [phoneKey]);
   return { ok: true as const, loyalty: loyalty.get(phoneKey) ?? null };
