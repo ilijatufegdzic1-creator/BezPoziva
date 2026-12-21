@@ -105,19 +105,12 @@ const CHIP_OFF =
 
 const TAB_ON = "text-foreground";
 const TAB_OFF = "text-muted hover:text-foreground";
-// With several employees and no pick yet: the list in a narrow day pane, the
-// grid in a wide one. The tabs follow the same container query as the views.
-const TAB_LIST_AUTO =
-  "text-foreground @xl/day:text-muted @xl/day:hover:text-foreground";
-const TAB_GRID_AUTO =
-  "text-muted hover:text-foreground @xl/day:text-foreground";
 // The marker behind the picked tab: over "Lista", or one column to the right
 // over "Raspored". It slides when the pick changes.
 const TAB_MARKER =
   "pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-accent-muted/25 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 const MARKER_LIST = "translate-x-0";
 const MARKER_GRID = "translate-x-full";
-const MARKER_AUTO = "translate-x-0 @xl/day:translate-x-full";
 
 export function AdminReservationsCalendar({
   appointments,
@@ -270,9 +263,15 @@ export function AdminReservationsCalendar({
   };
 
   const multi = (grid?.columns.length ?? 0) > 1;
-  const responsive = viewMode === "auto" && multi;
-  const showList = viewMode !== "grid";
-  const showGrid = viewMode === "grid" || responsive;
+  // No pick yet: one employee opens on "Lista", several on "Raspored".
+  const resolvedView =
+    viewMode !== "auto"
+      ? viewMode
+      : employees.length > 1 && !focusEmployeeId
+        ? "grid"
+        : "list";
+  const showList = resolvedView === "list";
+  const showGrid = resolvedView === "grid";
 
   const summaryText = closed
     ? "Salon ne radi ovaj dan"
@@ -372,19 +371,15 @@ export function AdminReservationsCalendar({
                 <span
                   aria-hidden
                   className={`${TAB_MARKER} ${
-                    responsive
-                      ? MARKER_AUTO
-                      : showGrid
-                        ? MARKER_GRID
-                        : MARKER_LIST
+                    showGrid ? MARKER_GRID : MARKER_LIST
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  aria-pressed={responsive ? undefined : showList}
+                  aria-pressed={showList}
                   className={`relative rounded-md px-3 py-1 transition ${
-                    responsive ? TAB_LIST_AUTO : showList ? TAB_ON : TAB_OFF
+                    showList ? TAB_ON : TAB_OFF
                   }`}
                 >
                   Lista
@@ -392,9 +387,9 @@ export function AdminReservationsCalendar({
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
-                  aria-pressed={responsive ? undefined : showGrid}
+                  aria-pressed={showGrid}
                   className={`relative rounded-md px-3 py-1 transition ${
-                    responsive ? TAB_GRID_AUTO : showGrid ? TAB_ON : TAB_OFF
+                    showGrid ? TAB_ON : TAB_OFF
                   }`}
                 >
                   Raspored
@@ -446,7 +441,7 @@ export function AdminReservationsCalendar({
             {grid ? (
               <>
                 {showList ? (
-                  <div className={responsive ? "@xl/day:hidden" : undefined}>
+                  <div>
                     <AdminDayAgenda
                       dateKey={selectedDate}
                       grid={grid}
@@ -459,7 +454,7 @@ export function AdminReservationsCalendar({
                   </div>
                 ) : null}
                 {showGrid ? (
-                  <div className={responsive ? "hidden @xl/day:block" : undefined}>
+                  <div>
                     <AdminDayGrid
                       dateKey={selectedDate}
                       grid={grid}
