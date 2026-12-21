@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -119,7 +120,7 @@ function CancelIcon() {
 
 /** A frame strong enough to tell one reservation from the next. */
 const cardClass =
-  "overflow-hidden rounded-xl border border-accent-muted/50 bg-surface text-sm shadow-sm";
+  "overflow-hidden rounded-xl border-2 border-accent-muted/50 bg-surface text-sm shadow-sm";
 
 /** "Danas" and "Sutra" by name, every other day by its date. */
 const dayHeading = (dateKey: string) => {
@@ -128,6 +129,40 @@ const dayHeading = (dateKey: string) => {
   if (dateKey === today) return { lead: "Danas", rest: full };
   if (dateKey === addCalendarDays(today, 1)) return { lead: "Sutra", rest: full };
   return { lead: full.charAt(0).toUpperCase() + full.slice(1), rest: "" };
+};
+
+const TICK_MS = 30_000;
+const subscribeToClock = (onTick: () => void) => {
+  const timer = window.setInterval(onTick, TICK_MS);
+  return () => window.clearInterval(timer);
+};
+const clockNow = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
+/** The server has no "now" to agree on with the browser. */
+const noClock = () => null;
+
+/** "45 min", "1 h", "1 h 30 min". */
+const durationLabel = (item: Appointment) => {
+  const minutes = Math.round(
+    (new Date(item.endTime).getTime() - new Date(item.startTime).getTime()) /
+      60_000,
+  );
+  if (!Number.isFinite(minutes) || minutes <= 0) return "";
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
+};
+
+/** How long ago the client sent it: "upravo sada", "pre 12 min", "pre 3 dana". */
+const sentAgoLabel = (createdAt: string | undefined, nowMs: number) => {
+  const at = createdAt ? new Date(createdAt).getTime() : Number.NaN;
+  if (Number.isNaN(at)) return "";
+  const minutes = Math.floor((nowMs - at) / 60_000);
+  if (minutes < 1) return "upravo sada";
+  if (minutes < 60) return `pre ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `pre ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `pre ${days} ${days % 10 === 1 && days % 100 !== 11 ? "dan" : "dana"}`;
 };
 
 const badgeClass =
@@ -203,6 +238,7 @@ function CardDetails({
   staff?: string;
   action?: ReactNode;
 }) {
+  const duration = durationLabel(item);
   return (
     <div className="mt-3 flex items-center gap-3 rounded-lg bg-accent-tint p-3">
       <ul className="grid min-w-0 flex-1 gap-1.5">
@@ -211,8 +247,13 @@ function CardDetails({
             <circle cx="12" cy="12" r="8.5" />
             <path d="M12 7.5V12l3 2" />
           </RowIcon>
-          {formatTime(new Date(item.startTime))} –{" "}
-          {formatTime(new Date(item.endTime))}
+          <span className="min-w-0">
+            {formatTime(new Date(item.startTime))} –{" "}
+            {formatTime(new Date(item.endTime))}
+            {duration ? (
+              <span className="font-normal text-muted"> · {duration}</span>
+            ) : null}
+          </span>
         </li>
         <li className="flex gap-2">
           <RowIcon>
@@ -227,7 +268,7 @@ function CardDetails({
               <circle cx="12" cy="8" r="3.5" />
               <path d="M5 20a7 7 0 0 1 14 0" />
             </RowIcon>
-            <span className="min-w-0">Kod: {staff}</span>
+            <span className="min-w-0">{staff}</span>
           </li>
         ) : null}
         {item.note ? (
@@ -306,6 +347,7 @@ export function PendingReservationsPage({
 
   const loadSeq = useRef(0);
   const router = useRouter();
+  const nowMs = useSyncExternalStore(subscribeToClock, clockNow, noClock);
 
   useEffect(
     () => onIdle(() => void loadRescheduleModal().catch(() => {})),
@@ -609,6 +651,12 @@ export function PendingReservationsPage({
                 !previous ||
                 toDateKey(new Date(previous.startTime)) !== dateKey;
               const heading = dayHeading(dateKey);
+              // A change the client asked for has no time of its own: the
+              // reservation's would say when it was first made.
+              const sentAgo =
+                nowMs === null || item.clientRescheduleRequested
+                  ? ""
+                  : sentAgoLabel(item.createdAt, nowMs);
               const offering = offeringByAppointment.get(item.id) ?? [];
               const selectedStaff = item.staffId ?? staffChoice[item.id] ?? "";
               const showStaffChoice = employees.length > 1;
@@ -656,6 +704,11 @@ export function PendingReservationsPage({
                           </button>
                         }
                       />
+                      {sentAgo ? (
+                        <p className="mt-2 text-xs text-muted">
+                          Poslato {sentAgo}
+                        </p>
+                      ) : null}
 
                       {showStaffChoice && !item.staffId ? (
                         <label className="mt-3 grid gap-1 text-xs text-muted">

@@ -79,6 +79,8 @@ export type Appointment = {
   note: string;
   status: AppointmentStatus;
   clientRescheduleRequested?: boolean;
+  /** When the reservation was made. */
+  createdAt?: string;
 };
 
 export type BusyInterval = {

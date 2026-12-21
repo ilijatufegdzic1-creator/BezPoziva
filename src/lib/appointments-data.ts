@@ -9,7 +9,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 export const APPOINTMENT_COLUMNS =
-  "id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token";
+  "id, client_name, phone, email, service_id, staff_id, start_time, end_time, note, status, client_reschedule_requested, manage_token, created_at";
 
 export const mapAppointment = (item: {
   id: string;
@@ -23,6 +23,7 @@ export const mapAppointment = (item: {
   note: string | null;
   status: string;
   client_reschedule_requested?: boolean | null;
+  created_at?: string | null;
 }): Appointment => ({
   id: item.id,
   clientName: item.client_name,
@@ -36,6 +37,7 @@ export const mapAppointment = (item: {
   note: item.note ?? "",
   status: item.status as AppointmentStatus,
   clientRescheduleRequested: Boolean(item.client_reschedule_requested),
+  createdAt: item.created_at ?? undefined,
 });
 
 /** APPOINTMENT_COLUMNS plus linked services, fetched in the same request. */
