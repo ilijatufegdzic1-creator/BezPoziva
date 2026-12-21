@@ -3,6 +3,7 @@ import "server-only";
 import {
   type Appointment,
   type BusinessHours,
+  type TimeOff,
   addCalendarDays,
   todayInSalon,
   toDateTime,
@@ -165,6 +166,13 @@ export const loadStaffHome = async (scope: StaffScope) => {
   for (const [id, hours] of Object.entries(schedule.hoursByEmployee)) {
     if (id === employeeId || permissions.teamHours) hoursByEmployee[id] = hours;
   }
+  // Colleagues' time off goes with their hours: shown only when those are.
+  const timeOffByEmployee: Record<string, TimeOff[]> = {};
+  for (const [id, timeOff] of Object.entries(schedule.timeOffByEmployee ?? {})) {
+    if (id === employeeId || permissions.teamHours) {
+      timeOffByEmployee[id] = timeOff;
+    }
+  }
 
   return {
     salonName: appearance.salonName.trim() || "Salon",
@@ -186,7 +194,7 @@ export const loadStaffHome = async (scope: StaffScope) => {
           .map((item) => ({ id: item.id, name: item.name }))
       : [],
     teamBlocks: colleagueBlocks(all, employeeId, permissions.teamCalendar),
-    schedule: { ...schedule, hoursByEmployee },
+    schedule: { ...schedule, hoursByEmployee, timeOffByEmployee },
     month,
     reviews:
       reviews && (reviews.enabled || reviews.count > 0)

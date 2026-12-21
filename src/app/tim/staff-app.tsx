@@ -31,11 +31,13 @@ import {
 } from "@/lib/booking";
 import { formatRating } from "@/lib/booking-rules";
 import {
+  awayOn,
   buildDayGrid,
   minutesToTime,
   termsLabel,
   timeToMinutes,
 } from "@/lib/day-grid";
+import { timeOffLabel } from "@/lib/time-off";
 // Types only: the module itself stays on the server.
 import type { StaffHome } from "@/lib/staff/data";
 import { seesTeam } from "@/lib/staff-access";
@@ -244,6 +246,7 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
             {dayHeader}
             <p className="text-center text-sm text-muted">
               {employee.name} ·{" "}
+              {awayOn(home.schedule, employee.id, date) ? "odmor · " : ""}
               {dayAppointments.length === 0
                 ? "nema termina"
                 : termsLabel(dayAppointments.length)}
@@ -312,7 +315,9 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
               />
             ) : (
               <p className="text-center text-sm text-muted">
-                Ovog dana ne radite i nema upisanih termina.
+                {awayOn(home.schedule, employee.id, date)
+                  ? "Ovog dana ste na odmoru i nema upisanih termina."
+                  : "Ovog dana ne radite i nema upisanih termina."}
               </p>
             )}
 
@@ -584,7 +589,8 @@ function WeekTab({
           ).length;
           const day = hours.find((item) => item.day === weekdayInSalon(dateKey));
           const closed = home.schedule.closedDays.includes(dateKey);
-          const working = Boolean(day?.enabled) && !closed;
+          const away = awayOn(home.schedule, home.employee.id, dateKey);
+          const working = Boolean(day?.enabled) && !closed && !away;
           return (
             <li key={dateKey}>
               <button
@@ -611,9 +617,11 @@ function WeekTab({
                   <span className="block text-xs text-muted">
                     {closed
                       ? "Salon ne radi"
-                      : working && day
-                        ? `${day.start}–${day.end}`
-                        : "Ne radite"}
+                      : away
+                        ? "Odmor"
+                        : working && day
+                          ? `${day.start}–${day.end}`
+                          : "Ne radite"}
                   </span>
                 </span>
                 <span aria-hidden className="text-muted">
@@ -653,9 +661,11 @@ function TeamTab({ home, date }: { home: StaffHome; date: string }) {
                 <span className="text-sm text-muted">
                   {closed
                     ? "Salon ne radi"
-                    : day?.enabled
-                      ? `${day.start}–${day.end}`
-                      : "Ne radi"}
+                    : awayOn(home.schedule, person.id, date)
+                      ? "Na odmoru"
+                      : day?.enabled
+                        ? `${day.start}–${day.end}`
+                        : "Ne radi"}
                 </span>
               ) : null}
             </div>
@@ -709,6 +719,9 @@ function MeTab({
   const { permissions, month, reviews } = home;
   const [editing, setEditing] = useState(false);
   const ownHours = home.schedule.hoursByEmployee[home.employee.id] ?? [];
+  const ownTimeOff = (
+    home.schedule.timeOffByEmployee?.[home.employee.id] ?? []
+  ).filter((item) => item.end >= home.today);
   const saved = useSavedHours(ownHours, async (hours) => {
     const result = await staffSaveHours(hours);
     if (result.ok) onSaved();
@@ -836,6 +849,26 @@ function MeTab({
           </>
         )}
       </div>
+
+      {ownTimeOff.length > 0 ? (
+        <div className={cardClass}>
+          <h2 className="mb-2 font-semibold">Moj odmor</h2>
+          <ul className="grid gap-1 text-sm">
+            {ownTimeOff.map((item) => (
+              <li key={`${item.start}-${item.end}`}>
+                {timeOffLabel(item, home.today)}
+                {item.start <= home.today ? (
+                  <span className="text-xs text-accent-text"> · u toku</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">
+            Tih dana klijenti ne mogu da zakažu kod Vas. Odmor upisuje vlasnik
+            salona.
+          </p>
+        </div>
+      ) : null}
 
       <button
         type="button"
