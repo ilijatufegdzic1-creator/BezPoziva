@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   refreshStaffHome,
   staffCancel,
@@ -43,9 +43,12 @@ import {
 import { timeOffLabel } from "@/lib/time-off";
 // Types only: the module itself stays on the server.
 import type { StaffHome } from "@/lib/staff/data";
-import { seesTeam } from "@/lib/staff-access";
+import { STAFF_DAYS_BACK, seesTeam } from "@/lib/staff-access";
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
+
+/** How many more days one step past the loaded ones brings. */
+const EARLIER_DAYS = 14;
 
 type Tab = "day" | "week" | "team" | "me";
 
@@ -79,6 +82,13 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
   const [adding, setAdding] = useState<{ start: number | null } | null>(null);
   const [notice, setNotice] = useState("");
   const [signedOut, setSignedOut] = useState(false);
+  const [earlierFailed, setEarlierFailed] = useState(false);
+  // The first day asked for so far; every refresh keeps what was opened.
+  const from = useRef(initial.from);
+  // The first day that has actually arrived.
+  const held = useRef(initial.from);
+  // Only the answer to the newest request may replace the page.
+  const latest = useRef(0);
 
   const { permissions, employee, services, appointments } = home;
   const today = now.dateKey;
@@ -86,10 +96,19 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
   const showTeam = seesTeam(permissions) && home.team.length > 0;
 
   const refresh = useCallback(async () => {
-    const result = await refreshStaffHome();
-    if (result.ok) setHome(result.home);
+    const request = ++latest.current;
+    const result = await refreshStaffHome(from.current).catch(() => null);
+    if (request !== latest.current) return;
+    if (result?.ok) {
+      held.current = result.home.from;
+      setHome(result.home);
+      return;
+    }
+    // Earlier days that did not arrive can be asked for again.
+    from.current = held.current;
+    setEarlierFailed(true);
     // The owner may have taken the link away since the page was opened.
-    else if (result.error.startsWith("Link više ne važi")) setSignedOut(true);
+    if (result?.error.startsWith("Link više ne važi")) setSignedOut(true);
   }, []);
 
   // A phone keeps the page open for hours; catch up when it comes back.
@@ -100,6 +119,20 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
+
+  const oldest = addCalendarDays(today, -STAFF_DAYS_BACK);
+  const loaded = date >= home.from;
+
+  /** Opens a day, and reads earlier ones a little before they are needed. */
+  const goTo = (dateKey: string) => {
+    setDate(dateKey);
+    const needed = addCalendarDays(dateKey, -2);
+    if (needed >= from.current || from.current <= oldest) return;
+    const wanted = addCalendarDays(dateKey, -EARLIER_DAYS);
+    from.current = wanted < oldest ? oldest : wanted;
+    setEarlierFailed(false);
+    void refresh();
+  };
 
   const self = useMemo(
     () => [{ id: employee.id, name: employee.name }],
@@ -198,8 +231,8 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
       <button
         type="button"
         aria-label="Prethodni dan"
-        disabled={date <= addCalendarDays(today, -1)}
-        onClick={() => setDate(addCalendarDays(date, -1))}
+        disabled={date <= oldest}
+        onClick={() => goTo(addCalendarDays(date, -1))}
         className="grid size-10 place-items-center rounded-full border border-accent-muted/30 text-lg disabled:opacity-30"
       >
         ‹
@@ -229,6 +262,26 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
     </div>
   );
 
+  // Shown in place of a past day until its appointments arrive.
+  const waiting = (
+    <div role="status" className="grid justify-items-center gap-3 text-sm text-muted">
+      {earlierFailed ? (
+        <>
+          <p>Stari termini nisu učitani.</p>
+          <button
+            type="button"
+            className={quietButton}
+            onClick={() => goTo(date)}
+          >
+            Pokušaj ponovo
+          </button>
+        </>
+      ) : (
+        <p>Učitavanje termina…</p>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col text-foreground">
       <main className="flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
@@ -251,9 +304,11 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
             <p className="text-center text-sm text-muted">
               {employee.name} ·{" "}
               {awayOn(home.schedule, employee.id, date) ? "odmor · " : ""}
-              {dayAppointments.length === 0
-                ? "nema termina"
-                : termsLabel(dayAppointments.length)}
+              {!loaded
+                ? "…"
+                : dayAppointments.length === 0
+                  ? "nema termina"
+                  : termsLabel(dayAppointments.length)}
             </p>
 
             {upNext ? (
@@ -303,7 +358,9 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
               </div>
             ) : null}
 
-            {grid ? (
+            {!loaded ? (
+              waiting
+            ) : grid ? (
               <AdminDayAgenda
                 dateKey={date}
                 grid={grid}
@@ -351,7 +408,7 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
         {tab === "team" && showTeam ? (
           <section className="mt-3 grid gap-4">
             {dayHeader}
-            <TeamTab home={home} date={date} />
+            {loaded ? <TeamTab home={home} date={date} /> : waiting}
           </section>
         ) : null}
 

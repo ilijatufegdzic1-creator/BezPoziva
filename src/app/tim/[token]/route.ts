@@ -1,4 +1,3 @@
-import { NextResponse, type NextRequest } from "next/server";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { openStaffLink } from "@/lib/staff-session";
 
@@ -9,13 +8,10 @@ export const dynamic = "force-dynamic";
  * the link itself does not stay in the address bar or the history.
  */
 export async function GET(
-  request: NextRequest,
+  _request: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
-  const target = request.nextUrl.clone();
-  target.pathname = "/tim";
-  target.search = "";
 
   let opened = false;
   try {
@@ -25,10 +21,15 @@ export async function GET(
   } catch (error) {
     console.error("[tim] link", error);
   }
-  if (!opened) target.searchParams.set("link", "nevazeci");
 
-  const response = NextResponse.redirect(target, 303);
-  response.headers.set("Referrer-Policy", "no-referrer");
-  response.headers.set("Cache-Control", "no-store");
-  return response;
+  // Without a host, so the browser stays on the salon's own address: in
+  // development the request's URL says localhost whichever salon was opened.
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: opened ? "/tim" : "/tim?link=nevazeci",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+    },
+  });
 }

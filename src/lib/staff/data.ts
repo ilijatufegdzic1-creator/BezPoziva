@@ -5,6 +5,7 @@ import {
   type BusinessHours,
   type TimeOff,
   addCalendarDays,
+  normalizeDateKey,
   todayInSalon,
   toDateTime,
 } from "@/lib/booking";
@@ -21,6 +22,7 @@ import { clientPhoneKey } from "@/lib/booking-rules";
 import { readEmployeeReviews } from "@/lib/employee-reviews";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import {
+  STAFF_DAYS_BACK,
   colleagueBlocks,
   ownAppointmentForStaff,
   seesTeam,
@@ -28,8 +30,14 @@ import {
 import type { StaffScope } from "@/lib/staff/scope";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 
-/** How far ahead the page holds appointments; yesterday is kept for no-shows. */
+/**
+ * How far ahead the page holds appointments. It starts with yesterday, kept
+ * for no-shows; earlier days are read once the employee goes back to them.
+ */
 const DAYS_AHEAD = 60;
+
+/** The keys travel in the address of the request, which has its limits. */
+const NOTE_KEYS_PER_READ = 300;
 
 const asNumber = (value: unknown) => {
   const number = Number(value);
@@ -93,20 +101,30 @@ const readClientNotes = async (scope: StaffScope, own: Appointment[]) => {
       .map((item) => [item.id, clientPhoneKey(item.phone)] as const)
       .filter(([, key]) => key),
   );
-  const keys = [...new Set(keyOf.values())].slice(0, 500);
-  if (keys.length === 0) return {};
-  const { data, error } = await scope.supabase
-    .from("client_notes")
-    .select("phone_key, note")
-    .eq("workspace_id", scope.workspaceId)
-    .in("phone_key", keys);
-  if (error) {
-    console.error("[tim] notes", error.message);
-    return {};
-  }
+  const keys = [...new Set(keyOf.values())];
+  const chunks = Array.from(
+    { length: Math.ceil(keys.length / NOTE_KEYS_PER_READ) },
+    (_, index) =>
+      keys.slice(index * NOTE_KEYS_PER_READ, (index + 1) * NOTE_KEYS_PER_READ),
+  );
+  const reads = await Promise.all(
+    chunks.map((chunk) =>
+      scope.supabase
+        .from("client_notes")
+        .select("phone_key, note")
+        .eq("workspace_id", scope.workspaceId)
+        .in("phone_key", chunk),
+    ),
+  );
   const noteOf = new Map(keys.map((key) => [key, ""]));
-  for (const row of data ?? []) {
-    noteOf.set(row.phone_key as string, String(row.note ?? "").trim());
+  for (const { data, error } of reads) {
+    if (error) {
+      console.error("[tim] notes", error.message);
+      return {};
+    }
+    for (const row of data ?? []) {
+      noteOf.set(row.phone_key as string, String(row.note ?? "").trim());
+    }
   }
   const result: Record<string, string> = {};
   for (const [id, key] of keyOf) {
@@ -118,12 +136,18 @@ const readClientNotes = async (scope: StaffScope, own: Appointment[]) => {
 
 /**
  * Everything the employee's page shows, already cut down to what the salon
- * allows: nothing the page may not show leaves the server.
+ * allows: nothing the page may not show leaves the server. `earlier` is the
+ * first day to hold when the employee has gone further back than yesterday.
  */
-export const loadStaffHome = async (scope: StaffScope) => {
+export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
   const { supabase, workspaceId, employeeId, permissions } = scope;
   const today = todayInSalon();
-  const fromIso = toDateTime(addCalendarDays(today, -1), "00:00").toISOString();
+  const yesterday = addCalendarDays(today, -1);
+  const asked = normalizeDateKey(earlier);
+  const oldest = addCalendarDays(today, -STAFF_DAYS_BACK);
+  const from =
+    !asked || asked > yesterday ? yesterday : asked < oldest ? oldest : asked;
+  const fromIso = toDateTime(from, "00:00").toISOString();
   const toIso = toDateTime(
     addCalendarDays(today, DAYS_AHEAD),
     "00:00",
@@ -139,7 +163,7 @@ export const loadStaffHome = async (scope: StaffScope) => {
         .from("employee_services")
         .select("service_id")
         .eq("employee_id", employeeId),
-      fetchAllPages((from, to) => {
+      fetchAllPages((first, last) => {
         let query = supabase
           .from("appointments")
           .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
@@ -151,7 +175,7 @@ export const loadStaffHome = async (scope: StaffScope) => {
           .order("id");
         // Colleagues' rows are read only when the salon shows them at all.
         if (!wholeTeam) query = query.eq("staff_id", employeeId);
-        return query.range(from, to);
+        return query.range(first, last);
       }),
       fetchSiteAppearanceByWorkspace(workspaceId),
       readMonth(scope, today),
@@ -183,6 +207,8 @@ export const loadStaffHome = async (scope: StaffScope) => {
     employee: { id: employeeId, name: scope.employeeName },
     permissions,
     today,
+    /** The first day whose appointments are here. */
+    from,
     services,
     ownServiceIds: (links.data ?? []).map((item) => item.service_id as string),
     appointments: ownRaw.map((item) =>

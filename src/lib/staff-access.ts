@@ -92,6 +92,9 @@ export const STAFF_PRESET_OPTIONS: Array<{
   },
 ];
 
+/** How far back an employee can go through their days. */
+export const STAFF_DAYS_BACK = 365;
+
 /** What a salon has until its owner chooses otherwise. */
 export const STAFF_PERMISSIONS_DEFAULT = STAFF_PRESETS.team;
 

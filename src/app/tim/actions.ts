@@ -74,11 +74,14 @@ const ownAppointment = async (scope: StaffScope, id: string) => {
     : null;
 };
 
-/** Fresh data for the page, after a change or when it comes back to front. */
-export const refreshStaffHome = async () =>
+/**
+ * Fresh data for the page, after a change, when it comes back to front, or
+ * when the employee goes back to days before `from`.
+ */
+export const refreshStaffHome = async (from?: string) =>
   withStaff(null, async (scope) => ({
     ok: true as const,
-    home: await loadStaffHome(scope),
+    home: await loadStaffHome(scope, from),
   }));
 
 export const staffMarkNoShow = async (appointmentId: string) =>
