@@ -191,6 +191,7 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
     ...(showTeam ? [{ id: "team" as const, label: "Tim" }] : []),
     { id: "me", label: "Ja" },
   ];
+  const markerIndex = tabs.findIndex((item) => item.id === tab);
 
   const dayHeader = (
     <div className="flex items-center justify-between gap-2">
@@ -371,9 +372,22 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-accent-muted/20 bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-sm"
       >
         <div
-          className="mx-auto grid max-w-lg"
+          className="relative mx-auto grid max-w-lg gap-1 px-2 py-1.5"
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
         >
+          {/* The same marker as in the admin's bar: it slides to the open tab.
+              One column wide, and each step is a column plus the gap. */}
+          {markerIndex >= 0 ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-1.5 left-2 rounded-xl bg-accent-muted/20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                // The bar minus its side padding and the gaps between columns.
+                width: `calc((100% - 1rem - ${tabs.length - 1} * 0.25rem) / ${tabs.length})`,
+                transform: `translateX(calc(${markerIndex} * (100% + 0.25rem)))`,
+              }}
+            />
+          ) : null}
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -383,9 +397,9 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
                 setTab(item.id);
                 setNotice("");
               }}
-              className={`py-4 text-sm transition ${
+              className={`press relative rounded-xl px-1 py-3 text-sm transition ${
                 tab === item.id
-                  ? "font-semibold text-accent-text"
+                  ? "text-foreground"
                   : "text-muted hover:text-foreground"
               }`}
             >
