@@ -203,7 +203,7 @@ function CardHead({
   return (
     <div className="flex items-start gap-3">
       <DateTile dateKey={toDateKey(new Date(item.startTime))} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 leading-snug">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-base font-medium leading-snug">{item.clientName}</p>
           {badge ? <span className={badgeClass}>{badge}</span> : null}
@@ -240,8 +240,8 @@ function CardDetails({
 }) {
   const duration = durationLabel(item);
   return (
-    <div className="mt-3 flex items-center gap-3 rounded-lg bg-accent-tint p-3">
-      <ul className="grid min-w-0 flex-1 gap-1.5">
+    <div className="mt-2 flex items-center gap-3 rounded-lg bg-accent-tint px-3 py-2">
+      <ul className="grid min-w-0 flex-1 gap-0.5">
         <li className="flex gap-2 font-medium">
           <RowIcon>
             <circle cx="12" cy="12" r="8.5" />
@@ -585,13 +585,13 @@ export function PendingReservationsPage({
                     key={item.id}
                     className={cardClass}
                   >
-                    <div className="p-4">
+                    <div className="px-4 pt-3 pb-4">
                       <CardHead item={item} badge="Potvrđeno" />
                       <CardDetails
                         item={item}
                         service={appointmentServiceLabel(services, item)}
                       />
-                      <label className="mt-3 grid gap-1 text-xs text-muted">
+                      <label className="mt-2 grid gap-1 text-xs text-muted">
                         Zaposleni
                         <select
                           value={staffChoice[item.id] ?? ""}
@@ -678,7 +678,7 @@ export function PendingReservationsPage({
                     </h2>
                   ) : null}
                   <article className={cardClass}>
-                    <div className="p-4">
+                    <div className="px-4 pt-3 pb-4">
                       <CardHead
                         item={item}
                         badge={item.clientRescheduleRequested ? "Promena" : undefined}
@@ -697,7 +697,7 @@ export function PendingReservationsPage({
                             type="button"
                             onClick={() => setRescheduleId(item.id)}
                             aria-label={`Pomeri: ${item.clientName}`}
-                            className="press flex shrink-0 flex-col items-center gap-1 rounded-lg border border-accent-muted/40 bg-surface px-3 py-2 text-xs text-foreground transition hover:bg-accent-muted/20"
+                            className="press flex shrink-0 flex-col items-center gap-1 rounded-lg border border-accent-muted/40 bg-surface px-3 py-1.5 text-xs text-foreground transition hover:bg-accent-muted/20"
                           >
                             <RescheduleIcon />
                             Pomeri
@@ -705,13 +705,13 @@ export function PendingReservationsPage({
                         }
                       />
                       {sentAgo ? (
-                        <p className="mt-2 text-xs text-muted">
+                        <p className="mt-1.5 text-xs text-muted">
                           Poslato {sentAgo}
                         </p>
                       ) : null}
 
                       {showStaffChoice && !item.staffId ? (
-                        <label className="mt-3 grid gap-1 text-xs text-muted">
+                        <label className="mt-2 grid gap-1 text-xs text-muted">
                           Zaposleni
                           <select
                             value={staffChoice[item.id] ?? ""}
