@@ -71,7 +71,14 @@ const dayOf = (appointment: { startTime: string }) =>
  * colleagues (when the salon shows them) and their own details. What can be
  * seen and done here is decided by the salon and checked again on the server.
  */
-export function StaffApp({ initial }: { initial: StaffHome }) {
+export function StaffApp({
+  initial,
+  preview = false,
+}: {
+  initial: StaffHome;
+  /** The admin is looking at the page; nobody is signed in to sign out. */
+  preview?: boolean;
+}) {
   const now = useSalonNow();
   const [home, setHome] = useState(initial);
   const [tab, setTab] = useState<Tab>("day");
@@ -416,10 +423,14 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
           <MeTab
             home={home}
             onSaved={() => void refresh()}
-            onSignOut={async () => {
-              await staffSignOut();
-              setSignedOut(true);
-            }}
+            onSignOut={
+              preview
+                ? undefined
+                : async () => {
+                    await staffSignOut();
+                    setSignedOut(true);
+                  }
+            }
           />
         ) : null}
       </main>
@@ -797,7 +808,7 @@ function MeTab({
 }: {
   home: StaffHome;
   onSaved: () => void;
-  onSignOut: () => Promise<void>;
+  onSignOut?: () => Promise<void>;
 }) {
   const { permissions, month, reviews } = home;
   const [editing, setEditing] = useState(false);
@@ -953,13 +964,15 @@ function MeTab({
         </div>
       ) : null}
 
-      <button
-        type="button"
-        className={`${quietButton} justify-self-start`}
-        onClick={() => void onSignOut()}
-      >
-        Odjavi se sa ovog telefona
-      </button>
+      {onSignOut ? (
+        <button
+          type="button"
+          className={`${quietButton} justify-self-start`}
+          onClick={() => void onSignOut()}
+        >
+          Odjavi se sa ovog telefona
+        </button>
+      ) : null}
     </section>
   );
 }

@@ -4,10 +4,12 @@ import { preloadSalonFonts } from "@/app/site-fonts";
 import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { fontCssVars } from "@/lib/fonts";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
+import { getEmployees } from "@/lib/admin/catalog";
 import { loadStaffHome } from "@/lib/staff/data";
 import { type StaffScope, staffScope } from "@/lib/staff/scope";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { themeCssVars } from "@/lib/theme";
+import { PreviewBar } from "./preview-bar";
 import { StaffApp } from "./staff-app";
 
 export const metadata: Metadata = {
@@ -32,7 +34,7 @@ const loadPage = cache(async () => {
     // No link, or one the owner took away.
   }
   const workspaceId = scope?.workspaceId ?? (await getSiteWorkspace()).id;
-  const [appearance, home] = await Promise.all([
+  const [appearance, home, team] = await Promise.all([
     fetchSiteAppearanceByWorkspace(workspaceId),
     scope
       ? loadStaffHome(scope).catch((error: unknown) => {
@@ -40,8 +42,16 @@ const loadPage = cache(async () => {
           return null;
         })
       : null,
+    scope?.preview ? getEmployees(workspaceId) : null,
   ]);
-  return { appearance, home, signedIn: Boolean(scope) };
+  return {
+    appearance,
+    home,
+    signedIn: Boolean(scope),
+    /** Set while the admin is looking at the page as one of these. */
+    preview:
+      scope && team ? { employeeId: scope.employeeId, employees: team } : null,
+  };
 });
 
 export async function generateViewport(): Promise<Viewport> {
@@ -50,7 +60,7 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function StaffPage({ searchParams }: PageProps) {
-  const [{ appearance, home, signedIn }, { link }] = await Promise.all([
+  const [{ appearance, home, signedIn, preview }, { link }] = await Promise.all([
     loadPage(),
     searchParams,
   ]);
@@ -66,8 +76,18 @@ export default async function StaffPage({ searchParams }: PageProps) {
       }}
     >
       <RootTheme theme={appearance.theme} />
+      {preview ? (
+        <PreviewBar
+          employeeId={preview.employeeId}
+          employees={preview.employees.map(({ id, name }) => ({ id, name }))}
+        />
+      ) : null}
       {home ? (
-        <StaffApp initial={home} />
+        <StaffApp
+          key={home.employee.id}
+          initial={home}
+          preview={Boolean(preview)}
+        />
       ) : (
         <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-6 py-10 text-foreground">
           <p className="font-display text-sm tracking-[0.25em] text-accent-text">

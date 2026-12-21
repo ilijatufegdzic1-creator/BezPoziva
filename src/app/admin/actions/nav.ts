@@ -1,7 +1,7 @@
 "use server";
 
 import { adminScope } from "@/lib/admin/scope";
-import { readClosedDays, readSalonHours } from "@/lib/admin/catalog";
+import { getEmployees, readClosedDays, readSalonHours } from "@/lib/admin/catalog";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { EMPTY_ADMIN_NAV_STATUS, type AdminNavStatus } from "@/lib/admin-nav";
 import { isClosedDay, todayInSalon, weekdayInSalon } from "@/lib/booking";
@@ -12,16 +12,17 @@ const shortTime = (value: string) => {
   return minute === "00" ? String(Number(hour)) : `${Number(hour)}:${minute}`;
 };
 
-/** State the admin navigation shows beside its links (promotion, today's hours). */
+/** State the admin navigation shows beside its links (promotion, today's hours, a team). */
 export const getAdminNavStatus = async (): Promise<AdminNavStatus> => {
   try {
     const { workspaceId } = await adminScope();
-    const [appearance, salonHours, closedDays] = await Promise.all([
+    const [appearance, salonHours, closedDays, employees] = await Promise.all([
       // The cached site settings the layout already reads: every admin write
       // to them expires the cache, so the promotion mark stays current.
       fetchSiteAppearanceByWorkspace(workspaceId),
       readSalonHours(workspaceId),
       readClosedDays(workspaceId),
+      getEmployees(workspaceId),
     ]);
     const today = todayInSalon();
     const hours = salonHours.find((item) => item.day === weekdayInSalon(today));
@@ -38,6 +39,7 @@ export const getAdminNavStatus = async (): Promise<AdminNavStatus> => {
         open && hours
           ? `Danas ${shortTime(hours.start)}–${shortTime(hours.end)}`
           : "Danas zatvoreno",
+      hasTeam: employees.length > 1,
     };
   } catch {
     return EMPTY_ADMIN_NAV_STATUS;

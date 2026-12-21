@@ -38,6 +38,7 @@ export const staffScope = cache(async () => {
     employeeName: employee.data.name as string,
     permissions: parseStaffPermissions(settings.data?.staff_permissions),
     isClientSalon: session.isClientSalon,
+    preview: session.preview,
   };
 });
 

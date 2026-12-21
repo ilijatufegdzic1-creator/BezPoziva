@@ -3,15 +3,20 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { isAdminAuthenticated } from "@/lib/admin-session";
 import { signValue } from "@/lib/signed-cookie";
 import {
   STAFF_COOKIE,
+  STAFF_PREVIEW_COOKIE,
+  STAFF_PREVIEW_MARK,
+  STAFF_PREVIEW_MAX_AGE,
   STAFF_SESSION_MAX_AGE,
   encodeStaffSession,
   readStaffSession,
 } from "@/lib/staff-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSiteWorkspace, type SiteWorkspace } from "@/lib/tenant";
+import { getAdminWorkspaceId } from "@/lib/workspace";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -93,11 +98,59 @@ export const clearStaffCookie = async () => {
   (await cookies()).delete(STAFF_COOKIE);
 };
 
+/** Lets this browser see /tim as that employee while its admin session lasts. */
+export const setStaffPreview = async (
+  employeeId: string,
+  workspaceId: string,
+) => {
+  (await cookies()).set(
+    STAFF_PREVIEW_COOKIE,
+    signValue(
+      "staff",
+      encodeStaffSession({ employeeId, workspaceId, mark: STAFF_PREVIEW_MARK }),
+      STAFF_PREVIEW_MAX_AGE,
+    ),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: STAFF_PREVIEW_MAX_AGE,
+      secure: process.env.NODE_ENV === "production",
+    },
+  );
+};
+
+export const clearStaffPreview = async () => {
+  (await cookies()).delete(STAFF_PREVIEW_COOKIE);
+};
+
+/**
+ * The preview this browser has open. It is worth only as much as the admin
+ * session beside it: signed out, or on another salon, there is none.
+ */
+const readPreview = async () => {
+  const session = readStaffSession(
+    (await cookies()).get(STAFF_PREVIEW_COOKIE)?.value,
+  );
+  if (!session || session.mark !== STAFF_PREVIEW_MARK) return null;
+  if (!(await isAdminAuthenticated())) return null;
+  return (await getAdminWorkspaceId()) === session.workspaceId ? session : null;
+};
+
 /**
  * The employee this request belongs to, or null. Checked against the stored
  * link on every request, so revoking it takes effect at once.
  */
 export const getStaffSession = cache(async () => {
+  const preview = await readPreview();
+  if (preview) {
+    return {
+      employeeId: preview.employeeId,
+      workspaceId: preview.workspaceId,
+      isClientSalon: (await getSiteWorkspace()).kind === "client",
+      preview: true,
+    };
+  }
   const session = readStaffSession((await cookies()).get(STAFF_COOKIE)?.value);
   if (!session) return null;
   const supabase = createAdminClient();
@@ -130,5 +183,7 @@ export const getStaffSession = cache(async () => {
     workspaceId: session.workspaceId,
     /** A paying salon, as opposed to a demo or a guest's copy of one. */
     isClientSalon: site.kind === "client",
+    /** The admin looking at the page, not the employee. */
+    preview: false,
   };
 });

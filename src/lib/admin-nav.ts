@@ -13,11 +13,14 @@ export type AdminNavStatus = {
   promo: "active" | "paused" | "expired" | "none";
   /** Salon hours today, e.g. "Danas 09:00–17:00"; empty when unknown. */
   todayHours: string;
+  /** More than one employee, so there is an employee's view worth showing. */
+  hasTeam: boolean;
 };
 
 export const EMPTY_ADMIN_NAV_STATUS: AdminNavStatus = {
   promo: "none",
   todayHours: "",
+  hasTeam: false,
 };
 
 const startsWith =
@@ -107,6 +110,9 @@ export const ADMIN_CLIENT_VIEW_LINK: AdminNavItem = {
   label: "Kako klijent vidi",
   match: (pathname) => pathname === "/",
 };
+
+/** An employee's page as they see it; only for salons with a team. */
+export const ADMIN_STAFF_VIEW_LABEL = "Kako zaposleni vidi";
 
 export const ADMIN_WANT_SITE_LABEL = "Želim ovakav sajt";
 

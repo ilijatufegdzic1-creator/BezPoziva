@@ -2,6 +2,7 @@
 
 import { PendingBadge } from "@/components/PendingBadge";
 import { PendingLink } from "@/components/PendingLink";
+import { StaffViewButton } from "@/components/StaffViewButton";
 import { ButtonSpinner } from "@/components/BusyButton";
 import {
   ADMIN_BOTTOM_NAV,
@@ -379,6 +380,10 @@ export function AdminMobileNav({
     isAdminNavActive(item, pathname, hash),
   );
   const moreIndex = ADMIN_BOTTOM_NAV.length;
+  const { hasTeam } = navStatus;
+  const viewLink = `rounded-full border border-accent-muted/40 text-muted transition hover:border-accent hover:text-accent-text ${
+    hasTeam ? "px-2 py-2 text-sm" : "px-3 py-1.5 text-base"
+  }`;
   // Where the marker sits; -1 on a page the bar does not lead to.
   const markerIndex =
     sheet === "open"
@@ -423,21 +428,32 @@ export function AdminMobileNav({
                 navStatus={navStatus}
                 onNavigate={closeMore}
               />
-              <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-accent-muted/20 pt-3">
+              {/* The two views side by side, the offer under them; without a
+                  team there is only one view and the offer sits beside it. */}
+              <div
+                className={`mt-2 border-t border-accent-muted/20 pt-3 ${
+                  hasTeam
+                    ? "grid grid-cols-2 gap-2 text-center"
+                    : "flex flex-wrap items-center gap-3"
+                }`}
+              >
                 <PendingLink
                   href={ADMIN_CLIENT_VIEW_LINK.href}
-                  className="rounded-full border border-accent-muted/40 px-3 py-1.5 text-base text-muted transition hover:border-accent hover:text-accent-text"
+                  className={viewLink}
                   onNavigate={closeMore}
                 >
                   {ADMIN_CLIENT_VIEW_LINK.label}
                 </PendingLink>
+                {hasTeam ? <StaffViewButton className={viewLink} /> : null}
                 {isDemo ? (
                   <Link
                     href={MARKETING_CONTACT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={closeMore}
-                    className="rounded-full bg-[#F34E3D] px-3 py-1.5 text-base font-semibold text-[#FFF8EC] transition hover:bg-[#E04232]"
+                    className={`rounded-full bg-[#F34E3D] px-3 text-base font-semibold text-[#FFF8EC] transition hover:bg-[#E04232] ${
+                      hasTeam ? "col-span-2 py-2" : "py-1.5"
+                    }`}
                   >
                     {ADMIN_WANT_SITE_LABEL}
                   </Link>

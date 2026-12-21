@@ -2,6 +2,7 @@
 
 import { PendingBadge } from "@/components/PendingBadge";
 import { PendingLink } from "@/components/PendingLink";
+import { StaffViewButton } from "@/components/StaffViewButton";
 import { ButtonSpinner } from "@/components/BusyButton";
 import {
   ADMIN_CLIENT_VIEW_LINK,
@@ -145,6 +146,9 @@ export function AdminSidebar({
           >
             {ADMIN_CLIENT_VIEW_LINK.label}
           </PendingLink>
+          {navStatus.hasTeam ? (
+            <StaffViewButton className="rounded-full border border-accent-muted/40 px-3 py-1.5 text-sm text-muted transition hover:border-accent hover:text-accent-text" />
+          ) : null}
           {isDemo ? (
             <Link
               href={MARKETING_CONTACT_URL}
