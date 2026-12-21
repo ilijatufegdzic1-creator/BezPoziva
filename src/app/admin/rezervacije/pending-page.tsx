@@ -208,9 +208,9 @@ function CardHead({
           <p className="text-base font-medium leading-snug">{item.clientName}</p>
           {badge ? <span className={badgeClass}>{badge}</span> : null}
         </div>
-        <p className="text-muted">{item.phone}</p>
+        <p className="text-xs text-muted">{item.phone}</p>
         {showEmail && item.email ? (
-          <p className="truncate text-muted">{item.email}</p>
+          <p className="truncate text-xs text-muted">{item.email}</p>
         ) : null}
       </div>
       <a
