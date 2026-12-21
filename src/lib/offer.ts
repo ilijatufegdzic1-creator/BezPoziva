@@ -2,8 +2,8 @@ import { MARKETING_CONTACT_URL } from "@/lib/marketing";
 
 export const OFFER_PUBLIC_BUTTON_LABEL = "Admin";
 export const OFFER_ADMIN_BUTTON_LABEL = "Klijent stranica";
-export const OFFER_CLIENT_LINK_LABEL = "Link do klijentske stranice";
-export const OFFER_ADMIN_LINK_LABEL = "Link do Admin stranice";
+export const OFFER_CLIENT_LINK_LABEL = "Otvori stranicu za klijente";
+export const OFFER_ADMIN_LINK_LABEL = "Otvori admin";
 export const OFFER_REQUEST_LABEL = "Želim ovakav sajt";
 export const OFFER_REQUEST_HREF = MARKETING_CONTACT_URL;
 
@@ -11,7 +11,7 @@ export const OFFER_TITLE = "Vaš salon, online zakazivanje";
 export const OFFER_SUBTITLE =
   "Ovo je BezPoziva demo — klijenti zakazuju sami, Vi vodite termine iz admina.";
 export const OFFER_DEMO_ADMIN_NOTE =
-  'Dugme "Admin" neće stajati kod Vas na sajtu, ono je tu radi olakšavanje navigacije na ovoj demo verziji.';
+  "Dugme „Admin“ neće stajati na Vašem sajtu. Ovde je radi lakšeg snalaženja u demo verziji.";
 
 export const OFFER_MONTHLY_PRICE = "30 €";
 export const OFFER_YEARLY_PRICE = "300 €";

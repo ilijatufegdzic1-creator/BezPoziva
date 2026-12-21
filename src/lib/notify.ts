@@ -342,6 +342,15 @@ export const emailFromSalon = (from: string, salonName?: string) => {
   return `"${name}" <${address.trim()}>`;
 };
 
+/**
+ * Addresses reserved for examples (RFC 2606): nothing sent there arrives.
+ * The demo's „Popuni primer“ uses one, so its mail is not sent at all.
+ */
+export const isPlaceholderEmail = (address: string) =>
+  /@(?:[^@\s]+\.)?(?:example\.(?:com|org|net)|[^@\s.]+\.(?:test|example|invalid))$/i.test(
+    address.trim(),
+  ) || /@(?:test|example|invalid)$/i.test(address.trim());
+
 /** True once Resend has accepted the email. Never throws. */
 export const notifyGuestEmail = async (input: {
   to: string;
@@ -356,6 +365,7 @@ export const notifyGuestEmail = async (input: {
     const from = process.env.RESEND_FROM?.trim();
     const to = input.to.trim();
     if (!apiKey || !from || !to) return false;
+    if (isPlaceholderEmail(to)) return false;
 
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();

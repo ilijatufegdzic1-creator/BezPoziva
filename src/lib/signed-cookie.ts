@@ -1,6 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type SignedCookieKind = "admin" | "field" | "ws" | "staff";
+export type SignedCookieKind =
+  | "admin"
+  | "field"
+  | "ws"
+  | "staff"
+  // A short-lived pass from /teren into a demo's admin.
+  | "owner-link";
 
 type SignedPayload = {
   k: SignedCookieKind;

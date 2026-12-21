@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatEur } from "@/lib/business";
 import type { AttentionItem, BusinessOverview } from "@/lib/business-data";
+import { DemoOwnerLinks } from "@/components/teren/DemoOwnerLinks";
 import {
   Badge,
   Empty,
@@ -93,6 +94,14 @@ export function Overview({ data }: { data: BusinessOverview }) {
             ))}
           </ul>
         )}
+      </Panel>
+
+      <Panel title="Demo saloni" className="mt-6">
+        <p className="mb-3 text-sm text-muted">
+          Ulazite kao šef, bez lozinke: izmene idu pravo na demo koji
+          posetioci vide.
+        </p>
+        <DemoOwnerLinks />
       </Panel>
     </main>
   );

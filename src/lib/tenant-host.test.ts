@@ -5,6 +5,7 @@ import {
   lookupHostFor,
   normalizeHost,
   parseCustomDomain,
+  salonOriginFrom,
   slugHost,
   slugify,
 } from "@/lib/tenant-host";
@@ -90,5 +91,25 @@ describe("lookupHostFor", () => {
     expect(lookupHostFor("a.b.localhost", true)).toBe("a.b.localhost");
     expect(lookupHostFor("localhost", true)).toBe("localhost");
     expect(lookupHostFor("mojsalon.rs", true)).toBe("mojsalon.rs");
+  });
+});
+
+describe("salonOriginFrom", () => {
+  it("opens a salon on its own address in production", () => {
+    expect(salonOriginFrom("frizer-demo.bezpoziva.rs", "www.bezpoziva.rs")).toBe(
+      "https://frizer-demo.bezpoziva.rs",
+    );
+    expect(salonOriginFrom("mojsalon.rs", "bezpoziva.rs")).toBe(
+      "https://mojsalon.rs",
+    );
+  });
+
+  it("uses the local alias and port in development", () => {
+    expect(salonOriginFrom("frizer-demo.bezpoziva.rs", "localhost:3000")).toBe(
+      "http://frizer-demo.localhost:3000",
+    );
+    expect(
+      salonOriginFrom("kozmeticki-demo.bezpoziva.rs", "bezpoziva.localhost:3002"),
+    ).toBe("http://kozmeticki-demo.localhost:3002");
   });
 });

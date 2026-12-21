@@ -6,6 +6,7 @@ import {
   setAdminRoleCookie,
   type AdminRole,
 } from "@/lib/admin-session";
+import { isOpenDemo } from "@/lib/demo-entry";
 import { verifyPassword } from "@/lib/password";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import { safeEqual } from "@/lib/signed-cookie";
@@ -13,7 +14,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSiteWorkspace, type SiteWorkspace } from "@/lib/tenant";
 import { clearWorkspaceCookie, discardCurrentSandbox } from "@/lib/workspace";
 
-/** Shown on the demo login page, so anyone can try the admin. */
+/**
+ * Still accepted on a demo's login form. Nobody has to type it any more:
+ * a visitor walks into a demo's admin as a guest (see /ulaz/demo).
+ */
 const DEMO_GUEST_PASSWORD = "admin123";
 
 const salonPasswordMatches = async (workspaceId: string, password: string) => {
@@ -60,10 +64,7 @@ export const loginAdmin = async (password: string) => {
   if (!role) {
     return {
       ok: false as const,
-      error:
-        site.kind === "client"
-          ? "Pogrešna lozinka."
-          : `Pogrešna admin lozinka. Demo lozinka: ${DEMO_GUEST_PASSWORD}`,
+      error: "Pogrešna lozinka.",
     };
   }
 
@@ -81,12 +82,17 @@ export const loginAdmin = async (password: string) => {
   return { ok: true as const, isOwner: role === "owner" };
 };
 
+/**
+ * Signs out and says where to go next. A demo's /admin would walk the
+ * visitor straight back in as a guest, so there it is the salon's page.
+ */
 export const logoutAdmin = async () => {
-  const role = await getAdminRole();
+  const [role, site] = await Promise.all([getAdminRole(), getSiteWorkspace()]);
   if (role === "guest") {
     await discardCurrentSandbox();
   }
   await clearAdminRoleCookie();
+  return { next: isOpenDemo(site) ? "/" : "/admin" };
 };
 
 export const getAdminSession = async () => {
@@ -94,8 +100,9 @@ export const getAdminSession = async () => {
   return {
     authenticated: role !== null,
     isOwner: role === "owner",
-    /** One of our demos: the login page shows the guest password. */
+    /** One of our demos. */
     isDemo: site.kind === "canonical",
-    demoPassword: site.kind === "canonical" ? DEMO_GUEST_PASSWORD : "",
+    /** A demo anyone may walk into as a guest, with no password. */
+    openDemo: isOpenDemo(site),
   };
 };

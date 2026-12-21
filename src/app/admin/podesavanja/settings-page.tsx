@@ -90,8 +90,8 @@ export function SettingsPage({
 
   const logout = () =>
     startLogout(async () => {
-      await logoutAdmin();
-      window.location.assign("/admin");
+      const { next } = await logoutAdmin();
+      window.location.assign(next);
     });
 
   return (

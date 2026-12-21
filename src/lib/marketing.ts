@@ -424,7 +424,7 @@ export const MARKETING_STEPS = {
 export const MARKETING_DEMO_INTRO = {
   eyebrow: "Demo",
   title: "Probajte sami, odmah",
-  lead: "Zakažite termin kao klijent, pa uđite u admin i potvrdite ga. Lozinka za admin piše na stranici za prijavu.",
+  lead: "Zakažite termin kao klijent, pa uđite u admin i potvrdite ga. Admin se otvara bez lozinke.",
   event: "Demo otvoren",
   clientCta: "Otvori kao klijent",
   adminCta: "Otvori admin",

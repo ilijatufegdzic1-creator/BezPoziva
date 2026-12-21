@@ -9,7 +9,7 @@ type AdminDashboardProps = {
     authenticated: boolean;
     isOwner: boolean;
     isDemo: boolean;
-    demoPassword: string;
+    openDemo: boolean;
   };
   loadError?: string;
 };
@@ -56,10 +56,10 @@ export function AdminDashboard({
       <div className="w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface/95 p-6 shadow-[0_20px_60px_-28px_rgba(0,0,0,0.55)] backdrop-blur-sm sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="font-display text-3xl font-semibold tracking-wide text-foreground">
-            Admin login
+            Prijava
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Unesite lozinku da otvorite kontrolni panel.
+            Unesite lozinku salona da otvorite admin.
           </p>
         </div>
 
@@ -78,7 +78,6 @@ export function AdminDashboard({
               autoComplete="current-password"
               autoFocus
               onChange={(event) => setAdminPass(event.target.value)}
-              placeholder={initialSession.demoPassword}
               disabled={loggingIn}
               className="w-full rounded-xl border border-accent-muted/30 bg-background px-3 py-3 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-accent disabled:opacity-60"
             />
@@ -92,7 +91,7 @@ export function AdminDashboard({
             {loggingIn ? (
               <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
             ) : (
-              "Uloguj se"
+              "Prijavi se"
             )}
           </button>
         </form>
@@ -101,9 +100,15 @@ export function AdminDashboard({
           <p className="mt-4 text-center text-sm text-accent-text">
             Učitavanje… Povlače se podaci.
           </p>
-        ) : initialSession.isDemo ? (
-          <p className="mt-4 text-center text-base font-semibold text-foreground">
-            Demo lozinka: {initialSession.demoPassword}
+        ) : initialSession.openDemo ? (
+          <p className="mt-4 text-center text-sm text-muted">
+            Samo razgledate?{" "}
+            <a
+              href="/ulaz/demo"
+              className="font-medium text-accent-text underline-offset-2 hover:underline"
+            >
+              Uđite u demo bez lozinke
+            </a>
           </p>
         ) : null}
 

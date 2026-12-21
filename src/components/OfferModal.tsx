@@ -35,9 +35,12 @@ export function OfferModal({ onClose, variant = "public" }: OfferModalProps) {
   const isAdmin = variant === "admin";
   const siteLink = isAdmin
     ? { href: "/", label: OFFER_CLIENT_LINK_LABEL }
-    : // Straight to the calendar: /admin would only redirect there, showing an
-      // empty frame first. A guest without a session is sent to /admin anyway.
-      { href: "/admin/termini", label: OFFER_ADMIN_LINK_LABEL };
+    : // The demo's way in: it signs a visitor in as a guest and goes on to
+      // the calendar; somebody already signed in is only sent on.
+      { href: "/ulaz/demo", label: OFFER_ADMIN_LINK_LABEL };
+  // The way in answers with a redirect and a cookie, so it is opened as a
+  // page of its own, not through the router.
+  const SiteLink = isAdmin ? Link : "a";
 
   return (
     <Dialog
@@ -68,12 +71,12 @@ export function OfferModal({ onClose, variant = "public" }: OfferModalProps) {
       </div>
 
       <div className="px-5 pb-5 pt-4">
-        <Link
+        <SiteLink
           href={siteLink.href}
           className="block rounded-full bg-accent px-4 py-3 text-center text-sm font-medium text-on-accent transition hover:bg-accent-hover"
         >
           <SiteLinkLabel label={siteLink.label} />
-        </Link>
+        </SiteLink>
         <a
           href={OFFER_REQUEST_HREF}
           target="_blank"

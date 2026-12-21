@@ -69,6 +69,15 @@ type BookingFlowProps = {
   refreshing?: boolean;
   onExit: () => void;
   onOpenOffer?: () => void;
+  /** One of our demos: the form offers an example, the end leads to the admin. */
+  demo?: boolean;
+};
+
+/** What „Popuni primer“ writes on a demo; the email is one nothing is sent to. */
+const DEMO_EXAMPLE = {
+  clientName: "Petar Petrović",
+  phone: "061 234 5678",
+  email: "petar@example.com",
 };
 
 export function BookingFlow({
@@ -92,6 +101,7 @@ export function BookingFlow({
   refreshing = false,
   onExit,
   onOpenOffer,
+  demo = false,
 }: BookingFlowProps) {
   const [step, setStep] = useState<Step>("service");
   const [direction, setDirection] = useState<Direction>("forward");
@@ -633,6 +643,16 @@ export function BookingFlow({
               if (field === "website") setWebsite(value);
             }}
             onSubmit={openFinalModal}
+            onFillExample={
+              demo
+                ? () => {
+                    setClientName(DEMO_EXAMPLE.clientName);
+                    setPhone(DEMO_EXAMPLE.phone);
+                    setEmail(DEMO_EXAMPLE.email);
+                    setFormError("");
+                  }
+                : undefined
+            }
           />
         </div>
       </StepShell>
@@ -654,6 +674,13 @@ export function BookingFlow({
           confirmedSlot={confirmedSlot}
           price={selectedTotals.current}
           confirmed={bookedConfirmed}
+          adminHref={
+            demo
+              ? bookedConfirmed
+                ? "/ulaz/demo"
+                : "/ulaz/demo?dalje=rezervacije"
+              : undefined
+          }
           onNewBooking={startNewBooking}
           onExit={onExit}
         />

@@ -364,8 +364,8 @@ export function AdminMobileNav({
     setLoggingOut(true);
     startTransition(async () => {
       try {
-        await logoutAdmin();
-        window.location.assign("/admin");
+        const { next } = await logoutAdmin();
+        window.location.assign(next);
       } catch {
         setLoggingOut(false);
         router.refresh();

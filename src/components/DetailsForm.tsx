@@ -11,6 +11,8 @@ type DetailsFormProps = {
   error: string;
   onChange: (field: DetailsField, value: string) => void;
   onSubmit: () => void;
+  /** Demo only: fills the fields with an example nobody has to make up. */
+  onFillExample?: () => void;
 };
 
 export function DetailsForm({
@@ -22,10 +24,28 @@ export function DetailsForm({
   error,
   onChange,
   onSubmit,
+  onFillExample,
 }: DetailsFormProps) {
   return (
     <div className="flex h-full flex-col">
-      <p className="mb-4 text-sm text-muted">Unesite podatke za rezervaciju.</p>
+      {onFillExample ? (
+        <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface p-3 text-sm">
+          <p className="text-muted">
+            Ovo je demo: niko Vas neće zvati i ništa se ne naplaćuje.
+          </p>
+          <button
+            type="button"
+            onClick={onFillExample}
+            className="mt-1 font-medium text-accent-text underline-offset-2 hover:underline"
+          >
+            Popuni primer
+          </button>
+        </div>
+      ) : (
+        <p className="mb-4 text-sm text-muted">
+          Unesite podatke za rezervaciju.
+        </p>
+      )}
 
       <div className="grid gap-3">
         <input

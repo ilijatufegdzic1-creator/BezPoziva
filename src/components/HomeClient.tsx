@@ -204,6 +204,7 @@ export function HomeClient({
             refreshing={refreshing || !data.availabilityLoaded}
             onExit={() => goTo("landing", "back")}
             onOpenOffer={data.isDemo ? openOffer : undefined}
+            demo={data.isDemo}
           />
         ) : null}
 

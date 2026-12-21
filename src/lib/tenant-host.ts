@@ -87,6 +87,22 @@ export const lookupHostFor = (host: string, allowLocalAlias: boolean) => {
   return host;
 };
 
+/**
+ * Where a salon's host is opened from the place this request came in on. In
+ * development `luna.bezpoziva.rs` is `luna.localhost:<port>`, the same alias
+ * `lookupHostFor` reads back.
+ */
+export const salonOriginFrom = (host: string, requestHost: string) => {
+  const [name = "", port = ""] = requestHost.trim().toLowerCase().split(":");
+  if (name !== "localhost" && !name.endsWith(".localhost")) {
+    return `https://${host}`;
+  }
+  const label = isSalonSubdomain(host)
+    ? host.slice(0, -`.${SALON_BASE_DOMAIN}`.length)
+    : host;
+  return `http://${label}.localhost${port ? `:${port}` : ""}`;
+};
+
 /** One of our own subdomains, e.g. a mistyped salon address. */
 export const isSalonSubdomain = (host: string) =>
   host.endsWith(`.${SALON_BASE_DOMAIN}`);

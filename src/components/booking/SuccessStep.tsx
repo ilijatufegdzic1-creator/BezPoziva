@@ -11,6 +11,8 @@ type SuccessStepProps = {
   price?: string;
   /** The salon confirms at once: nothing is left to wait for. */
   confirmed?: boolean;
+  /** Demo only: where the visitor sees this request as the salon does. */
+  adminHref?: string;
   onNewBooking: () => void;
   onExit: () => void;
 };
@@ -22,6 +24,7 @@ export function SuccessStep({
   confirmedSlot,
   price = "",
   confirmed = false,
+  adminHref,
   onNewBooking,
   onExit,
 }: SuccessStepProps) {
@@ -98,10 +101,30 @@ export function SuccessStep({
         </p>
       </div>
       <div className="mt-8 grid w-full max-w-sm gap-3">
+        {adminHref ? (
+          <>
+            <p className="text-sm text-muted">
+              {confirmed
+                ? "Ovako to vidi klijent. Pogledajte termin u kalendaru salona."
+                : "Ovako to vidi klijent. Sad ga potvrdite kao salon."}
+            </p>
+            {/* A page load, not the router: the way in sets a cookie. */}
+            <a
+              href={adminHref}
+              className="rounded-full bg-accent px-6 py-3 font-medium text-on-accent transition hover:bg-accent-hover"
+            >
+              {confirmed ? "Otvori admin" : "Pogledajte zahtev u adminu"}
+            </a>
+          </>
+        ) : null}
         <button
           type="button"
           onClick={onNewBooking}
-          className="rounded-full bg-accent px-6 py-3 font-medium text-on-accent transition hover:bg-accent-hover"
+          className={
+            adminHref
+              ? "rounded-full border border-accent-muted/30 px-6 py-3 text-sm transition hover:border-accent"
+              : "rounded-full bg-accent px-6 py-3 font-medium text-on-accent transition hover:bg-accent-hover"
+          }
         >
           Nova rezervacija
         </button>
