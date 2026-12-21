@@ -2,7 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   assignReservationStaff,
   confirmReservation,
@@ -31,7 +38,7 @@ import {
   type Service,
   appointmentServiceIds,
   appointmentServiceLabel,
-  formatClosedDateLabel,
+  formatDayLabel,
   formatTime,
   sortAppointmentsUpcomingFirst,
   toDateKey,
@@ -79,6 +86,145 @@ function RescheduleIcon() {
       <circle cx="17.5" cy="17.5" r="3.5" />
       <path d="M17.5 16v1.5l1 1" />
     </svg>
+  );
+}
+
+/** A small line icon in front of one row of a card. */
+function RowIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {children}
+    </svg>
+  );
+}
+
+function ConfirmIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5 9.5 17 19 7.5" />
+    </svg>
+  );
+}
+
+function CancelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+    </svg>
+  );
+}
+
+const badgeClass =
+  "rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent-text";
+
+const footerButtonClass =
+  "inline-flex h-11 items-center justify-center gap-1.5 text-sm font-medium transition disabled:cursor-not-allowed";
+
+/** The day of the appointment, read at a glance. */
+function DateTile({ dateKey }: { dateKey: string }) {
+  const label = formatDayLabel(dateKey);
+  return (
+    <div className="w-12 shrink-0 rounded-lg bg-accent-tint py-1.5 text-center leading-tight">
+      <span className="sr-only">{label.full}</span>
+      <span aria-hidden="true" className="block text-[11px] text-muted">
+        {label.short}
+      </span>
+      <span aria-hidden="true" className="block text-xl font-medium">
+        {label.day}
+      </span>
+      <span aria-hidden="true" className="block text-[11px] text-muted">
+        {label.month}
+      </span>
+    </div>
+  );
+}
+
+/** Top of a card: the day, who is coming, and a way to call them. */
+function CardHead({
+  item,
+  badge,
+  showEmail = false,
+}: {
+  item: Appointment;
+  badge?: string;
+  showEmail?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <DateTile dateKey={toDateKey(new Date(item.startTime))} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-base font-medium leading-snug">{item.clientName}</p>
+          {badge ? <span className={badgeClass}>{badge}</span> : null}
+        </div>
+        <p className="text-muted">{item.phone}</p>
+        {showEmail && item.email ? (
+          <p className="truncate text-muted">{item.email}</p>
+        ) : null}
+      </div>
+      <a
+        href={telHref(item.phone)}
+        aria-label={`Pozovi: ${item.clientName}`}
+        title="Pozovi"
+        className={`${iconButtonClass} shrink-0`}
+      >
+        <PhoneIcon />
+      </a>
+    </div>
+  );
+}
+
+/** What was booked, with room on the right for an action on it. */
+function CardDetails({
+  item,
+  service,
+  staff,
+  action,
+}: {
+  item: Appointment;
+  service: string;
+  /** Left out when the salon has one employee. */
+  staff?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-lg bg-accent-tint p-3">
+      <ul className="grid min-w-0 flex-1 gap-1.5">
+        <li className="flex gap-2 font-medium">
+          <RowIcon>
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </RowIcon>
+          {formatTime(new Date(item.startTime))} –{" "}
+          {formatTime(new Date(item.endTime))}
+        </li>
+        <li className="flex gap-2">
+          <RowIcon>
+            <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+            <path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />
+          </RowIcon>
+          <span className="min-w-0">{service}</span>
+        </li>
+        {staff ? (
+          <li className="flex gap-2">
+            <RowIcon>
+              <circle cx="12" cy="8" r="3.5" />
+              <path d="M5 20a7 7 0 0 1 14 0" />
+            </RowIcon>
+            <span className="min-w-0">Kod: {staff}</span>
+          </li>
+        ) : null}
+        {item.note ? (
+          <li className="flex gap-2">
+            <RowIcon>
+              <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5Z" />
+            </RowIcon>
+            <span className="min-w-0 break-words">{item.note}</span>
+          </li>
+        ) : null}
+      </ul>
+      {action}
+    </div>
   );
 }
 
@@ -365,70 +511,55 @@ export function PendingReservationsPage({
             <h2 className="mb-3 text-sm font-medium">Treba izabrati zaposlenog</h2>
             <div className="grid gap-3">
               {unassigned.map((item) => {
-                const start = new Date(item.startTime);
-                const end = new Date(item.endTime);
                 const offering = offeringByAppointment.get(item.id) ?? [];
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm"
+                    className="overflow-hidden rounded-xl border bg-surface border-accent-muted/20 text-sm"
                   >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">
-                        {formatTime(start)} – {formatTime(end)} ·{" "}
-                        {appointmentServiceLabel(services, item)}
-                      </p>
-                      <span className="rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent-text">
-                        Potvrđeno
-                      </span>
+                    <div className="p-4">
+                      <CardHead item={item} badge="Potvrđeno" />
+                      <CardDetails
+                        item={item}
+                        service={appointmentServiceLabel(services, item)}
+                      />
+                      <label className="mt-3 grid gap-1 text-xs text-muted">
+                        Zaposleni
+                        <select
+                          value={staffChoice[item.id] ?? ""}
+                          onChange={(event) =>
+                            setStaffChoice((current) => ({
+                              ...current,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
+                        >
+                          <option value="">Izaberite zaposlenog</option>
+                          {offering.map((employee) => (
+                            <option key={employee.id} value={employee.id}>
+                              {employee.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
-                    <p className="mt-1 text-muted">
-                      {formatClosedDateLabel(toDateKey(start))}
-                    </p>
-                    <p className="mt-1 text-muted">{item.clientName}</p>
-                    <p className="text-muted">Tel: {item.phone}</p>
-                    {item.note ? (
-                      <p className="text-muted">Napomena: {item.note}</p>
-                    ) : null}
-                    <label className="mt-3 grid gap-1 text-xs text-muted">
-                      Zaposleni
-                      <select
-                        value={staffChoice[item.id] ?? ""}
-                        onChange={(event) =>
-                          setStaffChoice((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
-                      >
-                        <option value="">Izaberite zaposlenog</option>
-                        {offering.map((employee) => (
-                          <option key={employee.id} value={employee.id}>
-                            {employee.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="grid border-t border-accent-muted/20">
                       <button
                         type="button"
                         disabled={!staffChoice[item.id] || Boolean(assigningId)}
                         onClick={() => void handleAssign(item)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-success/40 px-3 py-1 text-sm transition hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
+                        className={`${footerButtonClass} text-success hover:bg-success/10 disabled:opacity-40`}
                       >
-                        {assigningId === item.id ? <ButtonSpinner /> : "Dodeli"}
+                        {assigningId === item.id ? (
+                          <ButtonSpinner />
+                        ) : (
+                          <>
+                            <ConfirmIcon />
+                            Dodeli
+                          </>
+                        )}
                       </button>
-                      <div className="ml-auto flex gap-2">
-                        <a
-                          href={telHref(item.phone)}
-                          aria-label={`Pozovi: ${item.clientName}`}
-                          title="Pozovi"
-                          className={iconButtonClass}
-                        >
-                          <PhoneIcon />
-                        </a>
-                      </div>
                     </div>
                   </article>
                 );
@@ -446,9 +577,6 @@ export function PendingReservationsPage({
             </p>
           ) : (
             appointments.map((item) => {
-              const start = new Date(item.startTime);
-              const end = new Date(item.endTime);
-              const dateKey = toDateKey(start);
               const offering = offeringByAppointment.get(item.id) ?? [];
               const selectedStaff = item.staffId ?? staffChoice[item.id] ?? "";
               const showStaffChoice = employees.length > 1;
@@ -459,56 +587,60 @@ export function PendingReservationsPage({
               return (
                 <article
                   key={item.id}
-                  className="rounded-xl border bg-surface border-accent-muted/20 p-4 text-sm"
+                  className="overflow-hidden rounded-xl border bg-surface border-accent-muted/20 text-sm"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">
-                      {formatTime(start)} – {formatTime(end)} ·{" "}
-                      {appointmentServiceLabel(services, item)}
-                    </p>
-                    {item.clientRescheduleRequested ? (
-                      <span className="rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent-text">
-                        Promena
-                      </span>
+                  <div className="p-4">
+                    <CardHead
+                      item={item}
+                      badge={item.clientRescheduleRequested ? "Promena" : undefined}
+                      showEmail
+                    />
+                    <CardDetails
+                      item={item}
+                      service={appointmentServiceLabel(services, item)}
+                      staff={
+                        showStaffChoice
+                          ? staffName(employees, item.staffId)
+                          : undefined
+                      }
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => setRescheduleId(item.id)}
+                          aria-label={`Pomeri: ${item.clientName}`}
+                          className="press flex shrink-0 flex-col items-center gap-1 rounded-lg border border-accent-muted/40 bg-surface px-3 py-2 text-xs text-foreground transition hover:bg-accent-muted/20"
+                        >
+                          <RescheduleIcon />
+                          Pomeri
+                        </button>
+                      }
+                    />
+
+                    {showStaffChoice && !item.staffId ? (
+                      <label className="mt-3 grid gap-1 text-xs text-muted">
+                        Zaposleni
+                        <select
+                          value={staffChoice[item.id] ?? ""}
+                          onChange={(event) =>
+                            setStaffChoice((current) => ({
+                              ...current,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
+                        >
+                          <option value="">Izaberite zaposlenog</option>
+                          {offering.map((employee) => (
+                            <option key={employee.id} value={employee.id}>
+                              {employee.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-muted">{formatClosedDateLabel(dateKey)}</p>
-                  <p className="mt-1 text-muted">{item.clientName}</p>
-                  <p className="text-muted">Tel: {item.phone}</p>
-                  <p className="text-muted">Email: {item.email}</p>
-                  {item.note ? (
-                    <p className="text-muted">Napomena: {item.note}</p>
-                  ) : null}
-                  {showStaffChoice ? (
-                    <p className="mt-1 text-muted">
-                      Kod: {staffName(employees, item.staffId)}
-                    </p>
-                  ) : null}
 
-                  {showStaffChoice && !item.staffId ? (
-                    <label className="mt-3 grid gap-1 text-xs text-muted">
-                      Zaposleni
-                      <select
-                        value={staffChoice[item.id] ?? ""}
-                        onChange={(event) =>
-                          setStaffChoice((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
-                      >
-                        <option value="">Izaberite zaposlenog</option>
-                        {offering.map((employee) => (
-                          <option key={employee.id} value={employee.id}>
-                            {employee.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null}
-
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 border-t border-accent-muted/20">
                     <button
                       type="button"
                       disabled={
@@ -517,10 +649,10 @@ export function PendingReservationsPage({
                         Boolean(confirmedId)
                       }
                       onClick={() => void handleConfirm(item)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-sm transition disabled:cursor-not-allowed ${
+                      className={`${footerButtonClass} ${
                         confirmedId === item.id
                           ? "btn-confirmed"
-                          : "border-success/40 hover:bg-success/20 disabled:opacity-40"
+                          : "text-success hover:bg-success/10 disabled:opacity-40"
                       }`}
                     >
                       {confirmingId === item.id ? (
@@ -531,35 +663,20 @@ export function PendingReservationsPage({
                           Potvrđeno
                         </>
                       ) : (
-                        "Potvrdi"
+                        <>
+                          <ConfirmIcon />
+                          Potvrdi
+                        </>
                       )}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCancelId(item.id)}
-                      className="rounded-lg border border-danger/40 px-3 py-1 text-sm hover:bg-danger/20"
+                      className={`${footerButtonClass} border-l border-accent-muted/20 text-danger hover:bg-danger/10`}
                     >
+                      <CancelIcon />
                       Otkaži
                     </button>
-                    <div className="ml-auto flex gap-2">
-                      <a
-                        href={telHref(item.phone)}
-                        aria-label={`Pozovi: ${item.clientName}`}
-                        title="Pozovi"
-                        className={iconButtonClass}
-                      >
-                        <PhoneIcon />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setRescheduleId(item.id)}
-                        aria-label={`Pomeri: ${item.clientName}`}
-                        title="Pomeri"
-                        className={iconButtonClass}
-                      >
-                        <RescheduleIcon />
-                      </button>
-                    </div>
                   </div>
                 </article>
               );
