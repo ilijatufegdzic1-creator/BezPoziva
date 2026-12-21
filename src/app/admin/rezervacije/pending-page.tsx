@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -36,12 +37,14 @@ import { withMovedAppointment } from "@/lib/appointments-local";
 import {
   type Appointment,
   type Service,
+  addCalendarDays,
   appointmentServiceIds,
   appointmentServiceLabel,
   formatDayLabel,
   formatTime,
   sortAppointmentsUpcomingFirst,
   toDateKey,
+  todayInSalon,
 } from "@/lib/booking";
 
 type EmployeeRef = { id: string; name: string };
@@ -68,11 +71,11 @@ const SWITCH_QUESTIONS: Record<SwitchAsk["kind"], { on: string; off: string }> =
 };
 
 const iconButtonClass =
-  "press inline-flex size-8 items-center justify-center rounded-lg border border-accent-muted/40 text-foreground transition hover:bg-accent-muted/20";
+  "press inline-flex size-10 items-center justify-center rounded-lg border border-accent-muted/40 text-foreground transition hover:bg-accent-muted/20";
 
 function PhoneIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z" />
     </svg>
   );
@@ -113,6 +116,19 @@ function CancelIcon() {
     </svg>
   );
 }
+
+/** A frame strong enough to tell one reservation from the next. */
+const cardClass =
+  "overflow-hidden rounded-xl border border-accent-muted/50 bg-surface text-sm shadow-sm";
+
+/** "Danas" and "Sutra" by name, every other day by its date. */
+const dayHeading = (dateKey: string) => {
+  const today = todayInSalon();
+  const full = formatDayLabel(dateKey).full;
+  if (dateKey === today) return { lead: "Danas", rest: full };
+  if (dateKey === addCalendarDays(today, 1)) return { lead: "Sutra", rest: full };
+  return { lead: full.charAt(0).toUpperCase() + full.slice(1), rest: "" };
+};
 
 const badgeClass =
   "rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent-text";
@@ -330,6 +346,16 @@ export function PendingReservationsPage({
     return next;
   }, [appointments, unassigned, employeeServices, employees]);
 
+  /** How many wait on each day, shown beside the day's name. */
+  const countByDay = useMemo(() => {
+    const next = new Map<string, number>();
+    for (const appointment of appointments) {
+      const key = toDateKey(new Date(appointment.startTime));
+      next.set(key, (next.get(key) ?? 0) + 1);
+    }
+    return next;
+  }, [appointments]);
+
   const handleConfirm = async (item: Appointment, allowOverlap = false) => {
     if (confirmingId || confirmedId) return;
     const staffId = item.staffId ?? staffChoice[item.id];
@@ -515,7 +541,7 @@ export function PendingReservationsPage({
                 return (
                   <article
                     key={item.id}
-                    className="overflow-hidden rounded-xl border bg-surface border-accent-muted/20 text-sm"
+                    className={cardClass}
                   >
                     <div className="p-4">
                       <CardHead item={item} badge="Potvrđeno" />
@@ -544,7 +570,7 @@ export function PendingReservationsPage({
                         </select>
                       </label>
                     </div>
-                    <div className="grid border-t border-accent-muted/20">
+                    <div className="grid border-t border-accent-muted/30">
                       <button
                         type="button"
                         disabled={!staffChoice[item.id] || Boolean(assigningId)}
@@ -576,7 +602,13 @@ export function PendingReservationsPage({
               Nema rezervacija koje čekaju potvrdu.
             </p>
           ) : (
-            appointments.map((item) => {
+            appointments.map((item, index) => {
+              const dateKey = toDateKey(new Date(item.startTime));
+              const previous = appointments[index - 1];
+              const startsDay =
+                !previous ||
+                toDateKey(new Date(previous.startTime)) !== dateKey;
+              const heading = dayHeading(dateKey);
               const offering = offeringByAppointment.get(item.id) ?? [];
               const selectedStaff = item.staffId ?? staffChoice[item.id] ?? "";
               const showStaffChoice = employees.length > 1;
@@ -585,100 +617,110 @@ export function PendingReservationsPage({
               );
 
               return (
-                <article
-                  key={item.id}
-                  className="overflow-hidden rounded-xl border bg-surface border-accent-muted/20 text-sm"
-                >
-                  <div className="p-4">
-                    <CardHead
-                      item={item}
-                      badge={item.clientRescheduleRequested ? "Promena" : undefined}
-                      showEmail
-                    />
-                    <CardDetails
-                      item={item}
-                      service={appointmentServiceLabel(services, item)}
-                      staff={
-                        showStaffChoice
-                          ? staffName(employees, item.staffId)
-                          : undefined
-                      }
-                      action={
-                        <button
-                          type="button"
-                          onClick={() => setRescheduleId(item.id)}
-                          aria-label={`Pomeri: ${item.clientName}`}
-                          className="press flex shrink-0 flex-col items-center gap-1 rounded-lg border border-accent-muted/40 bg-surface px-3 py-2 text-xs text-foreground transition hover:bg-accent-muted/20"
-                        >
-                          <RescheduleIcon />
-                          Pomeri
-                        </button>
-                      }
-                    />
+                <Fragment key={item.id}>
+                  {startsDay ? (
+                    <h2 className="mt-3 flex items-baseline gap-2 border-b border-accent-muted/30 pb-1.5 text-sm first:mt-0">
+                      <span className="font-medium">{heading.lead}</span>
+                      {heading.rest ? (
+                        <span className="text-muted">{heading.rest}</span>
+                      ) : null}
+                      <span className="ml-auto font-sans text-xs text-muted">
+                        {countByDay.get(dateKey)}
+                      </span>
+                    </h2>
+                  ) : null}
+                  <article className={cardClass}>
+                    <div className="p-4">
+                      <CardHead
+                        item={item}
+                        badge={item.clientRescheduleRequested ? "Promena" : undefined}
+                        showEmail
+                      />
+                      <CardDetails
+                        item={item}
+                        service={appointmentServiceLabel(services, item)}
+                        staff={
+                          showStaffChoice
+                            ? staffName(employees, item.staffId)
+                            : undefined
+                        }
+                        action={
+                          <button
+                            type="button"
+                            onClick={() => setRescheduleId(item.id)}
+                            aria-label={`Pomeri: ${item.clientName}`}
+                            className="press flex shrink-0 flex-col items-center gap-1 rounded-lg border border-accent-muted/40 bg-surface px-3 py-2 text-xs text-foreground transition hover:bg-accent-muted/20"
+                          >
+                            <RescheduleIcon />
+                            Pomeri
+                          </button>
+                        }
+                      />
 
-                    {showStaffChoice && !item.staffId ? (
-                      <label className="mt-3 grid gap-1 text-xs text-muted">
-                        Zaposleni
-                        <select
-                          value={staffChoice[item.id] ?? ""}
-                          onChange={(event) =>
-                            setStaffChoice((current) => ({
-                              ...current,
-                              [item.id]: event.target.value,
-                            }))
-                          }
-                          className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
-                        >
-                          <option value="">Izaberite zaposlenog</option>
-                          {offering.map((employee) => (
-                            <option key={employee.id} value={employee.id}>
-                              {employee.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
-                  </div>
+                      {showStaffChoice && !item.staffId ? (
+                        <label className="mt-3 grid gap-1 text-xs text-muted">
+                          Zaposleni
+                          <select
+                            value={staffChoice[item.id] ?? ""}
+                            onChange={(event) =>
+                              setStaffChoice((current) => ({
+                                ...current,
+                                [item.id]: event.target.value,
+                              }))
+                            }
+                            className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
+                          >
+                            <option value="">Izaberite zaposlenog</option>
+                            {offering.map((employee) => (
+                              <option key={employee.id} value={employee.id}>
+                                {employee.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : null}
+                    </div>
 
-                  <div className="grid grid-cols-2 border-t border-accent-muted/20">
-                    <button
-                      type="button"
-                      disabled={
-                        !canConfirm ||
-                        Boolean(confirmingId) ||
-                        Boolean(confirmedId)
-                      }
-                      onClick={() => void handleConfirm(item)}
-                      className={`${footerButtonClass} ${
-                        confirmedId === item.id
-                          ? "btn-confirmed"
-                          : "text-success hover:bg-success/10 disabled:opacity-40"
-                      }`}
-                    >
-                      {confirmingId === item.id ? (
-                        <ButtonSpinner />
-                      ) : confirmedId === item.id ? (
-                        <>
-                          <ButtonCheck />
-                          Potvrđeno
-                        </>
-                      ) : (
-                        <>
-                          <ConfirmIcon />
-                          Potvrdi
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCancelId(item.id)}
-                      className={`${footerButtonClass} border-l border-accent-muted/20 text-danger hover:bg-danger/10`}
-                    >
-                      <CancelIcon />
-                      Otkaži
-                    </button>
-                  </div>
-                </article>
+                    <div className="grid grid-cols-2 border-t border-accent-muted/30">
+                      <button
+                        type="button"
+                        disabled={
+                          !canConfirm ||
+                          Boolean(confirmingId) ||
+                          Boolean(confirmedId)
+                        }
+                        onClick={() => void handleConfirm(item)}
+                        className={`${footerButtonClass} ${
+                          confirmedId === item.id
+                            ? "btn-confirmed"
+                            : "text-success hover:bg-success/10 disabled:opacity-40"
+                        }`}
+                      >
+                        {confirmingId === item.id ? (
+                          <ButtonSpinner />
+                        ) : confirmedId === item.id ? (
+                          <>
+                            <ButtonCheck />
+                            Potvrđeno
+                          </>
+                        ) : (
+                          <>
+                            <ConfirmIcon />
+                            Potvrdi
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCancelId(item.id)}
+                        className={`${footerButtonClass} border-l border-accent-muted/30 text-danger hover:bg-danger/10`}
+                      >
+                        <CancelIcon />
+                        Otkaži
+                      </button>
+                    </div>
+                  </article>
+                </Fragment>
               );
             })
           )}
