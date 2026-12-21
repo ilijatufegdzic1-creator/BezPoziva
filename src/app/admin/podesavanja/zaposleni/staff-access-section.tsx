@@ -164,7 +164,7 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
       {flag(
         "clientNote",
         "Beleška o klijentu",
-        "Vidi belešku koju salon vodi o klijentu. Ne može da je menja.",
+        "Vidi belešku koju salon vodi o klijentu i može da je menja.",
       )}
 
       <GroupTitle>TERMINI</GroupTitle>

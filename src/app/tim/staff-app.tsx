@@ -8,9 +8,11 @@ import {
   staffMarkNoShow,
   staffReschedule,
   staffRescheduleDay,
+  staffSaveClientNote,
   staffSaveHours,
   staffSignOut,
 } from "@/app/tim/actions";
+import { MAX_CLIENT_NOTE } from "@/app/admin/klijenti/client-text";
 import { AdminDayAgenda } from "@/components/AdminDayAgenda";
 import { AdminNewAppointmentDialog } from "@/components/AdminNewAppointmentDialog";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
@@ -19,6 +21,7 @@ import { HoursDayRows, useSavedHours } from "@/components/HoursDayRows";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { RatingStars } from "@/components/RatingStars";
 import { RescheduleModal } from "@/components/RescheduleModal";
+import { SaveButton } from "@/components/SaveButton";
 import {
   type Appointment,
   addCalendarDays,
@@ -425,11 +428,20 @@ export function StaffApp({ initial }: { initial: StaffHome }) {
               {opened.note}
             </p>
           ) : null}
-          {home.clientNotes[opened.id] ? (
-            <p className="mt-3 rounded-xl bg-background px-3 py-2 text-sm [overflow-wrap:anywhere]">
-              <span className="text-muted">Beleška salona: </span>
-              {home.clientNotes[opened.id]}
-            </p>
+          {home.clientNotes[opened.id] !== undefined ? (
+            <ClientNote
+              key={opened.id}
+              appointmentId={opened.id}
+              note={home.clientNotes[opened.id]}
+              onSaved={(note) => {
+                setHome((current) => ({
+                  ...current,
+                  clientNotes: { ...current.clientNotes, [opened.id]: note },
+                }));
+                // The same client may have other appointments here.
+                void refresh();
+              }}
+            />
           ) : null}
 
           <div className="mt-5 flex flex-wrap gap-2">
@@ -877,6 +889,91 @@ function MeTab({
       >
         Odjavi se sa ovog telefona
       </button>
+    </section>
+  );
+}
+
+/** The salon's note about the client, which the employee may change too. */
+function ClientNote({
+  appointmentId,
+  note,
+  onSaved,
+}: {
+  appointmentId: string;
+  note: string;
+  onSaved: (note: string) => void;
+}) {
+  // Null while the note is only being read.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const save = async () => {
+    const result = await staffSaveClientNote(appointmentId, draft ?? "");
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    setError("");
+    setDraft(null);
+    onSaved(result.note);
+    return true;
+  };
+
+  return (
+    <section
+      aria-labelledby="staff-client-note-title"
+      className="mt-3 rounded-xl bg-background px-3 py-2 text-sm"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="staff-client-note-title" className="text-muted">
+          Beleška salona
+        </h3>
+        {draft === null ? (
+          <button
+            type="button"
+            onClick={() => setDraft(note)}
+            className="py-1 text-accent-text underline"
+          >
+            {note ? "Izmeni" : "Dodaj"}
+          </button>
+        ) : null}
+      </div>
+      {draft === null ? (
+        note ? (
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{note}</p>
+        ) : null
+      ) : (
+        <div className="mt-2 grid gap-2 pb-1">
+          <textarea
+            aria-labelledby="staff-client-note-title"
+            autoFocus
+            rows={3}
+            maxLength={MAX_CLIENT_NOTE}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Npr. alergija na farbu, voli kraće sa strane…"
+            className="rounded-xl border border-accent-muted/30 bg-surface p-3 text-base"
+          />
+          {error ? (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <SaveButton onClick={save} className={mainButton} />
+            <button
+              type="button"
+              className={quietButton}
+              onClick={() => {
+                setDraft(null);
+                setError("");
+              }}
+            >
+              Odustani
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

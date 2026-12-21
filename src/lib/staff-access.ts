@@ -16,7 +16,7 @@ export type StaffPermissions = {
   teamHours: boolean;
   /** The client's phone number on the employee's own appointments. */
   clientPhone: boolean;
-  /** The salon's own note about the client. */
+  /** See and change the salon's note about the client of an own appointment. */
   clientNote: boolean;
   markNoShow: boolean;
   /** Write in a new appointment, for themselves only. */

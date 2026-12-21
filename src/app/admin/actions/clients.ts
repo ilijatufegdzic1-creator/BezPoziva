@@ -1,6 +1,5 @@
 "use server";
 
-import { MAX_CLIENT_NOTE } from "@/app/admin/klijenti/client-text";
 import {
   type AppointmentStatus,
   appointmentServiceLabel,
@@ -45,6 +44,7 @@ import {
   parseRuleNumber,
 } from "@/lib/booking-rules";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
+import { writeClientNote } from "@/lib/client-notes";
 
 export type ClientSummary = {
   phone: string;
@@ -415,37 +415,8 @@ export const allowClientBooking = async (phone: string) => {
 
 /** Saves the salon's note on a client; an empty note removes it. */
 export const saveClientNote = async (phone: string, note: string) => {
-  const phoneKey = clientPhoneKey(String(phone ?? ""));
-  if (!phoneKey || phoneKey.length > MAX_CLIENT_KEY_LENGTH) {
-    return { ok: false as const, error: "Nepoznat klijent." };
-  }
-  const text = String(note ?? "").trim();
-  if (text.length > MAX_CLIENT_NOTE) {
-    return {
-      ok: false as const,
-      error: `Beleška može imati najviše ${MAX_CLIENT_NOTE} znakova.`,
-    };
-  }
   const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
-  const { error } = text
-    ? await supabase.from("client_notes").upsert(
-        {
-          workspace_id: workspaceId,
-          phone_key: phoneKey,
-          note: text,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "workspace_id,phone_key" },
-      )
-    : // The row may also hold when the client was let to book again, so an
-      // emptied note is cleared, not deleted.
-      await supabase
-        .from("client_notes")
-        .update({ note: "", updated_at: new Date().toISOString() })
-        .eq("workspace_id", workspaceId)
-        .eq("phone_key", phoneKey);
-  if (error) return { ok: false as const, error: error.message };
-  return { ok: true as const, note: text };
+  return writeClientNote(supabase, workspaceId, phone, note);
 };
 
 /** The next appointments of a client's history, after the `offset` shown. */

@@ -81,33 +81,37 @@ const readMonth = async (scope: StaffScope, today: string) => {
   };
 };
 
-/** The salon's notes about the clients of these appointments, by appointment. */
+/**
+ * The salon's notes about the clients of these appointments, by appointment.
+ * An empty text means the client has no note yet; an appointment that is
+ * missing has no phone to keep one under, or its note could not be read, so
+ * the page does not offer to write over it.
+ */
 const readClientNotes = async (scope: StaffScope, own: Appointment[]) => {
   const keyOf = new Map(
     own
       .map((item) => [item.id, clientPhoneKey(item.phone)] as const)
       .filter(([, key]) => key),
   );
-  const keys = [...new Set(keyOf.values())];
+  const keys = [...new Set(keyOf.values())].slice(0, 500);
   if (keys.length === 0) return {};
   const { data, error } = await scope.supabase
     .from("client_notes")
     .select("phone_key, note")
     .eq("workspace_id", scope.workspaceId)
-    .in("phone_key", keys.slice(0, 500));
+    .in("phone_key", keys);
   if (error) {
     console.error("[tim] notes", error.message);
     return {};
   }
-  const noteOf = new Map(
-    (data ?? [])
-      .map((row) => [row.phone_key as string, String(row.note ?? "").trim()] as const)
-      .filter(([, note]) => note),
-  );
+  const noteOf = new Map(keys.map((key) => [key, ""]));
+  for (const row of data ?? []) {
+    noteOf.set(row.phone_key as string, String(row.note ?? "").trim());
+  }
   const result: Record<string, string> = {};
   for (const [id, key] of keyOf) {
     const note = noteOf.get(key);
-    if (note) result[id] = note;
+    if (note !== undefined) result[id] = note;
   }
   return result;
 };

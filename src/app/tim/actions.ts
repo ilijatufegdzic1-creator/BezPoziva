@@ -9,6 +9,7 @@ import {
   moveSalonAppointment,
   setAppointmentStatus,
 } from "@/lib/appointments-write";
+import { writeClientNote } from "@/lib/client-notes";
 import { saveEmployeeHours } from "@/lib/employee-hours";
 import { workspaceCacheTag } from "@/lib/public-cache";
 import {
@@ -57,7 +58,7 @@ const ownAppointment = async (scope: StaffScope, id: string) => {
   if (!isWorkspaceId(id)) return null;
   const { data, error } = await scope.supabase
     .from("appointments")
-    .select("id, status, start_time")
+    .select("id, status, start_time, phone")
     .eq("id", id)
     .eq("workspace_id", scope.workspaceId)
     .eq("staff_id", scope.employeeId)
@@ -68,6 +69,7 @@ const ownAppointment = async (scope: StaffScope, id: string) => {
         id: data.id as string,
         status: data.status as AppointmentStatus,
         startTime: data.start_time as string,
+        phone: (data.phone as string | null) ?? "",
       }
     : null;
 };
@@ -89,6 +91,25 @@ export const staffMarkNoShow = async (appointmentId: string) =>
       own.id,
       "no_show",
       scope.employeeName,
+    );
+  });
+
+/**
+ * The salon's note about the client of the employee's own appointment. The
+ * client is found through the appointment, so the page never names a phone.
+ */
+export const staffSaveClientNote = async (
+  appointmentId: string,
+  note: string,
+) =>
+  withStaff("clientNote", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    return writeClientNote(
+      scope.supabase,
+      scope.workspaceId,
+      own.phone,
+      note,
     );
   });
 
