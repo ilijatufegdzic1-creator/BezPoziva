@@ -121,11 +121,43 @@ export const dayBreaks = (hours: BusinessHours): DayBreak[] =>
 export const HOURS_COLUMNS =
   "day, enabled, start_time, end_time, break_start, break_end";
 
+/**
+ * Odmor: whole days one employee takes no appointments while the salon stays
+ * open. Date keys ("2026-12-21"), both ends included.
+ */
+export type TimeOff = { start: string; end: string };
+
+export const isOnTimeOff = (dateKey: string, timeOff: TimeOff[] | undefined) =>
+  Boolean(
+    timeOff?.some((item) => item.start <= dateKey && dateKey <= item.end),
+  );
+
+/** The period that covers `dateKey`, joined with the ones that follow it without a gap. */
+export const timeOffAround = (
+  dateKey: string,
+  timeOff: TimeOff[] | undefined,
+): TimeOff | null => {
+  const sorted = [...(timeOff ?? [])].sort((a, b) =>
+    a.start.localeCompare(b.start),
+  );
+  const first = sorted.find(
+    (item) => item.start <= dateKey && dateKey <= item.end,
+  );
+  if (!first) return null;
+  let { end } = first;
+  for (const item of sorted) {
+    if (item.start <= addCalendarDays(end, 1) && item.end > end) end = item.end;
+  }
+  return { start: first.start, end };
+};
+
 export type Employee = {
   id: string;
   name: string;
   hours: BusinessHours[];
   serviceIds: string[];
+  /** Days this person is away; nothing can be booked with them then. */
+  timeOff?: TimeOff[];
 };
 
 export const FIRST_AVAILABLE_ID = "first-available";
@@ -799,6 +831,21 @@ export const hoursFromRows = (hoursRows: HoursRow[]): BusinessHours[] =>
     };
   });
 
+export type TimeOffRow = { start_date: string; end_date: string };
+
+/** Periods that are not over yet, earliest first; past ones cannot affect anything shown. */
+export const timeOffFromRows = (
+  rows: TimeOffRow[] | null | undefined,
+  from = todayInSalon(),
+): TimeOff[] =>
+  (rows ?? [])
+    .map((row) => ({
+      start: String(row.start_date).slice(0, 10),
+      end: String(row.end_date).slice(0, 10),
+    }))
+    .filter((item) => item.end >= from)
+    .sort((a, b) => a.start.localeCompare(b.start));
+
 export const hoursForEmployee = (
   hoursRows: Array<HoursRow & { employee_id: string }>,
   employeeId: string,
@@ -839,6 +886,7 @@ export const employeeCanTake = (
   start: Date,
   end: Date,
 ) => {
+  if (isOnTimeOff(date, employee.timeOff)) return false;
   const day = weekdayInSalon(date);
   const hours = employee.hours.find((item) => item.day === day);
   if (!hours?.enabled) return false;
@@ -921,6 +969,7 @@ export const getAvailableSlots = ({
 
   const day = weekdayInSalon(date);
   const dayHours = selected
+    .filter((item) => !isOnTimeOff(date, item.timeOff))
     .map((item) => item.hours.find((entry) => entry.day === day))
     .filter((item): item is BusinessHours => Boolean(item?.enabled));
   if (dayHours.length === 0) return [];
@@ -1009,7 +1058,9 @@ export const isWorkingDay = (
       serviceIds.every((id) => item.serviceIds.includes(id)),
   );
   return list.some(
-    (item) => item.hours.find((entry) => entry.day === day)?.enabled,
+    (item) =>
+      !isOnTimeOff(dateKey, item.timeOff) &&
+      item.hours.find((entry) => entry.day === day)?.enabled,
   );
 };
 

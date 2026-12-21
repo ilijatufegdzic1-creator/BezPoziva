@@ -162,6 +162,27 @@ describe("buildDayGrid", () => {
     expect(grid?.columns[0].gaps).toEqual([]);
   });
 
+  it("marks only the employee on time off as not working", () => {
+    const grid = buildDayGrid({
+      dateKey: DAY,
+      appointments: [appointment("a", "marko", "10:00", "11:00")],
+      employees,
+      schedule: schedule({
+        timeOffByEmployee: { marko: [{ start: "2026-12-10", end: DAY }] },
+      }),
+    });
+    expect(grid?.closed).toBe(false);
+    const [marko, ana] = grid?.columns ?? [];
+    expect(marko.working).toBeNull();
+    expect(marko.timeOff).toBe(true);
+    expect(marko.gaps).toEqual([]);
+    // The appointment that was already booked stays on the day.
+    expect(marko.blocks).toHaveLength(1);
+    expect(ana.working).toEqual({ start: 12 * 60, end: 20 * 60 });
+    expect(ana.timeOff).toBe(false);
+    expect(placeInGrid(grid!, { start: 10 * 60, end: 11 * 60 }).offHours).toBe(true);
+  });
+
   it("has nothing to show when nobody works and nothing is booked", () => {
     const sunday = "2026-12-13";
     expect(

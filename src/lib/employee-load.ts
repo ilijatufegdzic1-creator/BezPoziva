@@ -1,10 +1,12 @@
 import {
   type BusinessHours,
+  type TimeOff,
   addCalendarDays,
   dayBreaks,
   DAY_FULL,
   formatTime,
   isClosedDay,
+  isOnTimeOff,
   toDateKey,
   weekdayInSalon,
 } from "@/lib/booking";
@@ -24,6 +26,8 @@ export type DayLoad = {
   dateKey: string;
   /** Null when the employee does not work that day. */
   working: LoadRange | null;
+  /** On time off (odmor) that day; `working` is null then. */
+  timeOff: boolean;
   pauses: LoadRange[];
   /** Booked time, overlapping appointments merged. */
   blocks: LoadRange[];
@@ -82,9 +86,12 @@ export const dayLoad = (
   closedDays: string[],
   booked: BookedTime[],
   dateKey: string,
+  timeOff: TimeOff[] = [],
 ): DayLoad => {
   const day = hours?.find((item) => item.day === weekdayInSalon(dateKey));
-  const open = Boolean(day?.enabled) && !isClosedDay(dateKey, closedDays);
+  const away = isOnTimeOff(dateKey, timeOff);
+  const open =
+    Boolean(day?.enabled) && !isClosedDay(dateKey, closedDays) && !away;
   const range =
     open && day
       ? { start: timeToMinutes(day.start), end: timeToMinutes(day.end) }
@@ -109,6 +116,7 @@ export const dayLoad = (
   return {
     dateKey,
     working,
+    timeOff: away,
     pauses,
     blocks,
     count: ranges.length,
@@ -137,10 +145,11 @@ export const nextWorkingDay = (
   hours: BusinessHours[] | undefined,
   closedDays: string[],
   today: string,
+  timeOff: TimeOff[] = [],
 ) => {
   for (let offset = 1; offset <= 7; offset += 1) {
     const dateKey = addCalendarDays(today, offset);
-    const load = dayLoad(hours, closedDays, [], dateKey);
+    const load = dayLoad(hours, closedDays, [], dateKey, timeOff);
     if (load.working) {
       return {
         dateKey,

@@ -3,6 +3,8 @@ import {
   type BusinessHours,
   dayBreaks,
   formatTime,
+  isOnTimeOff,
+  type TimeOff,
   toDateKey,
   weekdayInSalon,
 } from "@/lib/booking";
@@ -13,13 +15,23 @@ export type StaffSchedule = {
   /** Empty while the salon has not saved its own hours. */
   salonHours: BusinessHours[];
   closedDays: string[];
+  /** Odmor per employee: days that person is away while the salon works. */
+  timeOffByEmployee?: Record<string, TimeOff[]>;
 };
 
 export const EMPTY_STAFF_SCHEDULE: StaffSchedule = {
   hoursByEmployee: {},
   salonHours: [],
   closedDays: [],
+  timeOffByEmployee: {},
 };
+
+/** Whether that employee is on time off (odmor) on `dateKey`. */
+export const awayOn = (
+  schedule: StaffSchedule,
+  employeeId: string,
+  dateKey: string,
+) => isOnTimeOff(dateKey, schedule.timeOffByEmployee?.[employeeId]);
 
 /** Column id for appointments without a (still existing) employee. */
 export const UNASSIGNED_COLUMN_ID = "unassigned";
@@ -43,6 +55,8 @@ export type GridColumn = {
   name: string;
   /** Null when this person does not work that day. */
   working: MinuteRange | null;
+  /** On time off (odmor) that day; `working` is null then. */
+  timeOff?: boolean;
   /** Pauses inside working hours: shaded, and nothing is offered there. */
   pauses?: MinuteRange[];
   blocks: GridBlock[];
@@ -213,9 +227,11 @@ export const buildDayGrid = ({
     : employees;
 
   const columns: GridColumn[] = shown.map((employee) => {
-    const working = closed
-      ? null
-      : workingRange(schedule.hoursByEmployee[employee.id], weekday);
+    const timeOff = awayOn(schedule, employee.id, dateKey);
+    const working =
+      closed || timeOff
+        ? null
+        : workingRange(schedule.hoursByEmployee[employee.id], weekday);
     const own = ranged.filter((item) => item.appointment.staffId === employee.id);
     const pauses = pauseRanges(
       schedule.hoursByEmployee[employee.id],
@@ -226,6 +242,7 @@ export const buildDayGrid = ({
       id: employee.id,
       name: employee.name,
       working,
+      timeOff,
       pauses,
       blocks: placeBlocks(own),
       gaps: freeGaps(working, [...own, ...pauses]),

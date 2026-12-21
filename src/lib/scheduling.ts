@@ -18,28 +18,36 @@ import {
   type HoursRow,
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
+  timeOffFromRows,
+  type TimeOffRow,
   toDateTime,
 } from "@/lib/booking";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-/** One round trip: employees with their hours and offered services embedded. */
+/** One round trip: employees with their hours, time off and offered services embedded. */
 export const STAFF_SCHEDULE_COLUMNS =
-  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_services(service_id)";
+  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_services(service_id), employee_time_off(start_date, end_date)";
 
 type StaffScheduleRow = {
   id: string;
   name: string;
   employee_hours: Array<HoursRow & { employee_id: string }> | null;
   employee_services: Array<{ service_id: string }> | null;
+  employee_time_off: TimeOffRow[] | null;
 };
 
 type SalonHoursRow = HoursRow;
 
+/**
+ * `timeOffFrom` leaves out time off that ended before that day; pass "" to
+ * keep every period (a day in the past is being looked at).
+ */
 export const mapStaffSchedule = (
   rows: unknown[] | null,
   salonRows: SalonHoursRow[] | null,
+  timeOffFrom?: string,
 ): Employee[] => {
   const salonHours = bookableSalonHours(salonRows ?? []);
   return ((rows ?? []) as StaffScheduleRow[]).map((row) => ({
@@ -50,6 +58,7 @@ export const mapStaffSchedule = (
       salonHours,
     ),
     serviceIds: (row.employee_services ?? []).map((link) => link.service_id),
+    timeOff: timeOffFromRows(row.employee_time_off, timeOffFrom),
   }));
 };
 
@@ -106,7 +115,12 @@ export const loadSchedulingCatalog = async (
   if (salonError) throw new Error(salonError.message);
 
   return {
-    employees: mapStaffSchedule(staffRows, salonRows as SalonHoursRow[] | null),
+    // Every period: the salon also places appointments on days that passed.
+    employees: mapStaffSchedule(
+      staffRows,
+      salonRows as SalonHoursRow[] | null,
+      "",
+    ),
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
     ),

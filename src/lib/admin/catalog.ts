@@ -4,6 +4,9 @@ import {
   type BusinessHours,
   type Service,
   type ServiceCategory,
+  type TimeOff,
+  type TimeOffRow,
+  addCalendarDays,
   bookableSalonHours,
   clampHoursToSalon,
   hoursForEmployee,
@@ -11,7 +14,12 @@ import {
   mapPromoDealRows,
   mapServiceRow,
   SERVICE_SELECT_COLUMNS,
+  timeOffFromRows,
+  toDateKey,
+  toDateTime,
+  todayInSalon,
 } from "@/lib/booking";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 import {
   type ClientLoyalty,
   type ClientLoyaltyRow,
@@ -196,7 +204,9 @@ export const readStaffSchedule = async (
   ] = await Promise.all([
     supabase
       .from("employees")
-      .select("id, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end)")
+      .select(
+        "id, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_time_off(start_date, end_date)",
+      )
       .eq("workspace_id", workspaceId),
     supabase
       .from("salon_hours")
@@ -213,20 +223,140 @@ export const readStaffSchedule = async (
 
   const salonHours = bookableSalonHours(salonRows ?? []);
   const hoursByEmployee: Record<string, BusinessHours[]> = {};
+  const timeOffByEmployee: Record<string, TimeOff[]> = {};
   for (const row of (staffRows ?? []) as Array<{
     id: string;
     employee_hours: Parameters<typeof hoursForEmployee>[0] | null;
+    employee_time_off: TimeOffRow[] | null;
   }>) {
     hoursByEmployee[row.id] = clampHoursToSalon(
       hoursForEmployee(row.employee_hours ?? [], row.id),
       salonHours,
     );
+    // Every period, past ones too: the calendar also shows days that passed.
+    const timeOff = timeOffFromRows(row.employee_time_off, "");
+    if (timeOff.length > 0) timeOffByEmployee[row.id] = timeOff;
   }
   return {
     hoursByEmployee,
     salonHours,
     closedDays: (closedRows ?? []).map((item) => mapClosedDate(item.closed_date)),
+    timeOffByEmployee,
   };
+};
+
+/** One employee's time off (odmor) as the „Radno vreme“ page lists it. */
+export type TimeOffEntry = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  start: string;
+  end: string;
+  /** Appointments still ahead that already sit in the period. */
+  booked: number;
+};
+
+/**
+ * Time off that is not over yet, earliest first; only `employeeId`'s when
+ * given. Each period says how many appointments are still booked inside it.
+ */
+export const readTimeOff = async (
+  workspaceId: string,
+  employeeId?: string,
+): Promise<TimeOffEntry[]> => {
+  const supabase = createAdminClient();
+  const today = todayInSalon();
+  let query = supabase
+    .from("employee_time_off")
+    .select("id, employee_id, start_date, end_date, employees(name)")
+    .eq("workspace_id", workspaceId)
+    .gte("end_date", today)
+    .order("start_date")
+    .order("created_at");
+  if (employeeId) query = query.eq("employee_id", employeeId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const entries = (
+    (data ?? []) as unknown as Array<{
+      id: string;
+      employee_id: string;
+      start_date: string;
+      end_date: string;
+      employees: { name: string } | { name: string }[] | null;
+    }>
+  ).map((row) => {
+    const person = Array.isArray(row.employees) ? row.employees[0] : row.employees;
+    return {
+      id: row.id,
+      employeeId: row.employee_id,
+      employeeName: person?.name ?? "",
+      start: mapClosedDate(row.start_date),
+      end: mapClosedDate(row.end_date),
+      booked: 0,
+    };
+  });
+  if (entries.length === 0) return entries;
+
+  const lastDay = entries.reduce(
+    (max, item) => (item.end > max ? item.end : max),
+    today,
+  );
+  const rows = await fetchAllPages((from, to) =>
+    supabase
+      .from("appointments")
+      .select("id, staff_id, start_time")
+      .eq("workspace_id", workspaceId)
+      .in("staff_id", [...new Set(entries.map((item) => item.employeeId))])
+      .in("status", ["pending", "confirmed"])
+      // Only what is still ahead: nothing is left to move in the hours that passed.
+      .gte("start_time", new Date().toISOString())
+      .lt("start_time", toDateTime(addCalendarDays(lastDay, 1), "00:00").toISOString())
+      .order("start_time")
+      .order("id")
+      .range(from, to),
+  );
+  for (const row of rows as Array<{ staff_id: string; start_time: string }>) {
+    const dateKey = toDateKey(new Date(row.start_time));
+    for (const entry of entries) {
+      if (
+        entry.employeeId === row.staff_id &&
+        entry.start <= dateKey &&
+        dateKey <= entry.end
+      ) {
+        entry.booked += 1;
+      }
+    }
+  }
+  return entries;
+};
+
+/**
+ * Days that are not working days for the statistics: the salon's closed days
+ * and, when one employee is looked at, every day of that person's time off
+ * (odmor) up to today.
+ */
+export const readDaysOff = async (
+  workspaceId: string,
+  employeeId: string | null,
+) => {
+  const closedDays = await readClosedDays(workspaceId);
+  if (!employeeId) return closedDays;
+  const { data, error } = await createAdminClient()
+    .from("employee_time_off")
+    .select("start_date, end_date")
+    .eq("workspace_id", workspaceId)
+    .eq("employee_id", employeeId);
+  if (error) throw new Error(error.message);
+  const today = todayInSalon();
+  const days = new Set(closedDays);
+  for (const item of timeOffFromRows(data as TimeOffRow[] | null, "")) {
+    const last = item.end < today ? item.end : today;
+    for (let day = item.start; day <= last; day = addCalendarDays(day, 1)) {
+      days.add(day);
+    }
+  }
+  return [...days].sort();
 };
 
 export const readClosedDays = async (workspaceId: string) => {

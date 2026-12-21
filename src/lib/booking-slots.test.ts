@@ -2,8 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   INITIAL_HOURS,
   clampHoursToSalon,
+  employeeCanTake,
   findFirstAvailable,
   getAvailableSlots,
+  isOnTimeOff,
+  isWorkingDay,
+  timeOffAround,
+  timeOffFromRows,
   type BusyInterval,
   type BusinessHours,
   type Employee,
@@ -85,6 +90,86 @@ describe("slots & salon hours clamp", () => {
       closedDays: ["2026-03-16"],
     });
     expect(slots).toEqual([]);
+  });
+
+  it("offers nothing with an employee who is on time off, both ends included", () => {
+    const away = {
+      ...employee("e1"),
+      timeOff: [{ start: "2026-03-16", end: "2026-03-17" }],
+    };
+    const slotsOn = (date: string, employees: Employee[], staffId: string | null) =>
+      getAvailableSlots({ service, date, employees, appointments: [], staffId });
+
+    expect(slotsOn("2026-03-16", [away], null)).toEqual([]);
+    expect(slotsOn("2026-03-17", [away], "e1")).toEqual([]);
+    expect(slotsOn("2026-03-18", [away], "e1")).toHaveLength(6);
+    expect(isWorkingDay("2026-03-16", [away], null)).toBe(false);
+    expect(isWorkingDay("2026-03-18", [away], null)).toBe(true);
+  });
+
+  it("leaves a colleague's slots open while one employee is on time off", () => {
+    const away = {
+      ...employee("e1", weekdayHours("08:00", "20:00")),
+      timeOff: [{ start: "2026-03-16", end: "2026-03-16" }],
+    };
+    const here = employee("e2");
+    const options = {
+      service,
+      date: "2026-03-16",
+      employees: [away, here],
+      appointments: [],
+    };
+    // The window is the colleague's hours, not the absent person's longer day.
+    expect(getAvailableSlots({ ...options, staffId: null })).toEqual([
+      "09:00",
+      "09:30",
+      "10:00",
+      "10:30",
+      "11:00",
+      "11:30",
+    ]);
+    expect(getAvailableSlots({ ...options, staffId: "e1" })).toEqual([]);
+    expect(isWorkingDay("2026-03-16", [away, here], null)).toBe(true);
+    expect(isWorkingDay("2026-03-16", [away, here], "e1")).toBe(false);
+    expect(
+      employeeCanTake(
+        away,
+        "2026-03-16",
+        new Date("2026-03-16T10:00:00+01:00"),
+        new Date("2026-03-16T10:30:00+01:00"),
+      ),
+    ).toBe(false);
+  });
+
+  it("joins periods that follow each other into one absence", () => {
+    const timeOff = [
+      { start: "2026-03-18", end: "2026-03-20" },
+      { start: "2026-03-16", end: "2026-03-17" },
+      { start: "2026-03-25", end: "2026-03-26" },
+    ];
+    expect(timeOffAround("2026-03-16", timeOff)).toEqual({
+      start: "2026-03-16",
+      end: "2026-03-20",
+    });
+    expect(timeOffAround("2026-03-21", timeOff)).toBeNull();
+    expect(isOnTimeOff("2026-03-26", timeOff)).toBe(true);
+    expect(isOnTimeOff("2026-03-27", timeOff)).toBe(false);
+  });
+
+  it("timeOffFromRows drops periods that are over", () => {
+    expect(
+      timeOffFromRows(
+        [
+          { start_date: "2026-03-20", end_date: "2026-03-22" },
+          { start_date: "2026-03-01", end_date: "2026-03-15" },
+          { start_date: "2026-03-10", end_date: "2026-03-16" },
+        ],
+        "2026-03-16",
+      ),
+    ).toEqual([
+      { start: "2026-03-10", end: "2026-03-16" },
+      { start: "2026-03-20", end: "2026-03-22" },
+    ]);
   });
 
   it("getAvailableSlots skips overlapping busy intervals", () => {

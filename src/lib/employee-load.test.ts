@@ -62,6 +62,25 @@ describe("freeFrom", () => {
   });
 });
 
+describe("time off", () => {
+  const timeOff = [{ start: MONDAY, end: "2026-03-18" }];
+
+  it("has no working time on a day of time off, and still counts what is booked", () => {
+    const load = dayLoad(hours(), [], [booked("09:00", "10:00")], MONDAY, timeOff);
+    expect(load.working).toBeNull();
+    expect(load.timeOff).toBe(true);
+    expect(load.workMinutes).toBe(0);
+    expect(load.count).toBe(1);
+    expect(dayLoad(hours(), [], [], "2026-03-19", timeOff).timeOff).toBe(false);
+  });
+
+  it("looks for the next working day after the time off", () => {
+    expect(nextWorkingDay(hours(), [], "2026-03-15", timeOff)?.dateKey).toBe(
+      "2026-03-19",
+    );
+  });
+});
+
 describe("nextWorkingDay", () => {
   it("names tomorrow, or the weekday further ahead", () => {
     expect(nextWorkingDay(hours(), [], "2026-03-15")?.label).toBe("sutra");
