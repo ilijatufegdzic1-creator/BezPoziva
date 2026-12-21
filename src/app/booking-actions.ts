@@ -15,6 +15,7 @@ import {
   formatTime,
   getAvailableSlots,
   isValidEmail,
+  isValidPhone,
   isWithinBookingHorizon,
   lastBookableDate,
   mapServiceRow,
@@ -288,6 +289,9 @@ export const createAppointment = async (input: {
     note.length > BOOKING_FIELD_LIMITS.note
   ) {
     return { ok: false as const, error: "Neko polje je predugačko." };
+  }
+  if (!isValidPhone(phone)) {
+    return { ok: false as const, error: "Unesite ispravan broj telefona." };
   }
   if (!isValidEmail(email)) {
     return { ok: false as const, error: "Unesite ispravan email." };

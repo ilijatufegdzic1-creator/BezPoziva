@@ -66,6 +66,17 @@ export const BOOKING_FIELD_LIMITS = {
 export const isValidEmail = (value: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+/**
+ * A phone somebody can be called on: digits with the usual separators, and
+ * 8 to 15 of them. Stops "abc" and half-typed numbers, not real formats.
+ */
+export const isValidPhone = (value: string) => {
+  const trimmed = value.trim();
+  if (!/^\+?[\d\s()./-]+$/.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "").length;
+  return digits >= 8 && digits <= 15;
+};
+
 export type Appointment = {
   id: string;
   clientName: string;

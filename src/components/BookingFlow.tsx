@@ -17,6 +17,7 @@ import {
   getAvailableSlots,
   getUpcomingDates,
   isValidEmail,
+  isValidPhone,
   lastBookableDate,
   promoPriceFor,
   promoWeekdayHintForServices,
@@ -99,7 +100,8 @@ export function BookingFlow({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [detailsService, setDetailsService] = useState<Service | null>(null);
   const [comboError, setComboError] = useState("");
-  const [dayCount, setDayCount] = useState(10);
+  // Said once after choosing an employee took a chosen service away.
+  const [staffNotice, setStaffNotice] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [confirmedSlot, setConfirmedSlot] = useState("");
   // The time „Prvi slobodan termin“ pointed at, marked among the day's times.
@@ -205,14 +207,38 @@ export function BookingFlow({
     return promoWeekdayHintForServices(activeSelectedIds, promoDeals);
   }, [activeSelectedIds, promoActive, promoDeals]);
 
-  const horizonDays = useMemo(() => bookingHorizonDays(), []);
-  const lastDateLabel = useMemo(
-    () => formatDayLabel(lastBookableDate()).full,
-    [],
-  );
-  const visibleDays = useMemo(
-    () => getUpcomingDates(Math.min(dayCount, horizonDays)),
-    [dayCount, horizonDays],
+  const lastDateLabel = useMemo(() => {
+    const last = formatDayLabel(lastBookableDate());
+    return `${last.day}. ${last.month}`;
+  }, []);
+  // Every day that can be booked: the strip scrolls, nothing is held back.
+  const visibleDays = useMemo(() => getUpcomingDates(bookingHorizonDays()), []);
+
+  // Today with no time left (late in the day, or full) is not offered.
+  const today = visibleDays[0] ?? "";
+  const todayFull = useMemo(
+    () =>
+      step === "days" &&
+      Boolean(today) &&
+      getAvailableSlots({
+        service: bookingService,
+        date: today,
+        employees,
+        appointments,
+        staffId: selectedStaffId,
+        closedDays,
+        requiredServiceIds: activeSelectedIds,
+      }).length === 0,
+    [
+      activeSelectedIds,
+      appointments,
+      bookingService,
+      closedDays,
+      employees,
+      selectedStaffId,
+      step,
+      today,
+    ],
   );
 
   const availableSlots = useMemo(
@@ -296,6 +322,7 @@ export function BookingFlow({
 
   const toggleService = (id: string) => {
     setComboError("");
+    setStaffNotice("");
     setSelectedIds((current) => {
       if (!allowMultiService) {
         return current.includes(id) ? [] : [id];
@@ -319,7 +346,7 @@ export function BookingFlow({
     setSelectedDate("");
     setSuggestedSlot("");
     setConfirmedSlot("");
-    setDayCount(10);
+    setStaffNotice("");
     setFormError("");
     setDaysError("");
     goToStep("days", "forward");
@@ -328,9 +355,6 @@ export function BookingFlow({
 
   const goToFirstAvailable = () => {
     if (!firstAvailable) return;
-    // The day may lie past the ones shown so far.
-    const position = getUpcomingDates(horizonDays).indexOf(firstAvailable.date);
-    if (position >= 0) setDayCount((count) => Math.max(count, position + 1));
     if (firstAvailable.date !== selectedDate) selectDay(firstAvailable.date);
     setSuggestedSlot(firstAvailable.slot);
   };
@@ -359,7 +383,6 @@ export function BookingFlow({
     setComboError("");
     setFormError("");
     setDaysError("");
-    setDayCount(10);
     setClientName("");
     setPhone("");
     setEmail("");
@@ -370,6 +393,10 @@ export function BookingFlow({
   const openFinalModal = () => {
     if (!clientName.trim() || !phone.trim() || !email.trim()) {
       setFormError("Popunite ime, telefon i email.");
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      setFormError("Unesite ispravan broj telefona.");
       return;
     }
     if (!isValidEmail(email.trim())) {
@@ -457,6 +484,19 @@ export function BookingFlow({
       employees,
       nextStaffId,
     );
+    // Services this employee does not do leave the choice; say which, so
+    // the count does not drop without a word.
+    const dropped = selectedServices.filter(
+      (service) => !nextOffered.some((item) => item.id === service.id),
+    );
+    const name = employees.find((item) => item.id === nextStaffId)?.name;
+    setStaffNotice(
+      dropped.length > 0 && name
+        ? `${name} ne radi: ${dropped.map((item) => item.name).join(", ")}. ${
+            dropped.length === 1 ? "Usluga je skinuta" : "Usluge su skinute"
+          } sa izbora.`
+        : "",
+    );
     setSelectedIds((ids) =>
       ids.filter((id) => nextOffered.some((item) => item.id === id)),
     );
@@ -507,12 +547,14 @@ export function BookingFlow({
           promoActive={promoActive}
           promoDeals={promoDeals}
           comboError={comboError}
+          notice={staffNotice}
           selectedTotals={selectedTotals}
           contactPhone={contactPhone}
           address={address}
           onSelectCategory={(key) => {
             setCategory(key);
             setComboError("");
+            setStaffNotice("");
           }}
           onToggleService={toggleService}
           onOpenDetails={setDetailsService}
@@ -533,9 +575,11 @@ export function BookingFlow({
         <DaysStep
           selectedName={selectedName}
           bookingDuration={bookingService?.duration}
+          staffName={
+            employees.length > 1 ? staffLabel(employees, selectedStaffId) : ""
+          }
           visibleDays={visibleDays}
-          dayCount={dayCount}
-          horizonDays={horizonDays}
+          fullDays={todayFull ? [today] : []}
           lastDateLabel={lastDateLabel}
           selectedDate={selectedDate}
           selectedDateLabel={selectedDateLabel}
@@ -551,7 +595,6 @@ export function BookingFlow({
           firstAvailableDate={firstAvailable?.date ?? ""}
           onFirstAvailable={goToFirstAvailable}
           onSelectDay={selectDay}
-          onShowMoreDays={() => setDayCount((count) => count + 5)}
           onSelectSlot={selectSlot}
         />
       </StepShell>

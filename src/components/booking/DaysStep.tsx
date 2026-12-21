@@ -13,9 +13,11 @@ const SLOT_MAX_DELAY_MS = 270;
 type DaysStepProps = {
   selectedName: string;
   bookingDuration?: number;
+  /** Whose time it is, where the salon has more than one employee. */
+  staffName?: string;
   visibleDays: string[];
-  dayCount: number;
-  horizonDays: number;
+  /** Working days with no time left; shown, but not for choosing. */
+  fullDays?: string[];
   lastDateLabel: string;
   selectedDate: string;
   selectedDateLabel: string;
@@ -33,16 +35,15 @@ type DaysStepProps = {
   firstAvailableDate: string;
   onFirstAvailable: () => void;
   onSelectDay: (dateKey: string) => void;
-  onShowMoreDays: () => void;
   onSelectSlot: (slot: string) => void;
 };
 
 export function DaysStep({
   selectedName,
   bookingDuration,
+  staffName = "",
   visibleDays,
-  dayCount,
-  horizonDays,
+  fullDays = [],
   lastDateLabel,
   selectedDate,
   selectedDateLabel,
@@ -58,7 +59,6 @@ export function DaysStep({
   firstAvailableDate,
   onFirstAvailable,
   onSelectDay,
-  onShowMoreDays,
   onSelectSlot,
 }: DaysStepProps) {
   const selectedDayRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +85,7 @@ export function DaysStep({
         <p className="min-w-0 text-sm text-muted">
           {selectedName}
           {selectedName && bookingDuration ? ` · ${bookingDuration} min` : ""}
+          {selectedName && staffName ? ` · ${staffName}` : ""}
         </p>
         {offerFirst ? (
           <button
@@ -101,13 +102,14 @@ export function DaysStep({
         <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
           {visibleDays.map((dateKey) => {
             const label = formatDayLabel(dateKey);
-            const working = isWorkingDay(
-              dateKey,
-              employees,
-              selectedStaffId,
-              activeSelectedIds,
-              closedDays,
-            );
+            const working =
+              isWorkingDay(
+                dateKey,
+                employees,
+                selectedStaffId,
+                activeSelectedIds,
+                closedDays,
+              ) && !fullDays.includes(dateKey);
             const selected = selectedDate === dateKey;
 
             return (
@@ -117,7 +119,7 @@ export function DaysStep({
                 ref={selected ? selectedDayRef : undefined}
                 disabled={!working}
                 onClick={() => onSelectDay(dateKey)}
-                className={`snap-start w-[4.75rem] shrink-0 rounded-2xl border px-3 py-3 text-center transition ${
+                className={`snap-start w-[4.25rem] shrink-0 rounded-2xl border px-2 py-3 text-center transition ${
                   selected
                     ? "border-accent bg-accent text-on-accent"
                     : working
@@ -133,19 +135,9 @@ export function DaysStep({
           })}
         </div>
 
-        {dayCount < horizonDays ? (
-          <button
-            type="button"
-            onClick={onShowMoreDays}
-            className="mt-3 w-full rounded-full border border-accent-muted/30 px-4 py-3 text-sm transition hover:border-accent"
-          >
-            Prikaži još dana
-          </button>
-        ) : (
-          <p className="mt-3 text-center text-sm text-muted">
-            Rezervacije su moguće do {lastDateLabel}.
-          </p>
-        )}
+        <p className="mt-2 text-center text-xs text-muted">
+          Prevucite za još dana · rezervacije do {lastDateLabel}
+        </p>
         {promoWeekdayHint ? (
           <p className="mt-2 text-sm text-muted">{promoWeekdayHint}</p>
         ) : null}

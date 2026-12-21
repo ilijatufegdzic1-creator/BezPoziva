@@ -29,6 +29,8 @@ type ServiceStepProps = {
   promoActive: boolean;
   promoDeals: PromoDeal[];
   comboError: string;
+  /** Not an error: what choosing an employee just changed. */
+  notice?: string;
   selectedTotals: { current: string; original: string | null };
   contactPhone?: string;
   address?: string;
@@ -53,6 +55,7 @@ export function ServiceStep({
   promoActive,
   promoDeals,
   comboError,
+  notice = "",
   selectedTotals,
   contactPhone = "",
   address = "",
@@ -225,6 +228,16 @@ export function ServiceStep({
           className="settle-in mb-3 shrink-0 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm"
         >
           {comboError}
+        </p>
+      ) : null}
+
+      {notice && !comboError ? (
+        <p
+          key={notice}
+          role="status"
+          className="settle-in mb-3 shrink-0 rounded-xl border border-accent-muted/30 bg-surface p-3 text-sm"
+        >
+          {notice}
         </p>
       ) : null}
 
