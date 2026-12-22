@@ -5,7 +5,6 @@ import {
   type AppointmentStatus,
   type BusyInterval,
   type Employee,
-  addCalendarDays,
   BOOKING_FIELD_LIMITS,
   BOOKING_HORIZON_MESSAGE,
   combinedDuration,
@@ -23,7 +22,6 @@ import {
   normalizePhone,
   SERVICE_SELECT_COLUMNS,
   toDateKey,
-  toDateTime,
   todayHoursLine,
   todayInSalon,
 } from "@/lib/booking";
@@ -37,7 +35,11 @@ import { loyaltyActiveOn, loyaltySettingsFromRow } from "@/lib/loyalty";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
-import { mapStaffSchedule, STAFF_SCHEDULE_COLUMNS } from "@/lib/scheduling";
+import {
+  dayWindow,
+  mapStaffSchedule,
+  STAFF_SCHEDULE_COLUMNS,
+} from "@/lib/scheduling";
 import { cachedForWorkspace } from "@/lib/public-cache";
 import {
   fetchPublicSiteAppearance,
@@ -67,24 +69,29 @@ const APPOINTMENT_ID_RE =
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-/** Busy intervals from now to the end of the booking horizon. */
+/**
+ * Busy intervals from now to the end of the booking horizon, or of one day
+ * only.
+ */
 const loadBusyIntervals = async (
   admin: AdminClient,
   workspaceId: string,
+  onlyDay?: string,
 ): Promise<BusyInterval[]> => {
-  const nowIso = new Date().toISOString();
-  const horizonEndIso = toDateTime(
-    addCalendarDays(lastBookableDate(), 1),
-    "00:00",
-  ).toISOString();
+  const { from: fromIso, to: toIso } = onlyDay
+    ? dayWindow(onlyDay)
+    : {
+        from: new Date().toISOString(),
+        to: dayWindow(lastBookableDate()).to,
+      };
   const rows = await fetchAllPages((from, to) =>
     admin
       .from("appointments")
       .select("staff_id, start_time, end_time, status")
       .eq("workspace_id", workspaceId)
       .not("status", "in", "(cancelled,no_show)")
-      .gte("end_time", nowIso)
-      .lt("start_time", horizonEndIso)
+      .gt("end_time", fromIso)
+      .lt("start_time", toIso)
       .order("start_time")
       .order("id")
       .range(from, to),
@@ -151,10 +158,15 @@ const loadCatalogRows = async (workspaceId: string) => {
  *
  * `availability: false` leaves busy slots and closed days out (empty lists):
  * the landing view shows neither, so the home page does not wait for them.
+ * `onlyDay` reads the busy slots of that day alone, enough to check one slot.
  */
 const loadBookingCatalog = async (
   workspaceId: string,
-  { cached, availability = true }: { cached: boolean; availability?: boolean },
+  {
+    cached,
+    availability = true,
+    onlyDay,
+  }: { cached: boolean; availability?: boolean; onlyDay?: string },
 ) => {
   const admin = createAdminClient();
   const [rows, appointments, closedDays] = await Promise.all([
@@ -163,7 +175,7 @@ const loadBookingCatalog = async (
           loadCatalogRows(workspaceId),
         )
       : loadCatalogRows(workspaceId),
-    availability ? loadBusyIntervals(admin, workspaceId) : [],
+    availability ? loadBusyIntervals(admin, workspaceId, onlyDay) : [],
     availability ? loadClosedDays(admin, workspaceId) : [],
   ]);
 
@@ -332,7 +344,8 @@ export const createAppointment = async (input: {
   if (!isValidEmail(email)) {
     return { ok: false as const, error: "Unesite ispravan email." };
   }
-  if ((await getSiteWorkspace()).status !== "active") {
+  const site = await getSiteWorkspace();
+  if (site.status !== "active") {
     return { ok: false as const, error: BOOKING_PAUSED_MESSAGE };
   }
   const start = new Date(input.startTime);
@@ -353,7 +366,7 @@ export const createAppointment = async (input: {
       const id = await getPublicWorkspaceId();
       await expireUnconfirmedAppointments(id);
       const [catalog, paused] = await Promise.all([
-        loadBookingCatalog(id, { cached: false }),
+        loadBookingCatalog(id, { cached: false, onlyDay: toDateKey(start) }),
         pausedForNoShows(id, phone),
       ]);
       return { workspaceId: id, catalog, paused };
@@ -363,7 +376,9 @@ export const createAppointment = async (input: {
     }
   };
   const [allowed, loaded] = await Promise.all([
-    consumeRateLimit("booking", 10, 60 * 60),
+    // Counted per salon: people on one network (a mobile provider, an office)
+    // share an address, and booking at one salon must not use up another's.
+    consumeRateLimit(`booking:${site.id}`, 10, 60 * 60),
     loadCatalog(),
   ]);
   if (!allowed) {

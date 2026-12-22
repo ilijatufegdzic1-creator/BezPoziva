@@ -64,6 +64,12 @@ export const mapStaffSchedule = (
   }));
 };
 
+/** One salon day: what ends after `from` and starts before `to` touches it. */
+export const dayWindow = (dayKey: string) => ({
+  from: toDateTime(dayKey, "00:00").toISOString(),
+  to: toDateTime(addCalendarDays(dayKey, 1), "00:00").toISOString(),
+});
+
 export const loadSchedulingCatalog = async (
   supabase: AdminClient,
   workspaceId: string,
@@ -75,9 +81,8 @@ export const loadSchedulingCatalog = async (
     .eq("workspace_id", workspaceId)
     .not("status", "in", "(cancelled,no_show)");
   if (dayKey) {
-    const start = toDateTime(dayKey, "00:00").toISOString();
-    const end = toDateTime(addCalendarDays(dayKey, 1), "00:00").toISOString();
-    appointmentQuery = appointmentQuery.gt("end_time", start).lt("start_time", end);
+    const { from, to } = dayWindow(dayKey);
+    appointmentQuery = appointmentQuery.gt("end_time", from).lt("start_time", to);
   } else {
     appointmentQuery = appointmentQuery.gte("end_time", new Date().toISOString());
   }
