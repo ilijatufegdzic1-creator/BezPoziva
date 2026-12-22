@@ -1365,7 +1365,7 @@ function ClientNote({
             maxLength={MAX_CLIENT_NOTE}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Npr. alergija na farbu, voli kraće sa strane…"
+            placeholder="Npr. voli kraće sa strane. Bez podataka o zdravlju."
             className="rounded-xl border border-accent-muted/30 bg-surface p-3 text-base"
           />
           {error ? (

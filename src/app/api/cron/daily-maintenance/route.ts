@@ -1,5 +1,6 @@
 import { sendSubscriptionDigest } from "@/lib/business-data";
 import { isCronAuthorized } from "@/lib/cron-auth";
+import { eraseInactiveClients } from "@/lib/erase-clients";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { pruneRateLimits } from "@/lib/rate-limit";
 import { pruneSalonEvents } from "@/lib/salon-events-data";
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
     ["prune_rate_limits", () => pruneRateLimits()],
     ["prune_salon_events", () => pruneSalonEvents()],
     ["prune_site_visits", () => pruneSiteVisits()],
+    ["erase_inactive_clients", () => eraseInactiveClients()],
     ["subscription_digest", () => sendSubscriptionDigest()],
   ];
   const failed: string[] = [];

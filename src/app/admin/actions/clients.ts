@@ -448,6 +448,39 @@ export const saveClientNote = async (phone: string, note: string) => {
   return writeClientNote(supabase, workspaceId, phone, note);
 };
 
+/**
+ * Erases a client: name, phone, email, notes, stamps and ratings. Their
+ * appointments stay in the calendar and the numbers without them.
+ */
+export const eraseClient = async (phone: string) => {
+  const phoneKey = clientPhoneKey(String(phone ?? ""));
+  if (!phoneKey || phoneKey.length > MAX_CLIENT_KEY_LENGTH) {
+    return { ok: false as const, error: "Nepoznat klijent." };
+  }
+  const { supabase, workspaceId } = await adminWriteScope({ publicData: false });
+  const { data, error } = await supabase.rpc("erase_client", {
+    p_workspace_id: workspaceId,
+    p_phone_key: phoneKey,
+  });
+  if (error) {
+    console.error("[eraseClient]", error.message);
+    return {
+      ok: false as const,
+      error: "Brisanje nije uspelo. Pokušajte ponovo.",
+    };
+  }
+  if (data === "upcoming") {
+    return {
+      ok: false as const,
+      error: "Klijent ima termin koji tek dolazi. Prvo otkažite taj termin.",
+    };
+  }
+  if (data !== "erased") {
+    return { ok: false as const, error: "Klijent nije pronađen." };
+  }
+  return { ok: true as const };
+};
+
 /** The next appointments of a client's history, after the `offset` shown. */
 export const getClientHistory = async (
   phone: string,

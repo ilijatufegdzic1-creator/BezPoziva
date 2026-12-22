@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   allowClientBooking,
+  eraseClient,
   getClientHistory,
   redeemLoyaltyReward,
   saveClientNote,
@@ -21,7 +23,7 @@ import { type ClientLoyalty, stampsWord } from "@/lib/loyalty";
 import { CLIENTS_PATH } from "../client-path";
 import { SaveButton } from "@/components/SaveButton";
 import { MAX_CLIENT_NOTE, agoLabel, daysWord, plural } from "../client-text";
-import { updateSavedClientLoyalty } from "../list-snapshot";
+import { dropSavedClient, updateSavedClientLoyalty } from "../list-snapshot";
 
 const cardClass = "rounded-xl border border-accent-muted/25 bg-surface p-3.5";
 
@@ -260,7 +262,56 @@ function ClientCardView({ card }: { card: ClientCard }) {
           initialHasMore={card.historyHasMore}
         />
       </div>
+
+      <EraseClient phone={card.phone} names={card.names} />
     </AdminPageFrame>
+  );
+}
+
+/** At the very end of the card: rarely needed, and it cannot be undone. */
+function EraseClient({ phone, names }: { phone: string; names: string[] }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+
+  const erase = async () => {
+    const result = await eraseClient(phone);
+    if (!result.ok) {
+      setConfirming(false);
+      setError(result.error);
+      return;
+    }
+    dropSavedClient(phone);
+    router.replace(CLIENTS_PATH);
+  };
+
+  return (
+    <div className="mt-8">
+      <button
+        type="button"
+        onClick={() => {
+          setError("");
+          setConfirming(true);
+        }}
+        className="text-[13px] text-muted underline underline-offset-2 transition hover:text-danger"
+      >
+        Obriši podatke klijenta
+      </button>
+      {error ? (
+        <p role="alert" className="mt-2 text-[13px] text-danger">
+          {error}
+        </p>
+      ) : null}
+      {confirming ? (
+        <ConfirmDialog
+          title="Obrisati podatke klijenta?"
+          description={`${names.join(", ")}: brišu se ime, telefon, email, beleška, pečati i ocene. Termini ostaju u statistici bez imena. Ovo ne može da se vrati.`}
+          confirmLabel="Obriši"
+          onConfirm={erase}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -309,7 +360,7 @@ function ClientNoteCard({ phone, initial }: { phone: string; initial: string }) 
             maxLength={MAX_CLIENT_NOTE}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Npr. alergija na farbu, voli kraće sa strane…"
+            placeholder="Npr. voli kraće sa strane. Bez podataka o zdravlju."
             className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm"
           />
           {error ? (

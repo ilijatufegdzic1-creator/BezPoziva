@@ -31,6 +31,12 @@ export const forgetClientList = () => {
   saved = null;
 };
 
+/** An erased client must not be in the list the salon comes back to. */
+export const dropSavedClient = (phone: string) => {
+  if (!saved) return;
+  saved = { ...saved, list: saved.list.filter((item) => item.phone !== phone) };
+};
+
 /** A reward used on the card must not come back as "ready" in the list. */
 export const updateSavedClientLoyalty = (
   phone: string,
