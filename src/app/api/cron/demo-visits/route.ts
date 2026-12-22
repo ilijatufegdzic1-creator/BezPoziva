@@ -1,6 +1,7 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { isDemoVisitsHour } from "@/lib/demo-visits";
 import { sendDemoVisits } from "@/lib/demo-visits-data";
+import { markJobDone } from "@/lib/job-runs";
 import { reportError } from "@/lib/report-error";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
   }
   try {
     const sent = await sendDemoVisits();
+    if (sent) await markJobDone("demo-visits");
     return Response.json({ sent }, { status: sent ? 200 : 500 });
   } catch (error) {
     reportError("[cron] demo visits", error);

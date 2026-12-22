@@ -1,5 +1,6 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendAllDailyReviews } from "@/lib/daily-review";
+import { markJobDone } from "@/lib/job-runs";
 import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -30,6 +31,8 @@ export async function GET(request: Request) {
       (item) =>
         !item.ok || (!item.sent && item.reason === "telegram_unavailable"),
     );
+    // It ran; a salon it could not finish is reported below and tried again.
+    await markJobDone("daily-review");
     for (const item of failed) {
       reportError(
         "[cron] daily review",

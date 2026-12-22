@@ -1,5 +1,6 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { deleteDemoVisitorBookings } from "@/lib/demo-booking-data";
+import { markJobDone } from "@/lib/job-runs";
 import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -33,5 +34,6 @@ export async function GET(request: Request) {
     reportError("[cron] demo fill", error);
     return Response.json({ error: error.message }, { status: 500 });
   }
+  await markJobDone("demo-fill");
   return Response.json({ inserted: data ?? 0 });
 }

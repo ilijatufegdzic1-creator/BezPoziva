@@ -1,4 +1,5 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
+import { markJobDone } from "@/lib/job-runs";
 import { reportError } from "@/lib/report-error";
 import { ensureTelegramWebhook } from "@/lib/telegram-bot";
 
@@ -15,7 +16,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    return Response.json({ webhook: await ensureTelegramWebhook() });
+    const webhook = await ensureTelegramWebhook();
+    await markJobDone("telegram-webhook");
+    return Response.json({ webhook });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Telegram webhook check failed";

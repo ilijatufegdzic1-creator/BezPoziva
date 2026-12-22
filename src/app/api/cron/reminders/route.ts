@@ -1,4 +1,5 @@
 import { expireWaitingChanges } from "@/lib/expire-pending";
+import { markJobDone } from "@/lib/job-runs";
 import { reportError } from "@/lib/report-error";
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
 import { sendDueReviewRequests } from "@/lib/send-review-requests";
@@ -48,6 +49,9 @@ export async function GET(request: Request) {
       // The reason is in the log; each is tried again on the next run.
       reportError(`[cron] reminders ${name}`, "Neke poruke nisu poslate");
     }
+  }
+  if ([clients, staff, reviews].every(({ status }) => status === "fulfilled")) {
+    await markJobDone("reminders");
   }
   const message = (reason: unknown) =>
     reason instanceof Error ? reason.message : "Reminders failed";
