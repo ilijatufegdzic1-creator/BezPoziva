@@ -79,27 +79,18 @@ export function DaysStep({
     });
   }, [selectedDate]);
 
-  // Always at hand while any time is free: one tap to the earliest one.
+  // Always at hand while any time is free: one tap to the earliest one. It
+  // keeps its place while the times are read again, so nothing below jumps.
   const offerFirst = Boolean(firstAvailableDate);
+  const showFirst = offerFirst || refreshing;
 
   return (
     <>
-      <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
-        <p className="min-w-0 text-sm text-muted">
-          {selectedName}
-          {selectedName && bookingDuration ? ` · ${bookingDuration} min` : ""}
-          {selectedName && staffName ? ` · ${staffName}` : ""}
-        </p>
-        {offerFirst ? (
-          <button
-            type="button"
-            onClick={onFirstAvailable}
-            className="shrink-0 rounded-full border border-accent-muted/40 px-3 py-1.5 text-xs font-medium text-accent-text transition hover:border-accent"
-          >
-            Prvi slobodan termin ›
-          </button>
-        ) : null}
-      </div>
+      <p className="mb-3 min-w-0 shrink-0 text-sm text-muted">
+        {selectedName}
+        {selectedName && bookingDuration ? ` · ${bookingDuration} min` : ""}
+        {selectedName && staffName ? ` · ${staffName}` : ""}
+      </p>
 
       <div className="w-full min-w-0 shrink-0">
         <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
@@ -155,10 +146,27 @@ export function DaysStep({
         </p>
       ) : null}
 
+      {/* Above the times and outside their keyed block, so it does not slide
+          in again with every day. */}
+      {showFirst ? (
+        <div className="mt-5 shrink-0">
+          <button
+            type="button"
+            disabled={!offerFirst}
+            onClick={onFirstAvailable}
+            className="rounded-full border border-accent-muted/40 px-3 py-1.5 text-xs font-medium text-accent-text transition hover:border-accent disabled:opacity-50"
+          >
+            Prvi slobodan termin ›
+          </button>
+        </div>
+      ) : null}
+
       {selectedDate ? (
         <div
           key={selectedDate}
-          className="animate-view-in mt-5 min-h-0 flex-1 overflow-y-auto"
+          className={`animate-view-in min-h-0 flex-1 overflow-y-auto ${
+            showFirst ? "mt-3" : "mt-5"
+          }`}
         >
           <h3 className="mb-1 text-lg font-semibold">Dostupni termini</h3>
           <p className="mb-3 text-sm text-muted">{selectedDateLabel}</p>

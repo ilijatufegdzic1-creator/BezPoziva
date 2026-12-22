@@ -117,6 +117,9 @@ export function BookingFlow({
   const [confirmedSlot, setConfirmedSlot] = useState("");
   // The time „Prvi slobodan termin“ pointed at, marked among the day's times.
   const [suggestedSlot, setSuggestedSlot] = useState("");
+  // Set on the way into the day step: the first day with a free time is
+  // chosen once it is known, so the times are there without a tap.
+  const [autoDay, setAutoDay] = useState(false);
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [finalConfirmed, setFinalConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
@@ -337,6 +340,12 @@ export function BookingFlow({
     ],
   );
 
+  // Once per visit to the step, and never over a day the visitor picked.
+  if (step === "days" && autoDay && firstAvailable) {
+    setAutoDay(false);
+    if (!selectedDate) setSelectedDate(firstAvailable.date);
+  }
+
   const hasPromo = Boolean(promoUrl || promoText);
 
   const goToStep = (next: Step, dir: Direction) => {
@@ -394,6 +403,7 @@ export function BookingFlow({
     setStaffNotice("");
     setFormError("");
     setDaysError("");
+    setAutoDay(true);
     goToStep("days", "forward");
     void onVisitDays?.();
   };
@@ -411,6 +421,7 @@ export function BookingFlow({
   };
 
   const selectDay = (dateKey: string) => {
+    setAutoDay(false);
     setSelectedDate(dateKey);
     setSuggestedSlot("");
     setConfirmedSlot("");
