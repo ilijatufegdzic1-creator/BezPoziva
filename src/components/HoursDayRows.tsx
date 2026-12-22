@@ -2,13 +2,10 @@
 
 import { useRef, useState } from "react";
 import { AccentSwitch } from "@/components/AccentSwitch";
+import { TimeField } from "@/components/TimeField";
 import { type BusinessHours, DAY_SHORT, ownBreak } from "@/lib/booking";
 
 const DEFAULT_BREAK = { start: "13:00", end: "13:30" };
-
-const timeInputClass =
-  // No clock icon on phones: the row is narrow, and a tap opens the picker anyway.
-  "w-[5.5rem] min-w-0 rounded-lg border border-accent-muted/30 bg-background px-2 py-1.5 text-center text-sm text-foreground [&::-webkit-calendar-picker-indicator]:hidden sm:w-[7rem] sm:[&::-webkit-calendar-picker-indicator]:block";
 
 /** What stops these hours from being saved, in words for the owner. */
 const hoursProblem = (hours: BusinessHours[]) => {
@@ -104,30 +101,18 @@ export function HoursDayRows({
             </span>
             {item.enabled ? (
               <span className="flex items-center gap-1.5">
-                <input
-                  type="time"
-                  aria-label={`${item.label}, od`}
+                <TimeField
+                  label={`${item.label}, od`}
                   value={item.start}
-                  onChange={(event) => {
-                    if (event.target.value) {
-                      setDay(item.day, { start: event.target.value });
-                    }
-                  }}
-                  className={timeInputClass}
+                  onChange={(start) => setDay(item.day, { start })}
                 />
                 <span aria-hidden className="text-muted">
                   –
                 </span>
-                <input
-                  type="time"
-                  aria-label={`${item.label}, do`}
+                <TimeField
+                  label={`${item.label}, do`}
                   value={item.end}
-                  onChange={(event) => {
-                    if (event.target.value) {
-                      setDay(item.day, { end: event.target.value });
-                    }
-                  }}
-                  className={timeInputClass}
+                  onChange={(end) => setDay(item.day, { end })}
                 />
               </span>
             ) : (
@@ -149,26 +134,18 @@ export function HoursDayRows({
           <span className="min-w-0 flex-1 font-medium">Pauza</span>
           {pauseOn ? (
             <span className="flex items-center gap-1.5">
-              <input
-                type="time"
-                aria-label="Pauza, od"
+              <TimeField
+                label="Pauza, od"
                 value={pauseStart}
-                onChange={(event) => {
-                  if (event.target.value) setPause(event.target.value, pauseEnd);
-                }}
-                className={timeInputClass}
+                onChange={(start) => setPause(start, pauseEnd)}
               />
               <span aria-hidden className="text-muted">
                 –
               </span>
-              <input
-                type="time"
-                aria-label="Pauza, do"
+              <TimeField
+                label="Pauza, do"
                 value={pauseEnd}
-                onChange={(event) => {
-                  if (event.target.value) setPause(pauseStart, event.target.value);
-                }}
-                className={timeInputClass}
+                onChange={(end) => setPause(pauseStart, end)}
               />
             </span>
           ) : (

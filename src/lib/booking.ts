@@ -343,6 +343,29 @@ export const formatDayLabel = (dateKey: string) => {
   };
 };
 
+/**
+ * Asked before an appointment is cancelled: whose and when, so the wrong
+ * one is not cancelled. "Otkazati termin: Milica Nikolić, sre 23. dec u 13:45?"
+ */
+export const cancelQuestion = (
+  appointment: { clientName: string; startTime: string } | null | undefined,
+) => {
+  const start = appointment ? new Date(appointment.startTime) : null;
+  if (!appointment || !start || Number.isNaN(start.getTime())) {
+    return "Otkazati termin?";
+  }
+  const { short, day, month } = formatDayLabel(toDateKey(start));
+  const who = appointment.clientName.trim();
+  return `Otkazati termin: ${who ? `${who}, ` : ""}${short.toLowerCase()} ${day}. ${month} u ${formatTime(start)}?`;
+};
+
+/** The buttons under that question: the safe one says what is kept. */
+export const CANCEL_APPOINTMENT_LABELS = {
+  message: "Vreme se oslobađa za druge klijente.",
+  confirmLabel: "Otkaži termin",
+  cancelLabel: "Zadrži termin",
+} as const;
+
 export const formatClosedDateLabel = (dateKey: string) =>
   formatDayLabel(dateKey).full;
 

@@ -31,7 +31,6 @@ import {
 } from "@/lib/service-list";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
-import { PendingLink } from "@/components/PendingLink";
 import { SaveButton } from "@/components/SaveButton";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
@@ -621,12 +620,6 @@ export function ServicesPage({
       >
         <div className={`grid gap-4 ${editing ? "hidden lg:grid" : ""}`}>
           <div>
-            <PendingLink
-              href="/admin/podesavanja"
-              className="mb-3 inline-block text-sm text-muted transition hover:text-accent-text"
-            >
-              ‹ Podešavanja
-            </PendingLink>
             <h1 className="text-2xl font-semibold md:text-3xl">Usluge</h1>
             <p className="mt-1 text-sm text-muted">{summary}</p>
           </div>

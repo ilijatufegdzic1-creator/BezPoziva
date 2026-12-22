@@ -211,7 +211,7 @@ export function AdminAppointmentDialog({
         {canMarkNoShow(appointment.startTime, appointment.status) ? (
           <div className="mt-5 flex gap-2">
             <button type="button" onClick={onNoShow} className={ACTION}>
-              Nije se pojavio
+              Nije došao
             </button>
             {confirmed ? (
               <button type="button" onClick={onCancel} className={ACTION}>

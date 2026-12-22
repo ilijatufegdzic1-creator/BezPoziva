@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { NewAppointmentInput } from "@/app/admin/actions/appointments";
 import {
   type Appointment,
@@ -25,8 +25,15 @@ import type { StaffColorFor } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import { AdminCalendarPicker } from "@/components/AdminCalendarPicker";
 import { Dialog } from "@/components/Dialog";
+import { TimeField } from "@/components/TimeField";
 
 type EmployeeRef = { id: string; name: string };
+
+/** A client the salon already knows, offered while a name is typed. */
+export type ClientSuggestion = { name: string; phone: string; email: string };
+
+/** A start is suggested only where at least this much time is free. */
+const SUGGEST_MIN_FREE = 15;
 
 export type NewAppointmentResult =
   | { ok: true }
@@ -141,6 +148,7 @@ export function AdminNewAppointmentDialog({
   colorFor,
   onSave,
   onClose,
+  onSearchClients,
   allowOverlap = true,
 }: {
   initialDate: string;
@@ -155,6 +163,11 @@ export function AdminNewAppointmentDialog({
   colorFor: StaffColorFor;
   onSave: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
   onClose: () => void;
+  /**
+   * Looks up clients by what is typed into the name. Left out where the
+   * list of clients is not for the one writing (an employee's own page).
+   */
+  onSearchClients?: (query: string) => Promise<ClientSuggestion[]>;
   /**
    * False where writing over another appointment or outside working hours is
    * not on offer at all (an employee writing in their own appointment).
@@ -172,11 +185,44 @@ export function AdminNewAppointmentDialog({
         ? (employees[0]?.id ?? "")
         : "",
   );
+  /** The employee's working hours and free stretches on a day. */
+  const freeOn = (day: string, staff: string) => {
+    const working = schedule.closedDays.includes(day)
+      ? null
+      : workingRange(schedule, staff, day);
+    if (!working) return { working: null, gaps: [] };
+    const booked = appointments
+      .filter((item) => item.staffId === staff)
+      .map((item) => rangeOn(item, day))
+      .filter((item): item is { start: number; end: number } => Boolean(item));
+    // On today the list starts at the next five minutes.
+    const from = day === now.dateKey ? Math.ceil(now.minutes / 5) * 5 : 0;
+    return {
+      working,
+      gaps: freeStretches(
+        working,
+        [...booked, ...pauseRanges(schedule, staff, day)],
+        from,
+      ),
+    };
+  };
   /**
-   * The start suggested for a day while nobody has set one: now on today,
-   * otherwise when the employee starts work (9:00 without one).
+   * The start suggested for a day while nobody has set one: the employee's
+   * first free stretch that the appointment fits in. With no employee or no
+   * free time it is now on today, otherwise the start of work (9:00 without).
    */
-  const suggestedStart = (day: string, staff: string) => {
+  const suggestedStart = (
+    day: string,
+    staff: string,
+    needed = SUGGEST_MIN_FREE,
+  ) => {
+    if (staff) {
+      const { gaps } = freeOn(day, staff);
+      const fits =
+        gaps.find((gap) => gap.end - gap.start >= needed) ??
+        gaps.find((gap) => gap.end - gap.start >= SUGGEST_MIN_FREE);
+      if (fits) return minutesToTime(fits.start);
+    }
     if (day === now.dateKey) return minutesToTime(Math.floor(now.minutes / 5) * 5);
     const working = staff ? workingRange(schedule, staff, day) : null;
     return minutesToTime(working?.start ?? 9 * 60);
@@ -223,14 +269,25 @@ export function AdminNewAppointmentDialog({
     setServerConflict("");
   };
 
+  /** How long the appointment is taken to be when a start is suggested. */
+  const neededFor = (ids: string[]) =>
+    minutesTouched && minutes !== null
+      ? minutes
+      : combinedDuration(
+          ids
+            .map((id) => services.find((item) => item.id === id))
+            .filter((item): item is Service => Boolean(item)),
+        ) || SUGGEST_MIN_FREE;
+
   const pickStaff = (id: string) => {
     setStaffId(id);
     // Keep only what the new person also does.
     const ids = new Set(
       employeeServices.filter((item) => item.employeeId === id).map((item) => item.serviceId),
     );
-    setServiceIds((current) => current.filter((serviceId) => ids.has(serviceId)));
-    if (!startTouched) setStartText(suggestedStart(date, id));
+    const kept = serviceIds.filter((serviceId) => ids.has(serviceId));
+    setServiceIds(kept);
+    if (!startTouched) setStartText(suggestedStart(date, id, neededFor(kept)));
     edited();
   };
 
@@ -257,7 +314,9 @@ export function AdminNewAppointmentDialog({
 
   const pickDay = (day: string) => {
     setDate(day);
-    if (!startTouched) setStartText(suggestedStart(day, staffId));
+    if (!startTouched) {
+      setStartText(suggestedStart(day, staffId, neededFor(serviceIds)));
+    }
     edited();
   };
 
@@ -275,9 +334,14 @@ export function AdminNewAppointmentDialog({
   const closed = schedule.closedDays.includes(date);
 
   const toggleService = (id: string) => {
-    setServiceIds((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
+    const next = serviceIds.includes(id)
+      ? serviceIds.filter((item) => item !== id)
+      : [...serviceIds, id];
+    setServiceIds(next);
+    // A longer appointment may no longer fit where the start was suggested.
+    if (!startTouched) {
+      setStartText(suggestedStart(date, staffId, neededFor(next)));
+    }
     edited();
   };
 
@@ -295,6 +359,36 @@ export function AdminNewAppointmentDialog({
     const pauses = pauseRanges(schedule, staffId, date);
     return { working, gaps: freeStretches(working, [...booked, ...pauses], from) };
   }, [appointments, closed, date, nowMinutes, schedule, staffId]);
+
+  // Clients the salon knows, looked up a moment after the typing stops.
+  const [suggestions, setSuggestions] = useState<ClientSuggestion[]>([]);
+  const searchSeq = useRef(0);
+  const searchTimer = useRef<number | null>(null);
+  const lookUpClients = (typed: string) => {
+    if (!onSearchClients) return;
+    if (searchTimer.current !== null) window.clearTimeout(searchTimer.current);
+    const seq = ++searchSeq.current;
+    if (typed.trim().length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    searchTimer.current = window.setTimeout(() => {
+      onSearchClients(typed)
+        .then((found) => {
+          if (seq === searchSeq.current) setSuggestions(found);
+        })
+        // Typing goes on without suggestions.
+        .catch(() => {});
+    }, 250);
+  };
+  const pickClient = (client: ClientSuggestion) => {
+    searchSeq.current += 1;
+    setSuggestions([]);
+    setClientName(client.name);
+    setPhone(client.phone);
+    setEmail(client.email);
+    setError("");
+  };
 
   // The same checks the server makes, against what the calendar holds.
   const warning = useMemo(() => {
@@ -514,18 +608,16 @@ export function AdminNewAppointmentDialog({
               >
                 −15
               </button>
-              <input
+              <TimeField
                 id="new-appointment-start"
-                type="time"
-                step={300}
-                required
+                label="Početak"
                 value={startText}
-                onChange={(event) => {
-                  setStartText(event.target.value);
+                onChange={(value) => {
+                  setStartText(value);
                   setStartTouched(true);
                   edited();
                 }}
-                className={`${FIELD} px-1 text-center tabular-nums`}
+                className="h-11 min-w-0 flex-1 !rounded-xl text-base"
               />
               <button
                 type="button"
@@ -662,9 +754,36 @@ export function AdminNewAppointmentDialog({
               onChange={(event) => {
                 setClientName(event.target.value);
                 setError("");
+                lookUpClients(event.target.value);
               }}
               className={FIELD}
             />
+            {suggestions.length > 0 ? (
+              <ul
+                aria-label="Postojeći klijenti"
+                className="mt-1.5 overflow-hidden rounded-xl border border-accent-muted/30 bg-background"
+              >
+                {suggestions.map((client) => (
+                  <li
+                    key={client.phone}
+                    className="border-t border-accent-muted/20 first:border-t-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => pickClient(client)}
+                      className="flex w-full items-baseline justify-between gap-3 px-3 py-2.5 text-left text-sm transition hover:bg-accent-muted/15"
+                    >
+                      <span className="min-w-0 truncate font-medium">
+                        {client.name}
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted">
+                        {client.phone}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>

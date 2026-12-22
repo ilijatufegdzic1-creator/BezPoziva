@@ -16,5 +16,17 @@ export const agoLabel = (days: number) => {
   return `pre ${days} ${daysWord(days)}`;
 };
 
+/** "6 rezervacija · 3 dolaska · 0 propuštenih". */
+export const visitsLine = (item: {
+  reserved: number;
+  showedUp: number;
+  noShow: number;
+}) =>
+  [
+    `${item.reserved} ${plural(item.reserved, "rezervacija", "rezervacije", "rezervacija")}`,
+    `${item.showedUp} ${plural(item.showedUp, "dolazak", "dolaska", "dolazaka")}`,
+    `${item.noShow} ${plural(item.noShow, "propušten", "propuštena", "propuštenih")}`,
+  ].join(" · ");
+
 /** Longest note the salon can keep on a client. */
 export const MAX_CLIENT_NOTE = 600;

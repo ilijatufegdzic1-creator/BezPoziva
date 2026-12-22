@@ -5,6 +5,8 @@ type ConfirmCancelModalProps = {
   title?: string;
   message?: string;
   confirmLabel?: string;
+  /** The way out; named after what is kept when the question is about losing something. */
+  cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
 };
@@ -13,6 +15,7 @@ export function ConfirmCancelModal({
   title = "Da li ste sigurni?",
   message = "Ovaj termin će biti otkazan.",
   confirmLabel = "Otkaži",
+  cancelLabel = "Odustani",
   onConfirm,
   onClose,
 }: ConfirmCancelModalProps) {
@@ -33,7 +36,7 @@ export function ConfirmCancelModal({
           onClick={onClose}
           className="rounded-full border border-accent-muted/30 px-4 py-3 text-sm transition hover:border-accent"
         >
-          Odustani
+          {cancelLabel}
         </button>
         <BusyButton
           onClick={onConfirm}

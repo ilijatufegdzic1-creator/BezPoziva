@@ -7,11 +7,14 @@ import type {
   RescheduleDayResult,
   RescheduleOptions,
 } from "@/app/admin/actions/appointments";
+import { searchClients } from "@/app/admin/actions/clients";
 import {
   type Appointment,
   type Service,
+  CANCEL_APPOINTMENT_LABELS,
   addCalendarDays,
   appointmentServiceIds,
+  cancelQuestion,
   earliestCalendarMonthStart,
   toDateKey,
   todayInSalon,
@@ -26,6 +29,12 @@ import {
   termsLabel,
   UNASSIGNED_COLUMN_ID,
 } from "@/lib/day-grid";
+import {
+  type CalendarView,
+  saveCalendarView,
+  useNarrowScreen,
+  useSavedCalendarView,
+} from "@/lib/calendar-view-store";
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import {
@@ -90,7 +99,6 @@ type AdminReservationsCalendarProps = {
 };
 
 /** "list" and "grid" are the user's pick; "auto" follows the space there is. */
-type ViewMode = "auto" | "list" | "grid";
 
 const staffName = (employees: EmployeeRef[], staffId: string | null) =>
   employees.find((item) => item.id === staffId)?.name ?? "Prvi slobodni";
@@ -143,7 +151,8 @@ export function AdminReservationsCalendar({
     [],
   );
   const [selectedDate, setSelectedDate] = useState(today);
-  const [viewMode, setViewMode] = useState<ViewMode>("auto");
+  const savedView = useSavedCalendarView();
+  const narrow = useNarrowScreen();
   const [staffFilterId, setStaffFilterId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -263,13 +272,11 @@ export function AdminReservationsCalendar({
   };
 
   const multi = (grid?.columns.length ?? 0) > 1;
-  // No pick yet: one employee opens on "Lista", several on "Raspored".
-  const resolvedView =
-    viewMode !== "auto"
-      ? viewMode
-      : employees.length > 1 && !focusEmployeeId
-        ? "grid"
-        : "list";
+  // The view picked on this device stays. With no pick yet, a phone and a
+  // single employee open on "Lista", several employees on "Raspored".
+  const resolvedView: CalendarView =
+    savedView ??
+    (!narrow && employees.length > 1 && !focusEmployeeId ? "grid" : "list");
   const showList = resolvedView === "list";
   const showGrid = resolvedView === "grid";
 
@@ -386,7 +393,7 @@ export function AdminReservationsCalendar({
                 />
                 <button
                   type="button"
-                  onClick={() => setViewMode("list")}
+                  onClick={() => saveCalendarView("list")}
                   aria-pressed={showList}
                   className={`relative rounded-md px-3 py-1 transition ${
                     showList ? TAB_ON : TAB_OFF
@@ -396,7 +403,7 @@ export function AdminReservationsCalendar({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode("grid")}
+                  onClick={() => saveCalendarView("grid")}
                   aria-pressed={showGrid}
                   className={`relative rounded-md px-3 py-1 transition ${
                     showGrid ? TAB_ON : TAB_OFF
@@ -530,6 +537,10 @@ export function AdminReservationsCalendar({
       ) : null}
       {cancelId ? (
         <ConfirmCancelModal
+          title={cancelQuestion(
+            appointments.find((item) => item.id === cancelId),
+          )}
+          {...CANCEL_APPOINTMENT_LABELS}
           onClose={() => setCancelId(null)}
           onConfirm={() => {
             const id = cancelId;
@@ -540,9 +551,9 @@ export function AdminReservationsCalendar({
       ) : null}
       {noShowId ? (
         <ConfirmCancelModal
-          title="Da li ste sigurni?"
-          message="Ovaj klijent će biti označen kao da se nije pojavio."
-          confirmLabel="Nije se pojavio"
+          title="Klijent nije došao?"
+          message="Termin se upisuje kao propušten i vidi se u kartonu klijenta."
+          confirmLabel="Nije došao"
           onClose={() => setNoShowId(null)}
           onConfirm={() => {
             const id = noShowId;
@@ -577,6 +588,7 @@ export function AdminReservationsCalendar({
           schedule={schedule}
           appointments={appointments}
           colorFor={colorFor}
+          onSearchClients={searchClients}
           onSave={async (input) => {
             const result = await onCreate(input);
             // Show the day it went to.

@@ -37,8 +37,10 @@ import { withMovedAppointment } from "@/lib/appointments-local";
 import {
   type Appointment,
   type Service,
+  CANCEL_APPOINTMENT_LABELS,
   appointmentServiceIds,
   appointmentServiceLabel,
+  cancelQuestion,
   formatDayLabel,
   formatTime,
   sortAppointmentsUpcomingFirst,
@@ -151,6 +153,12 @@ const sentAgoLabel = (createdAt: string | undefined, nowMs: number) => {
   if (hours < 24) return `pre ${hours} h`;
   const days = Math.floor(hours / 24);
   return `pre ${days} ${days % 10 === 1 && days % 100 !== 11 ? "dan" : "dana"}`;
+};
+
+/** Sent within the last hour: marked, so it stands out among older ones. */
+const isFresh = (createdAt: string | undefined, nowMs: number | null) => {
+  const at = createdAt ? new Date(createdAt).getTime() : Number.NaN;
+  return nowMs !== null && !Number.isNaN(at) && nowMs - at < 60 * 60_000;
 };
 
 const badgeClass =
@@ -405,6 +413,8 @@ export function PendingReservationsPage({
         current.filter((entry) => entry.id !== item.id),
       );
       void load();
+      // The menu's count is the layout's: it has to hear that one is gone.
+      router.refresh();
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Potvrda nije uspela.",
@@ -508,6 +518,8 @@ export function PendingReservationsPage({
     setMessage("");
     setAppointments((current) => current.filter((entry) => entry.id !== id));
     void load();
+    // The menu's count is the layout's: it has to hear that one is gone.
+    router.refresh();
   };
 
   return (
@@ -641,7 +653,13 @@ export function PendingReservationsPage({
                   <div className="px-4 pt-3 pb-4">
                     <CardHead
                       item={item}
-                      badge={item.clientRescheduleRequested ? "Promena" : undefined}
+                      badge={
+                        item.clientRescheduleRequested
+                          ? "Promena"
+                          : isFresh(item.createdAt, nowMs)
+                            ? "Novo"
+                            : undefined
+                      }
                       showEmail
                     />
                     <CardDetails
@@ -788,6 +806,10 @@ export function PendingReservationsPage({
       ) : null}
       {cancelId ? (
         <ConfirmCancelModal
+          title={cancelQuestion(
+            appointments.find((item) => item.id === cancelId),
+          )}
+          {...CANCEL_APPOINTMENT_LABELS}
           onClose={() => setCancelId(null)}
           onConfirm={() => {
             const id = cancelId;

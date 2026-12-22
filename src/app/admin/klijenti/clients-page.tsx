@@ -16,7 +16,7 @@ import type { BookingRules } from "@/lib/booking-rules";
 import type { ClientLoyalty, LoyaltySettings } from "@/lib/loyalty";
 import { clientCardPath } from "./client-path";
 import { RulesSection } from "./rules-section";
-import { agoLabel } from "./client-text";
+import { agoLabel, visitsLine } from "./client-text";
 import {
   forgetClientList,
   saveClientList,
@@ -391,12 +391,11 @@ function ClientListCard({
             {item.phone}
             {" · "}
             {item.lastVisit.upcoming
-              ? `termin ${item.lastVisit.day}`
-              : agoLabel(item.daysSinceLast)}
+              ? `sledeći termin ${item.lastVisit.day}`
+              : `poslednji termin ${agoLabel(item.daysSinceLast)}`}
           </span>
           <span className="text-[13px] text-muted">
-            Rezervisao {item.reserved} · {item.showedUp} pojavili ·{" "}
-            {item.noShow} nisu
+            {visitsLine(item)}
           </span>
           {loyalty ? <ClientLoyaltyBar loyalty={loyalty} /> : null}
         </span>

@@ -95,6 +95,35 @@ type ClientPageRow = {
   has_more: boolean;
 };
 
+export type ClientSuggestion = { name: string; phone: string; email: string };
+
+/**
+ * A few clients matching what is being typed into „Novi termin“, so a
+ * regular is picked instead of typed again. Empty for under two letters.
+ */
+export const searchClients = async (
+  query: string,
+): Promise<ClientSuggestion[]> => {
+  const typed = query.trim().slice(0, 60);
+  if (typed.length < 2) return [];
+  const { supabase, workspaceId } = await adminScope();
+  const { data, error } = await supabase.rpc("list_clients", {
+    p_workspace_id: workspaceId,
+    p_query: typed,
+    p_limit: 5,
+    p_offset: 0,
+    p_sort: "recent",
+  });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as ClientPageRow[])
+    .map((row) => ({
+      name: row.names?.[0]?.trim() ?? "",
+      phone: row.phone,
+      email: row.emails?.[0]?.trim() ?? "",
+    }))
+    .filter((row) => row.name);
+};
+
 export type ClientSort = "recent" | "rewards";
 
 export const getClientsPage = async ({

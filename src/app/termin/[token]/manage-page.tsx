@@ -295,7 +295,8 @@ export function ManageAppointmentPage({
         <ConfirmCancelModal
           title="Otkaži termin?"
           message="Termin će biti otkazan odmah. Salon će biti obavešten."
-          confirmLabel="Otkaži"
+          confirmLabel="Otkaži termin"
+          cancelLabel="Zadrži termin"
           onConfirm={handleCancel}
           onClose={() => setShowCancel(false)}
         />

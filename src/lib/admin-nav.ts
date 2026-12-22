@@ -67,6 +67,12 @@ export const ADMIN_MORE_LINKS: AdminNavItem[] = [
     match: startsWith("/admin/zaposleni"),
   },
   {
+    href: "/admin/usluge",
+    label: "Usluge",
+    description: "Cene, trajanje i tipovi usluga",
+    match: startsWith("/admin/usluge"),
+  },
+  {
     href: ADMIN_HOURS_HREF,
     label: "Radno vreme",
     description: "Salon, zaposleni, neradni dani",
@@ -93,8 +99,8 @@ export const ADMIN_MORE_LINKS: AdminNavItem[] = [
   {
     href: "/admin/podesavanja",
     label: "Podešavanja",
-    description: "Usluge, izgled sajta, kontakt, pristup",
-    match: startsWith("/admin/podesavanja", "/admin/usluge", "/admin/o-nama"),
+    description: "Izgled sajta, kontakt, pristup",
+    match: startsWith("/admin/podesavanja", "/admin/o-nama"),
   },
 ];
 

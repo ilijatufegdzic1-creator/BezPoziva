@@ -24,9 +24,11 @@ import { RescheduleModal } from "@/components/RescheduleModal";
 import { SaveButton } from "@/components/SaveButton";
 import {
   type Appointment,
+  CANCEL_APPOINTMENT_LABELS,
   addCalendarDays,
   appointmentServiceLabel,
   canMarkNoShow,
+  cancelQuestion,
   formatDayLabel,
   formatTime,
   toDateKey,
@@ -227,7 +229,7 @@ export function StaffApp({
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "day", label: "Danas" },
-    { id: "week", label: "Nedelja" },
+    { id: "week", label: "2 nedelje" },
     ...(showTeam ? [{ id: "team" as const, label: "Tim" }] : []),
     { id: "me", label: "Ja" },
   ];
@@ -395,7 +397,7 @@ export function StaffApp({
                 className={`${mainButton} justify-self-center px-6 py-3`}
                 onClick={() => setAdding({ start: null })}
               >
-                + Nov termin
+                + Novi termin
               </button>
             ) : null}
           </section>
@@ -583,6 +585,10 @@ export function StaffApp({
 
       {cancelId ? (
         <ConfirmCancelModal
+          title={cancelQuestion(
+            appointments.find((item) => item.id === cancelId),
+          )}
+          {...CANCEL_APPOINTMENT_LABELS}
           onConfirm={async () => {
             const id = cancelId;
             setCancelId(null);
