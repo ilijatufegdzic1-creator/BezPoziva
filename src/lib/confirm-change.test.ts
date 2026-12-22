@@ -120,6 +120,7 @@ describe("confirming a request for another time", () => {
       p_change_id: "change",
       p_workspace_id: "salon",
       p_staff_id: "ana",
+      p_allow_overlap: false,
     });
     // The request's own row is never confirmed beside the appointment.
     expect(calls.some((call) => did(call, "update"))).toBe(false);
@@ -164,6 +165,42 @@ describe("confirming a request for another time", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("says whose appointment got in the way at the last moment", async () => {
+    const row = change();
+    let looks = 0;
+    const { db, rpc } = fakeDb((call) => {
+      if (!did(call, "lt")) return salon(row)(call);
+      // Free at the first look; a client booked before the write.
+      looks += 1;
+      return looks === 1
+        ? []
+        : [
+            {
+              id: "other",
+              client_name: "Vera",
+              start_time: new Date(
+                new Date(row.start_time).getTime() + HOUR / 2,
+              ).toISOString(),
+              end_time: row.end_time,
+            },
+          ];
+    });
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "P0001", message: "overlap" },
+    } as never);
+    const result = await confirmPendingAppointment(db, "salon", "change", {
+      sendEmail: true,
+    });
+    expect(result).toEqual({
+      ok: false,
+      conflict: true,
+      error: "Preklapa se sa: Vera (30 min).",
+    });
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(later).toHaveLength(0);
+  });
+
   it("says so when somebody answered first", async () => {
     const { db } = fakeDb(salon(change()), null);
     const result = await confirmPendingAppointment(db, "salon", "change", {
@@ -172,6 +209,52 @@ describe("confirming a request for another time", () => {
     expect(result).toEqual({ ok: false, error: NOT_PENDING_ERROR });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(later).toHaveLength(0);
+  });
+});
+
+describe("confirming a waiting reservation", () => {
+  const booking = () =>
+    change({ id: "booking", change_of: null, change_from: null, change_expires_at: null });
+  const answer = (row: Record<string, unknown>) => (call: Call) =>
+    isFor(call, "booking") ? row : salon(row)(call);
+
+  it("is written by the database, which looks for an overlap again", async () => {
+    const { db, rpc, calls } = fakeDb(answer(booking()), "saved");
+    const result = await confirmPendingAppointment(db, "salon", "booking", {
+      sendEmail: false,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith(
+      "confirm_appointment",
+      expect.objectContaining({
+        p_id: "booking",
+        p_staff_id: "ana",
+        p_allow_overlap: false,
+      }),
+    );
+    expect(calls.some((call) => did(call, "update"))).toBe(false);
+  });
+
+  it("offers to confirm anyway when the overlap is new", async () => {
+    const { db } = fakeDb(answer(booking()), "overlap");
+    const result = await confirmPendingAppointment(db, "salon", "booking", {
+      sendEmail: true,
+    });
+    expect(result).toMatchObject({ ok: false, conflict: true });
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(later).toHaveLength(0);
+  });
+
+  it("passes on that the salon accepted the overlap", async () => {
+    const { db, rpc } = fakeDb(answer(booking()), "saved");
+    await confirmPendingAppointment(db, "salon", "booking", {
+      sendEmail: false,
+      allowOverlap: true,
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "confirm_appointment",
+      expect.objectContaining({ p_allow_overlap: true }),
+    );
   });
 });
 

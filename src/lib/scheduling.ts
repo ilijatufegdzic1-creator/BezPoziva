@@ -274,7 +274,10 @@ export const offeringCandidateIds = (
     end,
   );
 
-/** Moves a confirmed appointment under the same DB lock as new bookings. */
+/**
+ * Moves an appointment under the same DB lock as new bookings: a confirmed
+ * one, or with `pending` a reservation that still waits and goes on waiting.
+ */
 export const moveAppointment = async (
   supabase: AdminClient,
   input: {
@@ -284,6 +287,7 @@ export const moveAppointment = async (
     end: Date;
     candidateIds: string[];
     clientRequest: boolean;
+    pending?: boolean;
   },
 ) => {
   const { data, error } = await supabase.rpc("reschedule_appointment", {
@@ -293,6 +297,7 @@ export const moveAppointment = async (
     p_end: input.end.toISOString(),
     p_candidate_ids: input.candidateIds,
     p_client_request: input.clientRequest,
+    p_from_status: input.pending ? "pending" : "confirmed",
   });
   if (error) {
     const text = `${error.message} ${error.details ?? ""}`;

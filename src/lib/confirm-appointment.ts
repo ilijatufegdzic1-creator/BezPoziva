@@ -114,6 +114,22 @@ export const staffConflict = async (
   };
 };
 
+/**
+ * The answer when the database refused an overlap that was not there a moment
+ * before: somebody booked in between. Looks again, so the salon sees whose
+ * appointment it is.
+ */
+export const lateStaffConflict = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  input: Omit<Parameters<typeof staffConflict>[2], "allowOverlap">,
+) =>
+  (await staffConflict(supabase, workspaceId, input)) ?? {
+    ok: false as const,
+    conflict: true as const,
+    error: "Termin više nije slobodan.",
+  };
+
 const guestEmailLoyalty = async (
   supabase: AdminClient,
   workspaceId: string,
@@ -357,14 +373,18 @@ export const confirmPendingAppointment = async (
 
   // Without an employee there is nobody's calendar to overlap: the waiting
   // reservation already holds its place among those who could take it.
+  const place = {
+    appointmentId,
+    changeOf,
+    staffId: assignedStaffId ?? "",
+    startTime: row.start_time as string,
+    endTime: row.end_time as string,
+  };
+  const allowOverlap = options.allowOverlap === true;
   if (assignedStaffId) {
     const conflict = await staffConflict(supabase, workspaceId, {
-      appointmentId,
-      changeOf,
-      staffId: assignedStaffId,
-      startTime: row.start_time as string,
-      endTime: row.end_time as string,
-      allowOverlap: options.allowOverlap,
+      ...place,
+      allowOverlap,
     });
     if (conflict) return conflict;
   }
@@ -381,8 +401,12 @@ export const confirmPendingAppointment = async (
         p_change_id: appointmentId,
         p_workspace_id: workspaceId,
         p_staff_id: assignedStaffId,
+        p_allow_overlap: allowOverlap,
       },
     );
+    if (error?.code === "P0001") {
+      return lateStaffConflict(supabase, workspaceId, place);
+    }
     if (error) {
       return {
         ok: false as const,
@@ -398,34 +422,23 @@ export const confirmPendingAppointment = async (
         .is("manage_token", null);
     }
   } else {
-    const patch: {
-      status: "confirmed";
-      staff_id?: string;
-      manage_token: string;
-      client_reschedule_requested: boolean;
-    } = {
-      status: "confirmed",
-      manage_token: manageToken,
-      client_reschedule_requested: false,
-    };
-    if (assignedStaffId && assignedStaffId !== row.staff_id) {
-      patch.staff_id = assignedStaffId;
-    }
-
-    const { data: updated, error } = await supabase
-      .from("appointments")
-      .update(patch)
-      .eq("id", appointmentId)
-      .eq("workspace_id", workspaceId)
-      .eq("status", "pending")
-      .select("id");
+    const { data: outcome, error } = await supabase.rpc("confirm_appointment", {
+      p_id: appointmentId,
+      p_workspace_id: workspaceId,
+      p_staff_id: assignedStaffId,
+      p_manage_token: manageToken,
+      p_allow_overlap: allowOverlap,
+    });
     if (error) {
       return {
         ok: false as const,
         error: error.code === "23505" ? SAME_START_ERROR : error.message,
       };
     }
-    if (!updated?.length) {
+    if (outcome === "overlap") {
+      return lateStaffConflict(supabase, workspaceId, place);
+    }
+    if (outcome !== "saved") {
       return { ok: false as const, error: NOT_PENDING_ERROR };
     }
   }

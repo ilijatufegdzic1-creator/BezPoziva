@@ -30,6 +30,8 @@ import { getEmployees, readStaffSchedule } from "@/lib/admin/catalog";
 import { sendSalonChangeEmail } from "@/lib/change-emails";
 import {
   employeeIdsOfferingAll,
+  lateStaffConflict,
+  NOT_PENDING_ERROR,
   SAME_START_ERROR,
   sendConfirmedEmail,
 } from "@/lib/confirm-appointment";
@@ -348,10 +350,8 @@ export const moveSalonAppointment = async (
     };
   }
 
-  if (pending || problem) {
-    // A reservation waiting for confirmation only gets a new time; it stays
-    // pending and is confirmed from its card as usual. A confirmed one comes
-    // this way only when forced: the checked move below would refuse it.
+  if (problem) {
+    // Only when forced: the checked move below would refuse it.
     const status = pending ? "pending" : "confirmed";
     const { data: moved, error } = await supabase
       .from("appointments")
@@ -370,7 +370,7 @@ export const moveSalonAppointment = async (
       return {
         ok: false as const,
         error: pending
-          ? "Rezervacija više nije na čekanju."
+          ? NOT_PENDING_ERROR
           : "Samo potvrđen termin može da se pomeri.",
       };
     }
@@ -391,6 +391,9 @@ export const moveSalonAppointment = async (
       end,
     ),
     clientRequest: false,
+    // A reservation waiting for confirmation only gets a new time; it stays
+    // pending and is confirmed from its card as usual.
+    pending,
   });
   if (outcome === "slot_taken") {
     return {
@@ -400,7 +403,12 @@ export const moveSalonAppointment = async (
     };
   }
   if (outcome === "not_confirmed") {
-    return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
+    return {
+      ok: false as const,
+      error: pending
+        ? NOT_PENDING_ERROR
+        : "Samo potvrđen termin može da se pomeri.",
+    };
   }
   await tellOfMove();
   return { ok: true as const };
@@ -555,20 +563,25 @@ export const createSalonAppointment = async (
 
   const id = crypto.randomUUID();
   const manageToken = createManageToken();
-  const { error: insertError } = await supabase.from("appointments").insert({
-    id,
-    workspace_id: workspaceId,
-    client_name: clientName,
-    phone: phone ? normalizePhone(phone) || phone : "",
-    email,
-    service_id: serviceIds[0],
-    staff_id: staffId,
-    start_time: start.toISOString(),
-    end_time: end.toISOString(),
-    note,
-    status: "confirmed",
-    manage_token: manageToken,
-  });
+  // Written under the same DB lock as clients' bookings, which looks for an
+  // overlap once more: a client may have booked since the check above.
+  const { data: outcome, error: insertError } = await supabase.rpc(
+    "add_salon_appointment",
+    {
+      p_id: id,
+      p_workspace_id: workspaceId,
+      p_client_name: clientName,
+      p_phone: phone ? normalizePhone(phone) || phone : "",
+      p_email: email,
+      p_service_ids: serviceIds,
+      p_staff_id: staffId,
+      p_start: start.toISOString(),
+      p_end: end.toISOString(),
+      p_note: note,
+      p_manage_token: manageToken,
+      p_allow_overlap: input.force === true,
+    },
+  );
   if (insertError) {
     if (insertError.code === "23505") {
       const text = `${insertError.message} ${insertError.details ?? ""}`;
@@ -581,16 +594,13 @@ export const createSalonAppointment = async (
     }
     return { ok: false as const, error: insertError.message };
   }
-  const { error: linkError } = await supabase.from("appointment_services").insert(
-    serviceIds.map((serviceId, index) => ({
-      appointment_id: id,
-      service_id: serviceId,
-      sort_order: index,
-    })),
-  );
-  if (linkError) {
-    await supabase.from("appointments").delete().eq("id", id);
-    return { ok: false as const, error: linkError.message };
+  if (outcome !== "saved") {
+    return lateStaffConflict(supabase, workspaceId, {
+      appointmentId: id,
+      staffId,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+    });
   }
 
   await recordAppointmentEvent(supabase, workspaceId, id, "salon_added", {

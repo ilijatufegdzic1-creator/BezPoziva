@@ -9,6 +9,7 @@ import {
 import { linkedServiceIds } from "@/lib/appointment-services";
 import {
   employeeIdsOfferingAll,
+  lateStaffConflict,
   SAME_START_ERROR,
   staffConflict,
 } from "@/lib/confirm-appointment";
@@ -204,30 +205,38 @@ export const assignAppointmentStaff = async (
     };
   }
 
-  const conflict = await staffConflict(supabase, workspaceId, {
+  const place = {
     appointmentId,
     staffId: nextStaffId,
     startTime: row.start_time as string,
     endTime: row.end_time as string,
-    allowOverlap: options.allowOverlap,
+  };
+  const allowOverlap = options.allowOverlap === true;
+  const conflict = await staffConflict(supabase, workspaceId, {
+    ...place,
+    allowOverlap,
   });
   if (conflict) return conflict;
 
-  const { data: updated, error } = await supabase
-    .from("appointments")
-    .update({ staff_id: nextStaffId })
-    .eq("id", appointmentId)
-    .eq("workspace_id", workspaceId)
-    .is("staff_id", null)
-    .in("status", ["confirmed", "completed"])
-    .select("id");
+  const { data: outcome, error } = await supabase.rpc(
+    "assign_appointment_staff",
+    {
+      p_id: appointmentId,
+      p_workspace_id: workspaceId,
+      p_staff_id: nextStaffId,
+      p_allow_overlap: allowOverlap,
+    },
+  );
   if (error) {
     return {
       ok: false as const,
       error: error.code === "23505" ? SAME_START_ERROR : error.message,
     };
   }
-  if (!updated?.length) {
+  if (outcome === "overlap") {
+    return lateStaffConflict(supabase, workspaceId, place);
+  }
+  if (outcome !== "saved") {
     return { ok: false as const, error: STAFF_ALREADY_CHOSEN_ERROR };
   }
   return { ok: true as const, staffName: employee.name as string };
