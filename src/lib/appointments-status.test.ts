@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+// What is left for after the response; a test runs it when it wants to.
+const later = vi.hoisted(() => [] as Array<() => unknown>);
+vi.mock("next/server", () => ({
+  after: (task: () => unknown) => void later.push(task),
+}));
 const sendSalonChangeEmail = vi.hoisted(() => vi.fn());
 const recordAppointmentEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/change-emails", () => ({
@@ -51,7 +56,11 @@ const inHours = (hours: number) =>
   new Date(Date.now() + hours * 60 * 60_000).toISOString();
 
 describe("setAppointmentStatus", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    later.length = 0;
+  });
+  const respond = () => Promise.all(later.splice(0).map((task) => task()));
   const cancel = (db: Db, sendEmail = true) =>
     setAppointmentStatus(db, "w1", "a1", "cancelled", { sendEmail });
 
@@ -59,12 +68,16 @@ describe("setAppointmentStatus", () => {
     const db = dbWith({ status: "confirmed", start_time: inHours(5) });
     expect(await cancel(db)).toEqual({ ok: true });
     expect(await cancel(db)).toEqual({ ok: true });
+    // The owner has the answer before the email starts.
+    expect(sendSalonChangeEmail).not.toHaveBeenCalled();
+    await respond();
     expect(sendSalonChangeEmail).toHaveBeenCalledTimes(1);
     expect(recordAppointmentEvent).toHaveBeenCalledTimes(1);
   });
 
   it("does not write about an appointment that has passed", async () => {
     await cancel(dbWith({ status: "confirmed", start_time: inHours(-5) }));
+    await respond();
     expect(recordAppointmentEvent).toHaveBeenCalledTimes(1);
     expect(sendSalonChangeEmail).not.toHaveBeenCalled();
   });
@@ -78,6 +91,7 @@ describe("setAppointmentStatus", () => {
       "no_show",
       { sendEmail: true },
     );
+    await respond();
     expect(sendSalonChangeEmail).not.toHaveBeenCalled();
   });
 

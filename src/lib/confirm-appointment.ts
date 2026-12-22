@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { normalizePhone, todayInSalon } from "@/lib/booking";
 import { fetchClientLoyalty, readLoyaltySettings, readSiteAppearance } from "@/lib/admin/catalog";
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
@@ -178,8 +179,9 @@ export const sendConfirmedEmail = async (
       replyTo: appearance.contactEmail,
       fromName: appearance.salonName,
     });
-  } catch {
+  } catch (error) {
     // The appointment is already saved.
+    console.error("[confirmed email]", error);
   }
 };
 
@@ -206,6 +208,11 @@ export const confirmPendingAppointment = async (
     withoutStaff?: boolean;
     /** Email the client that it is confirmed. */
     sendEmail: boolean;
+    /**
+     * Collects the email instead of sending it, for a caller that confirms
+     * many at once and sends them one by one.
+     */
+    emailQueue?: Array<() => Promise<void>>;
     /** See sendConfirmedEmail. */
     origin?: string;
     /** The employee confirming from their own page; empty for the owner. */
@@ -344,17 +351,21 @@ export const confirmPendingAppointment = async (
   });
 
   if (options.sendEmail) {
-    await sendConfirmedEmail(supabase, workspaceId, {
-      staffId: assignedStaffId,
-      serviceIds,
-      manageToken,
-      clientName: row.client_name as string,
-      phone: row.phone as string,
-      email: (row.email as string | null) ?? "",
-      startTime: row.start_time as string,
-      note: (row.note as string | null) ?? "",
-      origin: options.origin,
-    });
+    const send = () =>
+      sendConfirmedEmail(supabase, workspaceId, {
+        staffId: assignedStaffId,
+        serviceIds,
+        manageToken,
+        clientName: row.client_name as string,
+        phone: row.phone as string,
+        email: (row.email as string | null) ?? "",
+        startTime: row.start_time as string,
+        note: (row.note as string | null) ?? "",
+        origin: options.origin,
+      });
+    // Whoever confirmed it does not wait for the email.
+    if (options.emailQueue) options.emailQueue.push(send);
+    else after(send);
   }
 
   return { ok: true as const };
@@ -399,32 +410,36 @@ export const rejectPendingAppointment = async (
 
   const email = ((row.email as string | null) ?? "").trim();
   if (options.sendEmail && email) {
-    try {
-      const context = await guestEmailContext(
-        supabase,
-        workspaceId,
-        {
-          id: appointmentId,
-          serviceId: row.service_id as string,
-          staffId: (row.staff_id as string | null) ?? null,
-        },
-        options.origin,
-      );
-      await notifyGuestEmail({
-        to: email,
-        subject: `${context.salon}: zahtev za termin nije prihvaćen`,
-        text: formatRejectedGuestEmail({
-          serviceName: context.serviceName,
-          startTime: row.start_time as string,
-          staffName: context.staffName,
-          bookingUrl: context.bookingUrl,
-          salonPhone: context.salonPhone,
-        }),
-        ...context.sender,
-      });
-    } catch {
-      // The reservation is already turned down.
-    }
+    // Whoever turned it down does not wait for the email.
+    after(async () => {
+      try {
+        const context = await guestEmailContext(
+          supabase,
+          workspaceId,
+          {
+            id: appointmentId,
+            serviceId: row.service_id as string,
+            staffId: (row.staff_id as string | null) ?? null,
+          },
+          options.origin,
+        );
+        await notifyGuestEmail({
+          to: email,
+          subject: `${context.salon}: zahtev za termin nije prihvaćen`,
+          text: formatRejectedGuestEmail({
+            serviceName: context.serviceName,
+            startTime: row.start_time as string,
+            staffName: context.staffName,
+            bookingUrl: context.bookingUrl,
+            salonPhone: context.salonPhone,
+          }),
+          ...context.sender,
+        });
+      } catch (error) {
+        // The reservation is already turned down.
+        console.error("[rejected email]", error);
+      }
+    });
   }
 
   return { ok: true as const };

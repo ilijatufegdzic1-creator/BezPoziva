@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { linkedServiceIds } from "@/lib/appointment-services";
 import { confirmPendingAppointment } from "@/lib/confirm-appointment";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
@@ -36,12 +37,14 @@ export const confirmWaitingReservations = async (
 
   let confirmed = 0;
   let left = 0;
+  const emails: Array<() => Promise<void>> = [];
   // One at a time: each confirmation changes who is free for the next.
   for (const row of rows ?? []) {
     const id = row.id as string;
     try {
       let result = await confirmPendingAppointment(supabase, workspaceId, id, {
         sendEmail: options.sendEmail,
+        emailQueue: emails,
         withoutStaff: options.manualStaffChoice,
       });
       if (!result.ok && "needsStaff" in result) {
@@ -60,6 +63,7 @@ export const confirmWaitingReservations = async (
           result = await confirmPendingAppointment(supabase, workspaceId, id, {
             staffId,
             sendEmail: options.sendEmail,
+            emailQueue: emails,
           });
         }
       }
@@ -69,6 +73,13 @@ export const confirmWaitingReservations = async (
       console.error("[confirm waiting]", confirmError);
       left += 1;
     }
+  }
+  if (emails.length > 0) {
+    // After the response, and one by one: all at once the mail service would
+    // refuse some of them.
+    after(async () => {
+      for (const send of emails) await send();
+    });
   }
   return { confirmed, left };
 };

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import {
   type Appointment,
   type AppointmentStatus,
@@ -126,9 +127,12 @@ export const setAppointmentStatus = async (
     status === "cancelled" &&
     new Date(data[0].start_time as string).getTime() > Date.now()
   ) {
-    await sendSalonChangeEmail(supabase, workspaceId, appointmentId, {
-      kind: "cancelled",
-    });
+    // Whoever cancelled it does not wait for the email.
+    after(() =>
+      sendSalonChangeEmail(supabase, workspaceId, appointmentId, {
+        kind: "cancelled",
+      }),
+    );
   }
   return { ok: true as const };
 };
@@ -318,10 +322,12 @@ export const moveSalonAppointment = async (
       { actorName, meta: { previousStart } },
     );
     if (sendEmail && !pending) {
-      await sendSalonChangeEmail(supabase, workspaceId, nextAppointmentId, {
-        kind: "moved",
-        previousStart,
-      });
+      after(() =>
+        sendSalonChangeEmail(supabase, workspaceId, nextAppointmentId, {
+          kind: "moved",
+          previousStart,
+        }),
+      );
     }
   };
   const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
@@ -587,16 +593,18 @@ export const createSalonAppointment = async (
   });
 
   if (sendEmail && email) {
-    await sendConfirmedEmail(supabase, workspaceId, {
-      staffId,
-      serviceIds,
-      manageToken,
-      clientName,
-      phone,
-      email,
-      startTime: start.toISOString(),
-      note,
-    });
+    after(() =>
+      sendConfirmedEmail(supabase, workspaceId, {
+        staffId,
+        serviceIds,
+        manageToken,
+        clientName,
+        phone,
+        email,
+        startTime: start.toISOString(),
+        note,
+      }),
+    );
   }
 
   const appointment: Appointment = {
