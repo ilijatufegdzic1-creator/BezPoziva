@@ -91,7 +91,7 @@ export const recordSalonEvent = async (
 };
 
 const SNAPSHOT_COLUMNS = `
-  id, client_name, start_time,
+  id, change_of, client_name, start_time,
   appointment_services(sort_order, services(name)),
   first_service:services!appointments_service_id_fkey(name),
   employee:employees!appointments_staff_id_fkey(name)
@@ -101,6 +101,7 @@ type Named = { name: string | null } | null;
 
 type SnapshotRow = {
   id: string;
+  change_of: string | null;
   client_name: string | null;
   start_time: string | null;
   appointment_services: Array<{ sort_order: number; services: Named }> | null;
@@ -114,7 +115,9 @@ const snapshotOf = (row: SnapshotRow) => {
     .map((item) => item.services?.name)
     .filter((name): name is string => Boolean(name));
   return {
-    appointmentId: row.id,
+    // A request for another time goes away with its answer; the appointment
+    // stays, and erasing a client finds their events through it.
+    appointmentId: row.change_of ?? row.id,
     clientName: row.client_name ?? "",
     serviceName:
       linked.length > 0 ? linked.join(" + ") : (row.first_service?.name ?? ""),
