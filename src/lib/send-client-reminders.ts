@@ -11,8 +11,9 @@ import {
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
 import { manageAppointmentPath } from "@/lib/manage-token";
-import { formatReminderGuestEmail, notifyGuestEmail } from "@/lib/notify";
+import { formatReminderGuestEmail, sendGuestEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -32,8 +33,18 @@ export type ClientSalon = {
 export type ClientRemindersResult = {
   due: number;
   sent: number;
+  /** Did not go out this time; the next run tries again. */
   failed: number;
+  /** The address is no good: not tried again. */
+  rejected: number;
 };
+
+/**
+ * No email is started after this long. A run is cut off at five minutes, and
+ * one cut off mid-email would leave a claim with nothing sent; the next run
+ * takes the rest.
+ */
+export const EMAIL_RUN_BUDGET_MS = 4 * 60 * 1000;
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -110,33 +121,47 @@ const staffName = async (admin: AdminClient, staffId: string | null) => {
  * Emails every client whose confirmed appointment has reached its salon's
  * reminder time. Each appointment is claimed (reminder_sent_at) before its
  * email goes, so overlapping runs never send it twice; a failed send is
- * released and tried again on the next run.
+ * released and tried again on the next run, unless the address itself is bad.
  */
 export const sendDueClientReminders = async (): Promise<ClientRemindersResult> => {
   const admin = createAdminClient();
   const salons = (await listClientSalons(admin)).filter(
     (salon) => salon.reminder !== "off",
   );
-  const result: ClientRemindersResult = { due: 0, sent: 0, failed: 0 };
+  const result: ClientRemindersResult = {
+    due: 0,
+    sent: 0,
+    failed: 0,
+    rejected: 0,
+  };
   if (salons.length === 0) return result;
 
   const salonById = new Map(salons.map((salon) => [salon.id, salon]));
   const now = Date.now();
-  const { data: rows, error } = await admin
-    .from("appointments")
-    .select(
-      "id, workspace_id, service_id, staff_id, email, start_time, confirmed_at, manage_token",
-    )
-    .in("workspace_id", [...salonById.keys()])
-    .eq("status", "confirmed")
-    .is("reminder_sent_at", null)
-    .gt("start_time", new Date(now).toISOString())
-    .lte("start_time", new Date(now + CLIENT_REMINDER_MAX_LEAD_MS).toISOString())
-    .order("start_time")
-    .limit(500);
-  if (error) throw new Error(error.message);
+  // Read to the end: many of these are not due yet, or never will be, and
+  // must not push out the ones that are.
+  const rows = await fetchAllPages((from, to) =>
+    admin
+      .from("appointments")
+      .select(
+        "id, workspace_id, service_id, staff_id, email, start_time, confirmed_at, manage_token",
+      )
+      .in("workspace_id", [...salonById.keys()])
+      .eq("status", "confirmed")
+      .neq("email", "")
+      .is("reminder_sent_at", null)
+      .gt("start_time", new Date(now).toISOString())
+      .lte(
+        "start_time",
+        new Date(now + CLIENT_REMINDER_MAX_LEAD_MS).toISOString(),
+      )
+      .order("start_time")
+      .order("id")
+      .range(from, to),
+  );
 
-  for (const row of rows ?? []) {
+  for (const row of rows) {
+    if (Date.now() - now > EMAIL_RUN_BUDGET_MS) break;
     const salon = salonById.get(row.workspace_id as string);
     const email = text(row.email);
     const startTime = row.start_time as string;
@@ -167,7 +192,7 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
       .select("id");
     if (claimError || !claimed?.length) continue;
 
-    let sent = false;
+    let outcome: Awaited<ReturnType<typeof sendGuestEmail>> = "failed";
     try {
       const [serviceIds, staff] = await Promise.all([
         linkedServiceIds(admin, row.id as string, row.service_id as string),
@@ -176,7 +201,7 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
       const serviceName = await serviceNamesByIds(admin, serviceIds);
       const token = text(row.manage_token);
       const salonName = salon.name || "Salon";
-      sent = await notifyGuestEmail({
+      outcome = await sendGuestEmail({
         to: email,
         subject: `${salonName}: podsetnik za termin`,
         text: formatReminderGuestEmail({
@@ -197,8 +222,8 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
       console.error("[reminders] compose", row.id, sendError);
     }
 
-    if (sent) {
-      result.sent += 1;
+    if (outcome !== "failed") {
+      result[outcome] += 1;
       continue;
     }
     result.failed += 1;

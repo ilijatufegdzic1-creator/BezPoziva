@@ -7,7 +7,11 @@ vi.mock("resend", () => ({
   },
 }));
 
-import { notifyGuestEmail, sendTelegramMessage } from "@/lib/notify";
+import {
+  notifyGuestEmail,
+  sendGuestEmail,
+  sendTelegramMessage,
+} from "@/lib/notify";
 
 const logged = () => JSON.stringify(vi.mocked(console.error).mock.calls);
 
@@ -41,6 +45,34 @@ describe("notifyGuestEmail", () => {
     send.mockResolvedValue({ error: null });
     expect(await notifyGuestEmail(email)).toBe(true);
     expect(console.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendGuestEmail", () => {
+  const email = { to: "petar@gmail.com", subject: "Termin", text: "Tekst" };
+  const refuse = (statusCode: number, name: string, message: string) =>
+    send.mockResolvedValue({ error: { statusCode, name, message } });
+
+  it("gives up only on a bad address", async () => {
+    refuse(422, "validation_error", "Invalid `to` field.");
+    expect(await sendGuestEmail(email)).toBe("rejected");
+    send.mockClear();
+    expect(await sendGuestEmail({ ...email, to: "petar@" })).toBe("rejected");
+    expect(await sendGuestEmail({ ...email, to: "a@example.com" })).toBe(
+      "rejected",
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("leaves anything on our side for another try", async () => {
+    refuse(429, "rate_limit_exceeded", "Too many requests");
+    expect(await sendGuestEmail(email)).toBe("failed");
+    refuse(403, "validation_error", "The domain is not verified.");
+    expect(await sendGuestEmail(email)).toBe("failed");
+    send.mockRejectedValue(new Error("network"));
+    expect(await sendGuestEmail(email)).toBe("failed");
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(await sendGuestEmail(email)).toBe("failed");
   });
 });
 

@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     clients.status === "rejected" ||
     staff.status === "rejected" ||
     reviews.status === "rejected" ||
-    (clients.value.due > 0 && clients.value.sent === 0) ||
+    (clients.value.due > 0 && clients.value.sent === 0 && clients.value.failed > 0) ||
     (staff.value.due > 0 && staff.value.sent === 0 && staff.value.failed > 0) ||
     (reviews.value.due > 0 && reviews.value.sent === 0 && reviews.value.failed > 0);
   return Response.json(

@@ -1,5 +1,10 @@
 import { Resend } from "resend";
-import { formatClosedDateLabel, formatTime, toDateKey } from "@/lib/booking";
+import {
+  formatClosedDateLabel,
+  formatTime,
+  isValidEmail,
+  toDateKey,
+} from "@/lib/booking";
 import { type ClientLoyalty, loyaltyEmailLines } from "@/lib/loyalty";
 import type { TelegramKeyboard } from "@/lib/telegram-actions";
 
@@ -437,24 +442,30 @@ export const isPlaceholderEmail = (address: string) =>
     address.trim(),
   ) || /@(?:test|example|invalid)$/i.test(address.trim());
 
-/**
- * True once Resend has accepted the email. Never throws; the reason of a
- * failure goes to the log, without the client's address.
- */
-export const notifyGuestEmail = async (input: {
+type GuestEmail = {
   to: string;
   subject: string;
   text: string;
   replyTo?: string;
   /** Shown as the sender's name; the address stays ours. */
   fromName?: string;
-}) => {
+};
+
+/**
+ * "sent" once Resend has accepted the email; "rejected" when the address
+ * itself is no good, so trying again is pointless; "failed" for everything
+ * that may pass later. Never throws; the reason of a failure goes to the
+ * log, without the client's address.
+ */
+export const sendGuestEmail = async (
+  input: GuestEmail,
+): Promise<"sent" | "rejected" | "failed"> => {
   try {
     const apiKey = process.env.RESEND_API_KEY?.trim();
     const from = process.env.RESEND_FROM?.trim();
     const to = input.to.trim();
-    if (!apiKey || !from || !to) return false;
-    if (isPlaceholderEmail(to)) return false;
+    if (!isValidEmail(to) || isPlaceholderEmail(to)) return "rejected";
+    if (!apiKey || !from) return "failed";
 
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();
@@ -467,12 +478,18 @@ export const notifyGuestEmail = async (input: {
     });
     if (error) {
       console.error("[email]", error.statusCode, error.name, error.message);
-      return false;
+      return error.name === "validation_error" && /invalid `to`/i.test(error.message)
+        ? "rejected"
+        : "failed";
     }
-    return true;
+    return "sent";
   } catch (error) {
     // Confirming a reservation must never fail because email is down.
     console.error("[email]", error);
-    return false;
+    return "failed";
   }
 };
+
+/** True once Resend has accepted the email. Never throws. */
+export const notifyGuestEmail = async (input: GuestEmail) =>
+  (await sendGuestEmail(input)) === "sent";
