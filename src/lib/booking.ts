@@ -798,7 +798,7 @@ export const employeesOfferingAll = (
     serviceIds.every((id) => employee.serviceIds.includes(id)),
   );
 
-const amountNumber = (amount: string) => {
+export const amountNumber = (amount: string) => {
   const compact = amount.replace(/\s/g, "");
   if (/^\d{1,3}(\.\d{3})+$/.test(compact)) {
     return Number(compact.replace(/\./g, ""));

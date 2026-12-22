@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { onReturn } from "@/lib/on-return";
+import { isPageBusy, onReturn } from "@/lib/on-return";
 
 /**
  * Keeps a page that stays open for hours current. Only for what is read, not
@@ -12,5 +12,8 @@ export const useOnReturn = (refresh: () => void) => {
   useEffect(() => {
     current.current = refresh;
   }, [refresh]);
-  useEffect(() => onReturn(document, () => current.current()), []);
+  useEffect(
+    () => onReturn(document, () => current.current(), Date.now, isPageBusy),
+    [],
+  );
 };
