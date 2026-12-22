@@ -21,7 +21,7 @@ export type StaffPermissions = {
   markNoShow: boolean;
   /** Write in a new appointment, for themselves only. */
   book: boolean;
-  /** Cancel or move their own appointment. */
+  /** Cancel or move their own appointment, and move a request asked of them. */
   cancelMove: boolean;
   /**
    * Confirm a request that waits for the salon: one asked of them, or one
@@ -107,6 +107,9 @@ export const STAFF_PRESET_OPTIONS: Array<{
 
 /** How far back an employee can go through their days. */
 export const STAFF_DAYS_BACK = 365;
+
+/** How far ahead their page holds appointments, today included. */
+export const STAFF_DAYS_AHEAD = 60;
 
 /** What a salon has until its owner chooses otherwise. */
 export const STAFF_PERMISSIONS_DEFAULT = STAFF_PRESETS.team;
@@ -209,6 +212,21 @@ export const requestsForStaff = (
     );
   });
 };
+
+/**
+ * Whether the employee may move this one: their own confirmed appointment, or
+ * a request asked of them where they answer requests at all. One booked as
+ * "first available" is nobody's yet, so its time is not theirs to change.
+ */
+export const mayMoveAsStaff = (
+  appointment: Pick<Appointment, "status" | "staffId">,
+  employeeId: string,
+  permissions: StaffPermissions,
+) =>
+  permissions.cancelMove &&
+  appointment.staffId === employeeId &&
+  (appointment.status === "confirmed" ||
+    (appointment.status === "pending" && handlesRequests(permissions)));
 
 /** A colleague's appointment as another employee may see it. */
 export type ColleagueBlock = {

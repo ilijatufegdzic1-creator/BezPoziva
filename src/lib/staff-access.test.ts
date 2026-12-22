@@ -5,6 +5,7 @@ import {
   STAFF_PRESETS,
   colleagueBlocks,
   handlesRequests,
+  mayMoveAsStaff,
   ownAppointmentForStaff,
   parseStaffPermissions,
   presetOf,
@@ -175,5 +176,37 @@ describe("request permissions", () => {
     expect(parsed.confirmRequests).toBe(false);
     expect(parsed.rejectRequests).toBe(false);
     expect(handlesRequests(parsed)).toBe(false);
+  });
+});
+
+describe("mayMoveAsStaff", () => {
+  const trust = STAFF_PRESETS.trust;
+
+  it("allows an own confirmed appointment and a request asked of them", () => {
+    expect(mayMoveAsStaff(appointment(), "e1", trust)).toBe(true);
+    expect(mayMoveAsStaff(appointment({ status: "pending" }), "e1", trust)).toBe(
+      true,
+    );
+  });
+
+  it("refuses a colleague's, a first-available and a finished one", () => {
+    expect(mayMoveAsStaff(appointment({ staffId: "e2" }), "e1", trust)).toBe(false);
+    expect(
+      mayMoveAsStaff(appointment({ status: "pending", staffId: null }), "e1", trust),
+    ).toBe(false);
+    expect(mayMoveAsStaff(appointment({ status: "cancelled" }), "e1", trust)).toBe(
+      false,
+    );
+  });
+
+  it("needs the permission to move, and for a request also to answer", () => {
+    expect(
+      mayMoveAsStaff(appointment(), "e1", { ...trust, cancelMove: false }),
+    ).toBe(false);
+    const noRequests = { ...trust, confirmRequests: false, rejectRequests: false };
+    expect(mayMoveAsStaff(appointment(), "e1", noRequests)).toBe(true);
+    expect(
+      mayMoveAsStaff(appointment({ status: "pending" }), "e1", noRequests),
+    ).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import { saveEmployeeHours } from "@/lib/employee-hours";
 import { workspaceCacheTag } from "@/lib/public-cache";
 import {
   type StaffPermissions,
+  mayMoveAsStaff,
   ownAppointmentForStaff,
 } from "@/lib/staff-access";
 import { loadStaffHome } from "@/lib/staff/data";
@@ -232,8 +233,9 @@ export const staffRescheduleDay = async (appointmentId: string, date: string) =>
   });
 
 /**
- * Moves the employee's own appointment. Unlike the owner, an employee cannot
- * push it onto another appointment or outside working hours.
+ * Moves the employee's own appointment, or a request asked of them, which
+ * goes on waiting for an answer at its new time. Unlike the owner, an
+ * employee cannot push it onto another appointment or outside working hours.
  */
 export const staffReschedule = async (
   appointmentId: string,
@@ -244,9 +246,12 @@ export const staffReschedule = async (
   withStaff("cancelMove", async (scope) => {
     const own = await ownAppointment(scope, appointmentId);
     if (!own) return fail(NOT_FOUND);
-    if (own.status !== "confirmed") {
-      return fail("Samo potvrđen termin može da se pomeri.");
-    }
+    const movable = mayMoveAsStaff(
+      { status: own.status, staffId: scope.employeeId },
+      scope.employeeId,
+      scope.permissions,
+    );
+    if (!movable) return fail("Ovaj termin više ne može da se pomeri.");
     const result = await moveSalonAppointment(
       scope.supabase,
       scope.workspaceId,

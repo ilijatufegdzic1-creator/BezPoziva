@@ -8,6 +8,7 @@ import {
   normalizeDateKey,
   todayInSalon,
   toDateTime,
+  weekStartMonday,
 } from "@/lib/booking";
 import {
   APPOINTMENT_WITH_SERVICES_COLUMNS,
@@ -22,6 +23,7 @@ import { clientPhoneKey } from "@/lib/booking-rules";
 import { readEmployeeReviews } from "@/lib/employee-reviews";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import {
+  STAFF_DAYS_AHEAD,
   STAFF_DAYS_BACK,
   colleagueBlocks,
   handlesRequests,
@@ -31,12 +33,6 @@ import {
 } from "@/lib/staff-access";
 import type { StaffScope } from "@/lib/staff/scope";
 import { fetchAllPages } from "@/lib/supabase/paginate";
-
-/**
- * How far ahead the page holds appointments. It starts with yesterday, kept
- * for no-shows; earlier days are read once the employee goes back to them.
- */
-const DAYS_AHEAD = 60;
 
 /** The keys travel in the address of the request, which has its limits. */
 const NOTE_KEYS_PER_READ = 300;
@@ -139,19 +135,22 @@ const readClientNotes = async (scope: StaffScope, own: Appointment[]) => {
 /**
  * Everything the employee's page shows, already cut down to what the salon
  * allows: nothing the page may not show leaves the server. `earlier` is the
- * first day to hold when the employee has gone further back than yesterday.
+ * first day to hold when the employee has gone further back than the page
+ * starts with: this week, and always yesterday, kept for no-shows.
  */
 export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
   const { supabase, workspaceId, employeeId, permissions } = scope;
   const today = todayInSalon();
   const yesterday = addCalendarDays(today, -1);
+  const monday = weekStartMonday(today);
+  const first = monday < yesterday ? monday : yesterday;
   const asked = normalizeDateKey(earlier);
   const oldest = addCalendarDays(today, -STAFF_DAYS_BACK);
   const from =
-    !asked || asked > yesterday ? yesterday : asked < oldest ? oldest : asked;
+    !asked || asked > first ? first : asked < oldest ? oldest : asked;
   const fromIso = toDateTime(from, "00:00").toISOString();
   const toIso = toDateTime(
-    addCalendarDays(today, DAYS_AHEAD),
+    addCalendarDays(today, STAFF_DAYS_AHEAD),
     "00:00",
   ).toISOString();
   const wholeTeam = permissions.teamCalendar !== "none";
@@ -174,7 +173,7 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
         .from("employee_services")
         .select("service_id")
         .eq("employee_id", employeeId),
-      fetchAllPages((first, last) => {
+      fetchAllPages((start, end) => {
         let query = supabase
           .from("appointments")
           .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
@@ -186,7 +185,7 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
           .order("id");
         // Colleagues' rows are read only when the salon shows them at all.
         if (!wholeTeam) query = query.eq("staff_id", employeeId);
-        return query.range(first, last);
+        return query.range(start, end);
       }),
       fetchSiteAppearanceByWorkspace(workspaceId),
       readMonth(scope, today),

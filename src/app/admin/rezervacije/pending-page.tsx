@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -46,6 +45,8 @@ import {
   sortAppointmentsUpcomingFirst,
   toDateKey,
 } from "@/lib/booking";
+import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
+import { useNowMs } from "@/lib/use-now-ms";
 
 type EmployeeRef = { id: string; name: string };
 type EmployeeService = { employeeId: string; serviceId: string };
@@ -121,15 +122,6 @@ function CancelIcon() {
 const cardClass =
   "overflow-hidden rounded-xl border-2 border-accent-muted/50 bg-surface text-sm shadow-sm";
 
-const TICK_MS = 30_000;
-const subscribeToClock = (onTick: () => void) => {
-  const timer = window.setInterval(onTick, TICK_MS);
-  return () => window.clearInterval(timer);
-};
-const clockNow = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
-/** The server has no "now" to agree on with the browser. */
-const noClock = () => null;
-
 /** "45 min", "1 h", "1 h 30 min". */
 const durationLabel = (item: Appointment) => {
   const minutes = Math.round(
@@ -140,25 +132,6 @@ const durationLabel = (item: Appointment) => {
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
-};
-
-/** How long ago the client sent it: "upravo sada", "pre 12 min", "pre 3 dana". */
-const sentAgoLabel = (createdAt: string | undefined, nowMs: number) => {
-  const at = createdAt ? new Date(createdAt).getTime() : Number.NaN;
-  if (Number.isNaN(at)) return "";
-  const minutes = Math.floor((nowMs - at) / 60_000);
-  if (minutes < 1) return "upravo sada";
-  if (minutes < 60) return `pre ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `pre ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return `pre ${days} ${days % 10 === 1 && days % 100 !== 11 ? "dan" : "dana"}`;
-};
-
-/** Sent within the last hour: marked, so it stands out among older ones. */
-const isFresh = (createdAt: string | undefined, nowMs: number | null) => {
-  const at = createdAt ? new Date(createdAt).getTime() : Number.NaN;
-  return nowMs !== null && !Number.isNaN(at) && nowMs - at < 60 * 60_000;
 };
 
 const badgeClass =
@@ -343,7 +316,7 @@ export function PendingReservationsPage({
 
   const loadSeq = useRef(0);
   const router = useRouter();
-  const nowMs = useSyncExternalStore(subscribeToClock, clockNow, noClock);
+  const nowMs = useNowMs();
 
   useEffect(
     () => onIdle(() => void loadRescheduleModal().catch(() => {})),

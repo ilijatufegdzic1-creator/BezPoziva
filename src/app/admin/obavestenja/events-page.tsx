@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   loadSalonEvents,
   markSalonEventsSeen,
@@ -25,17 +25,8 @@ import {
   salonEventTitle,
   salonEventTone,
 } from "@/lib/salon-events";
+import { useNowMs } from "@/lib/use-now-ms";
 import { TelegramChoices } from "./telegram-choices";
-
-const TICK_MS = 30_000;
-
-const subscribeToClock = (onTick: () => void) => {
-  const timer = window.setInterval(onTick, TICK_MS);
-  return () => window.clearInterval(timer);
-};
-const clockNow = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
-/** The server has no "now" to agree on with the browser. */
-const noClock = () => null;
 
 const ICON_PATHS: Record<SalonEventType, string[]> = {
   booked: [
@@ -158,7 +149,7 @@ export function EventsPage({
   // What was new when the page opened stays marked while it is open, after
   // the bell in the navigation has gone quiet.
   const [unseenFrom] = useState(initial?.unseenSince ?? null);
-  const nowMs = useSyncExternalStore(subscribeToClock, clockNow, noClock);
+  const nowMs = useNowMs();
   const loadSeq = useRef(0);
   const marked = useRef(false);
 

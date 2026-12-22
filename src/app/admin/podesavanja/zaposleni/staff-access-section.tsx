@@ -181,7 +181,7 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
       {flag(
         "cancelMove",
         "Otkazuje i pomera",
-        "Svoj termin, u svoje radno vreme i gde je slobodno.",
+        "Svoj termin, u svoje radno vreme i gde je slobodno. Pomera i zahtev upućen njemu, ako odgovara na zahteve.",
       )}
 
       <GroupTitle>ZAHTEVI KOJI ČEKAJU POTVRDU</GroupTitle>

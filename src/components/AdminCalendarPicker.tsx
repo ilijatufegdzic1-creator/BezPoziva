@@ -35,7 +35,7 @@ export const dayTitle = (dateKey: string) => {
 };
 
 /** "14–20. decembar", or "28. dec – 3. jan" across two months. */
-const weekTitle = (weekStart: string) => {
+export const weekTitle = (weekStart: string) => {
   const from = dateParts(weekStart);
   const to = dateParts(addCalendarDays(weekStart, 6));
   if (from.month === to.month) {

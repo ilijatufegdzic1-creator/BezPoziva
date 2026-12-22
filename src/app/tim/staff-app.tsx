@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   refreshStaffHome,
   staffCancel,
@@ -15,6 +22,7 @@ import {
   staffSignOut,
 } from "@/app/tim/actions";
 import { MAX_CLIENT_NOTE } from "@/app/admin/klijenti/client-text";
+import { weekTitle } from "@/components/AdminCalendarPicker";
 import { AdminDayAgenda } from "@/components/AdminDayAgenda";
 import { AdminNewAppointmentDialog } from "@/components/AdminNewAppointmentDialog";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
@@ -34,6 +42,7 @@ import {
   formatDayLabel,
   formatTime,
   toDateKey,
+  weekStartMonday,
   weekdayInSalon,
 } from "@/lib/booking";
 import { formatRating } from "@/lib/booking-rules";
@@ -44,11 +53,18 @@ import {
   termsLabel,
   timeToMinutes,
 } from "@/lib/day-grid";
+import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
 import { timeOffLabel } from "@/lib/time-off";
 // Types only: the module itself stays on the server.
 import type { StaffHome } from "@/lib/staff/data";
-import { STAFF_DAYS_BACK, seesTeam } from "@/lib/staff-access";
+import {
+  STAFF_DAYS_AHEAD,
+  STAFF_DAYS_BACK,
+  mayMoveAsStaff,
+  seesTeam,
+} from "@/lib/staff-access";
 import { staffColorResolver } from "@/lib/staff-colors";
+import { useNowMs } from "@/lib/use-now-ms";
 import { useSalonNow } from "@/lib/use-salon-now";
 
 /** How many more days one step past the loaded ones brings. */
@@ -59,6 +75,8 @@ type Tab = "day" | "week" | "team" | "me";
 const cardClass = "rounded-2xl border border-accent-muted/25 bg-surface p-4";
 const quietButton =
   "rounded-full border border-accent-muted/40 px-4 py-2 text-sm transition hover:border-accent disabled:opacity-50";
+const arrowButton =
+  "grid size-10 shrink-0 place-items-center rounded-full border border-accent-muted/30 text-lg disabled:opacity-30";
 const mainButton =
   "rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50";
 
@@ -71,7 +89,7 @@ const dayOf = (appointment: { startTime: string }) =>
   toDateKey(new Date(appointment.startTime));
 
 /**
- * An employee's own page: today's appointments first, then the week, the
+ * An employee's own page: today's appointments first, then the weeks, the
  * colleagues (when the salon shows them) and their own details. What can be
  * seen and done here is decided by the salon and checked again on the server.
  */
@@ -84,9 +102,12 @@ export function StaffApp({
   preview?: boolean;
 }) {
   const now = useSalonNow();
+  const nowMs = useNowMs();
   const [home, setHome] = useState(initial);
   const [tab, setTab] = useState<Tab>("day");
   const [date, setDate] = useState(initial.today);
+  // The Monday of the week open on "Raspored"; null is always this week.
+  const [week, setWeek] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -137,15 +158,26 @@ export function StaffApp({
   const oldest = addCalendarDays(today, -STAFF_DAYS_BACK);
   const loaded = date >= home.from;
 
-  /** Opens a day, and reads earlier ones a little before they are needed. */
-  const goTo = (dateKey: string) => {
-    setDate(dateKey);
+  /** Reads earlier days, a little before they are needed. */
+  const reachBack = (dateKey: string) => {
     const needed = addCalendarDays(dateKey, -2);
     if (needed >= from.current || from.current <= oldest) return;
     const wanted = addCalendarDays(dateKey, -EARLIER_DAYS);
     from.current = wanted < oldest ? oldest : wanted;
     setEarlierFailed(false);
     void refresh();
+  };
+
+  const goTo = (dateKey: string) => {
+    setDate(dateKey);
+    reachBack(dateKey);
+  };
+
+  const thisWeek = weekStartMonday(today);
+  const shownWeek = week ?? thisWeek;
+  const goToWeek = (monday: string) => {
+    setWeek(monday === thisWeek ? null : monday);
+    reachBack(monday);
   };
 
   const self = useMemo(
@@ -193,7 +225,9 @@ export function StaffApp({
       : null;
 
   const opened = appointments.find((item) => item.id === openId) ?? null;
-  const moving = appointments.find((item) => item.id === movingId) ?? null;
+  const moving =
+    [...appointments, ...home.requests].find((item) => item.id === movingId) ??
+    null;
 
   const started = (appointment: Appointment) => reached(appointment.startTime);
   const mayMarkNoShow = (appointment: Appointment) =>
@@ -201,8 +235,8 @@ export function StaffApp({
     started(appointment) &&
     canMarkNoShow(appointment.startTime, appointment.status);
   const mayChange = (appointment: Appointment) =>
-    permissions.cancelMove &&
     appointment.status === "confirmed" &&
+    mayMoveAsStaff(appointment, employee.id, permissions) &&
     !started(appointment);
 
   const act = async (
@@ -234,7 +268,7 @@ export function StaffApp({
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "day", label: "Danas" },
-    { id: "week", label: "2 nedelje" },
+    { id: "week", label: "Raspored" },
     ...(showTeam ? [{ id: "team" as const, label: "Tim" }] : []),
     { id: "me", label: "Ja" },
   ];
@@ -247,7 +281,7 @@ export function StaffApp({
         aria-label="Prethodni dan"
         disabled={date <= oldest}
         onClick={() => goTo(addCalendarDays(date, -1))}
-        className="grid size-10 place-items-center rounded-full border border-accent-muted/30 text-lg disabled:opacity-30"
+        className={arrowButton}
       >
         ‹
       </button>
@@ -269,15 +303,15 @@ export function StaffApp({
         type="button"
         aria-label="Sledeći dan"
         onClick={() => setDate(addCalendarDays(date, 1))}
-        className="grid size-10 place-items-center rounded-full border border-accent-muted/30 text-lg"
+        className={arrowButton}
       >
         ›
       </button>
     </div>
   );
 
-  // Shown in place of a past day until its appointments arrive.
-  const waiting = (
+  // Shown in place of past days until their appointments arrive.
+  const waitingFrom = (dateKey: string) => (
     <div role="status" className="grid justify-items-center gap-3 text-sm text-muted">
       {earlierFailed ? (
         <>
@@ -285,7 +319,7 @@ export function StaffApp({
           <button
             type="button"
             className={quietButton}
-            onClick={() => goTo(date)}
+            onClick={() => reachBack(dateKey)}
           >
             Pokušaj ponovo
           </button>
@@ -323,12 +357,31 @@ export function StaffApp({
             <ul className="mt-2 grid gap-2">
               {home.requests.map((request) => {
                 const busy = answeringId === request.id;
+                // A change the client asked for has no time of its own: the
+                // reservation's would say when it was first made.
+                const changed = Boolean(request.clientRescheduleRequested);
+                const sentAgo =
+                  nowMs === null || changed
+                    ? ""
+                    : sentAgoLabel(request.createdAt, nowMs);
+                const badge = changed
+                  ? "Promena"
+                  : isFresh(request.createdAt, nowMs)
+                    ? "Novo"
+                    : "";
                 return (
                   <li key={request.id} className={cardClass}>
-                    <p className="text-xs font-medium text-accent-text first-letter:uppercase">
-                      {formatDayLabel(dayOf(request)).full} ·{" "}
-                      {timeRange(request)}
-                    </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs font-medium text-accent-text first-letter:uppercase">
+                        {formatDayLabel(dayOf(request)).full} ·{" "}
+                        {timeRange(request)}
+                      </p>
+                      {badge ? (
+                        <span className="shrink-0 rounded-full border border-accent/40 bg-accent-muted/20 px-2 py-0.5 text-[11px] font-medium text-accent-text">
+                          {badge}
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
                       {request.clientName}
                     </p>
@@ -338,6 +391,11 @@ export function StaffApp({
                     {request.note ? (
                       <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
                         „{request.note}”
+                      </p>
+                    ) : null}
+                    {sentAgo ? (
+                      <p className="mt-1 text-xs text-muted">
+                        Poslato {sentAgo}
                       </p>
                     ) : null}
                     {request.staffId ? null : (
@@ -366,6 +424,16 @@ export function StaffApp({
                           }}
                         >
                           {busy ? "Potvrđujem…" : "Potvrdi"}
+                        </button>
+                      ) : null}
+                      {mayMoveAsStaff(request, employee.id, permissions) ? (
+                        <button
+                          type="button"
+                          disabled={answeringId !== null}
+                          className={quietButton}
+                          onClick={() => setMovingId(request.id)}
+                        >
+                          Pomeri
                         </button>
                       ) : null}
                       {permissions.rejectRequests && request.staffId ? (
@@ -447,7 +515,7 @@ export function StaffApp({
             ) : null}
 
             {!loaded ? (
-              waiting
+              waitingFrom(date)
             ) : grid ? (
               <AdminDayAgenda
                 dateKey={date}
@@ -486,8 +554,13 @@ export function StaffApp({
           <WeekTab
             home={home}
             today={today}
+            monday={shownWeek}
+            thisWeek={thisWeek}
+            oldest={oldest}
+            onWeek={goToWeek}
+            waiting={shownWeek < home.from ? waitingFrom(shownWeek) : null}
             onPick={(dateKey) => {
-              setDate(dateKey);
+              goTo(dateKey);
               setTab("day");
             }}
           />
@@ -496,7 +569,7 @@ export function StaffApp({
         {tab === "team" && showTeam ? (
           <section className="mt-3 grid gap-4">
             {dayHeader}
-            {loaded ? <TeamTab home={home} date={date} /> : waiting}
+            {loaded ? <TeamTab home={home} date={date} /> : waitingFrom(date)}
           </section>
         ) : null}
 
@@ -712,8 +785,13 @@ export function StaffApp({
             );
             if (!result.ok) return result;
             setMovingId(null);
-            setDate(dateKey);
-            setNotice("Termin je pomeren.");
+            if (moving.status === "pending") {
+              // Still among the requests above, at its new time.
+              setNotice("Zahtev je pomeren. Još čeka potvrdu.");
+            } else {
+              setDate(dateKey);
+              setNotice("Termin je pomeren.");
+            }
             await refresh();
             return { ok: true as const };
           }}
@@ -762,74 +840,138 @@ export function StaffApp({
   );
 }
 
-/** Fourteen days from today: how many appointments, and the working hours. */
+/** One week, Monday to Sunday: how many appointments, and the working hours. */
 function WeekTab({
   home,
   today,
+  monday,
+  thisWeek,
+  oldest,
+  waiting,
+  onWeek,
   onPick,
 }: {
   home: StaffHome;
   today: string;
+  /** The first day of the week shown. */
+  monday: string;
+  thisWeek: string;
+  oldest: string;
+  /** Shown instead of the days while a past week is being read. */
+  waiting: ReactNode;
+  onWeek: (monday: string) => void;
   onPick: (dateKey: string) => void;
 }) {
   const hours = home.schedule.hoursByEmployee[home.employee.id] ?? [];
-  const days = Array.from({ length: 14 }, (_, index) =>
-    addCalendarDays(today, index),
+  const days = Array.from({ length: 7 }, (_, index) =>
+    addCalendarDays(monday, index),
   );
+  const previous = addCalendarDays(monday, -7);
+  const next = addCalendarDays(monday, 7);
+  const name =
+    monday === thisWeek
+      ? "Ova nedelja"
+      : next === thisWeek
+        ? "Prošla nedelja"
+        : previous === thisWeek
+          ? "Sledeća nedelja"
+          : "";
   return (
-    <section className="mt-3 grid gap-2">
-      <h1 className="font-display text-lg font-semibold">Naredne dve nedelje</h1>
-      <ul className="grid gap-2">
-        {days.map((dateKey) => {
-          const label = formatDayLabel(dateKey);
-          const count = home.appointments.filter(
-            (item) => dayOf(item) === dateKey,
-          ).length;
-          const day = hours.find((item) => item.day === weekdayInSalon(dateKey));
-          const closed = home.schedule.closedDays.includes(dateKey);
-          const away = awayOn(home.schedule, home.employee.id, dateKey);
-          const working = Boolean(day?.enabled) && !closed && !away;
-          return (
-            <li key={dateKey}>
+    <section className="mt-3 grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-label="Prethodna nedelja"
+          disabled={previous < oldest}
+          onClick={() => onWeek(previous)}
+          className={arrowButton}
+        >
+          ‹
+        </button>
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-lg font-semibold">
+            {name || weekTitle(monday)}
+          </h1>
+          <p className="text-xs text-muted">
+            {name ? weekTitle(monday) : null}
+            {name && monday !== thisWeek ? " · " : null}
+            {monday === thisWeek ? null : (
               <button
                 type="button"
-                onClick={() => onPick(dateKey)}
-                className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition hover:border-accent ${
-                  dateKey === today
-                    ? "border-accent bg-accent-muted/15"
-                    : "border-accent-muted/25 bg-surface"
-                } ${working || count > 0 ? "" : "opacity-60"}`}
+                onClick={() => onWeek(thisWeek)}
+                className="text-accent-text underline"
               >
-                <span className="w-12 shrink-0 text-center">
-                  <span className="block text-xs text-muted uppercase">
-                    {label.short}
-                  </span>
-                  <span className="block text-lg font-semibold tabular-nums">
-                    {label.day}
-                  </span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">
-                    {count === 0 ? "Nema termina" : termsLabel(count)}
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {closed
-                      ? "Salon ne radi"
-                      : away
-                        ? "Odmor"
-                        : working && day
-                          ? `${day.start}–${day.end}`
-                          : "Ne radite"}
-                  </span>
-                </span>
-                <span aria-hidden className="text-muted">
-                  ›
-                </span>
+                Nazad na ovu nedelju
               </button>
-            </li>
-          );
-        })}
-      </ul>
+            )}
+          </p>
+        </div>
+        {/* Only whole weeks: past the last day held, a day would look empty. */}
+        <button
+          type="button"
+          aria-label="Naredna nedelja"
+          disabled={
+            addCalendarDays(next, 6) >= addCalendarDays(today, STAFF_DAYS_AHEAD)
+          }
+          onClick={() => onWeek(next)}
+          className={arrowButton}
+        >
+          ›
+        </button>
+      </div>
+      {waiting ?? (
+        <ul className="grid gap-2">
+          {days.map((dateKey) => {
+            const label = formatDayLabel(dateKey);
+            const count = home.appointments.filter(
+              (item) => dayOf(item) === dateKey,
+            ).length;
+            const day = hours.find((item) => item.day === weekdayInSalon(dateKey));
+            const closed = home.schedule.closedDays.includes(dateKey);
+            const away = awayOn(home.schedule, home.employee.id, dateKey);
+            const working = Boolean(day?.enabled) && !closed && !away;
+            return (
+              <li key={dateKey}>
+                <button
+                  type="button"
+                  onClick={() => onPick(dateKey)}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition hover:border-accent ${
+                    dateKey === today
+                      ? "border-accent bg-accent-muted/15"
+                      : "border-accent-muted/25 bg-surface"
+                  } ${working || count > 0 ? "" : "opacity-60"}`}
+                >
+                  <span className="w-12 shrink-0 text-center">
+                    <span className="block text-xs text-muted uppercase">
+                      {label.short}
+                    </span>
+                    <span className="block text-lg font-semibold tabular-nums">
+                      {label.day}
+                    </span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">
+                      {count === 0 ? "Nema termina" : termsLabel(count)}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {closed
+                        ? "Salon ne radi"
+                        : away
+                          ? "Odmor"
+                          : working && day
+                            ? `${day.start}–${day.end}`
+                            : "Ne radite"}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-muted">
+                    ›
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
