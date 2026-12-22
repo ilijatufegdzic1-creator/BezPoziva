@@ -20,32 +20,29 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** The appointment to rate and its salon's look, in one lookup per request. */
+/**
+ * The appointment to rate and its salon's look, in one lookup per request. A
+ * failed read goes to the error screen, never looks like a missing one.
+ */
 const loadPage = cache(async (token: string) => {
-  try {
-    const result = await loadReviewView(token);
-    if (!result.ok) {
-      return {
-        result,
-        appearance: await fetchPublicSiteAppearance(),
-        googleReviewUrl: "",
-      };
-    }
-    const [appearance, googleReviewUrl] = await Promise.all([
-      fetchSiteAppearanceByWorkspace(result.workspaceId),
-      fetchSalonOptions(result.workspaceId)
-        .then((options) => options.links.googleReviewUrl)
-        .catch(() => ""),
-    ]);
-    return { result, appearance, googleReviewUrl };
-  } catch (error) {
-    reportError("[ocena] load", error);
+  const result = await loadReviewView(token);
+  if (!result.ok) {
     return {
-      result: { ok: false as const, error: "Greška pri učitavanju." },
+      result,
       appearance: await fetchPublicSiteAppearance(),
       googleReviewUrl: "",
     };
   }
+  const [appearance, googleReviewUrl] = await Promise.all([
+    fetchSiteAppearanceByWorkspace(result.workspaceId),
+    fetchSalonOptions(result.workspaceId)
+      .then((options) => options.links.googleReviewUrl)
+      .catch((error) => {
+        reportError("[ocena] google link", error);
+        return "";
+      }),
+  ]);
+  return { result, appearance, googleReviewUrl };
 });
 
 export async function generateViewport({

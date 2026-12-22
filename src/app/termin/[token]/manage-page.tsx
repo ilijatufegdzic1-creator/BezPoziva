@@ -230,11 +230,13 @@ export function ManageAppointmentPage({
     return (
       <DeadEnd
         brand={salonName}
-        title="Termin nije pronađen"
+        title={
+          error === INVALID_LINK ? "Termin nije pronađen" : "Termin nije učitan"
+        }
         message={
           error === INVALID_LINK
             ? "Link nije ceo ili više ne važi. Otvorite ga ponovo iz emaila ili pozovite salon."
-            : error
+            : "Osvežite stranicu da vidite kako termin sada stoji."
         }
         homeLabel="Idi na sajt salona"
         phone={salonPhone}
