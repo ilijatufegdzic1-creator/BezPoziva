@@ -38,6 +38,7 @@ import {
   type ClientDetailsErrors,
 } from "@/lib/client-details";
 import { type LoyaltySettings } from "@/lib/loyalty";
+import { PRIVACY_PATH, PRIVACY_TITLE } from "@/lib/privacy-policy";
 import type { BookingPreselect } from "@/lib/rebook";
 import { DEFAULT_SLOT_RULES, type SlotRules } from "@/lib/slot-rules";
 import { useBackStep } from "@/lib/use-back-step";
@@ -816,6 +817,19 @@ export function BookingFlow({
                 : undefined
             }
           />
+          {/* The form fills the screen, so this is one scroll lower. It opens
+              in a new tab, so what is already typed stays. */}
+          <p className="pt-6 pb-2 text-center text-xs text-muted">
+            Podaci služe za zakazivanje i vođenje termina.{" "}
+            <a
+              href={PRIVACY_PATH}
+              target="_blank"
+              rel="noopener"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              {PRIVACY_TITLE}
+            </a>
+          </p>
         </div>
       </StepShell>
     );

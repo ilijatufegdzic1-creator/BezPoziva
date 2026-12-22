@@ -1,5 +1,6 @@
 import { SITE_CONTAINER } from "@/components/site/Section";
 import { SiteLink } from "@/components/site/SiteLink";
+import { PRIVACY_PATH, PRIVACY_TITLE } from "@/lib/privacy-policy";
 import { BRAND_NAME, MARKETING_FOOTER_TAGLINE, MARKETING_NAV } from "@/lib/marketing";
 
 const linkClass =
@@ -45,8 +46,18 @@ export function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className={`${SITE_CONTAINER} pb-8 text-sm text-background/55`}>
-        © {new Date().getFullYear()} {BRAND_NAME}
+      <div
+        className={`${SITE_CONTAINER} flex flex-wrap items-center gap-x-6 pb-8 text-sm text-background/55`}
+      >
+        <span>
+          © {new Date().getFullYear()} {BRAND_NAME}
+        </span>
+        <SiteLink
+          href={PRIVACY_PATH}
+          className="site-focus inline-flex min-h-11 items-center rounded-md transition-colors hover:text-background"
+        >
+          {PRIVACY_TITLE}
+        </SiteLink>
       </div>
     </footer>
   );

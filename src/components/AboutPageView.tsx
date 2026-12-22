@@ -4,6 +4,7 @@ import { AboutTeamCarousel } from "@/components/AboutTeamCarousel";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { SalonContactInfo } from "@/components/SalonContactInfo";
 import type { AboutPageData } from "@/lib/about-page";
+import { PRIVACY_PATH, PRIVACY_TITLE } from "@/lib/privacy-policy";
 
 export function AboutPageView({
   data,
@@ -111,6 +112,15 @@ export function AboutPageView({
         >
           Rezerviši
         </Link>
+
+        <p className="mt-6 text-center text-xs text-muted lg:text-left">
+          <Link
+            href={PRIVACY_PATH}
+            className="underline-offset-2 hover:underline"
+          >
+            {PRIVACY_TITLE}
+          </Link>
+        </p>
       </main>
     </div>
   );

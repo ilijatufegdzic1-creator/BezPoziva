@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE, parseAdminRole } from "@/lib/admin-cookie";
 import { isMarketingHost, MARKETING_SITE_URL } from "@/lib/marketing";
+import { PRIVACY_PATH } from "@/lib/privacy-policy";
 
 /**
  * In production a salon's host serves only that salon. The marketing pages
@@ -63,7 +64,11 @@ export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   if (pathname === "/" || pathname === "") {
     url.pathname = "/site";
-  } else if (pathname === "/kontakt" || pathname.startsWith("/kontakt/")) {
+  } else if (
+    pathname === PRIVACY_PATH ||
+    pathname === "/kontakt" ||
+    pathname.startsWith("/kontakt/")
+  ) {
     url.pathname = `/site${pathname}`;
   } else {
     return NextResponse.next();
