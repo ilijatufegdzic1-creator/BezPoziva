@@ -12,6 +12,7 @@ import {
   sumPrices,
   toDateKey,
 } from "@/lib/booking";
+import { clientTotals } from "@/lib/client-visits";
 import {
   type ClientLoyalty,
   type LoyaltyCurrency,
@@ -243,9 +244,6 @@ type ClientVisitRow = {
   start_time: string;
 };
 
-const cameToAppointment = (status: string, startMs: number, now: number) =>
-  status === "completed" || (status === "confirmed" && startMs < now);
-
 const historyState = (
   status: AppointmentStatus,
   startMs: number,
@@ -380,26 +378,18 @@ export const getClientCard = async (
   const today = dayNumber(toDateKey(new Date(now)));
   const names = new Set<string>();
   const emails = new Set<string>();
-  let showedUp = 0;
-  let noShow = 0;
-  let lastVisitDay: number | null = null;
   for (const row of visits) {
     names.add(row.client_name?.trim() || "Klijent");
     const email = row.email?.trim();
     if (email) emails.add(email);
-    const startMs = new Date(row.start_time).getTime();
-    if (cameToAppointment(row.status, startMs, now)) {
-      showedUp += 1;
-      // Rows are newest first, so the first one found is the last visit.
-      lastVisitDay ??= dayNumber(toDateKey(new Date(startMs)));
-    }
-    if (row.status === "no_show") noShow += 1;
   }
-  const reserved = visits.length;
-  const newestDay = dayNumber(toDateKey(new Date(visits[0].start_time)));
-  const oldestDay = dayNumber(
-    toDateKey(new Date(visits[visits.length - 1].start_time)),
-  );
+  const totals = clientTotals(visits, now);
+  const { reserved, showedUp, noShow } = totals;
+  const salonDay = (iso: string | null) =>
+    iso === null ? null : dayNumber(toDateKey(new Date(iso)));
+  const newestDay = salonDay(totals.newest);
+  const oldestDay = salonDay(totals.oldest);
+  const lastVisitDay = salonDay(totals.lastVisit);
   const sorted = (values: Set<string>) =>
     [...values].sort((a, b) => a.localeCompare(b, "sr-Latn"));
 
@@ -411,7 +401,7 @@ export const getClientCard = async (
     showedUp,
     noShow,
     avgDays:
-      reserved >= 2
+      newestDay !== null && oldestDay !== null && reserved >= 2
         ? Math.round((newestDay - oldestDay) / (reserved - 1))
         : null,
     daysSinceVisit:

@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
-import { ClientList } from "@/components/site/ClientList";
 import { ChangeTime } from "@/components/site/play/change-time/ChangeTime";
+import { Clients } from "@/components/site/play/clients/Clients";
+import { Events } from "@/components/site/play/events/Events";
 import { Looks } from "@/components/site/play/looks/Looks";
 import { Loyalty } from "@/components/site/play/loyalty/Loyalty";
 import { MoveExplainer } from "@/components/site/play/move/MoveExplainer";
@@ -69,7 +70,7 @@ function Feature({ feature, flip }: { feature: MarketingFeature; flip: boolean }
 }
 
 /** From md up: a picture that stands still and rises out of the card's bottom edge. */
-const Peek = ({ shot, alt }: { shot: "admin-klijenti" | "o-nama"; alt: string }) => (
+const Peek = ({ shot, alt }: { shot: "o-nama"; alt: string }) => (
   <div className="hidden justify-center px-6 md:flex">
     <PhoneFrame
       shot={shot}
@@ -95,12 +96,8 @@ const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
   "rucni-upis": <Inset><WalkIn /></Inset>,
   odmor: <Inset><TimeOff /></Inset>,
   zaposleni: <Inset><StaffPage /></Inset>,
-  klijenti: (
-    <>
-      <ClientList className="md:hidden" />
-      <Peek shot="admin-klijenti" alt="Lista klijenata u adminu sa brojem dolazaka" />
-    </>
-  ),
+  klijenti: <Inset><Clients /></Inset>,
+  obavestenja: <Inset><Events /></Inset>,
   izgled: <Inset><Looks /></Inset>,
   promocije: <Inset><Promo /></Inset>,
   "o-nama": (
@@ -149,8 +146,6 @@ const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
 
 /** Of six columns; a card takes two unless it is listed here. */
 const EXTRA_SPAN: Partial<Record<MarketingExtraId, string>> = {
-  zaposleni: "lg:col-span-3",
-  klijenti: "lg:col-span-3",
   izgled: "lg:col-span-4",
   "o-nama": "lg:col-span-3",
   domen: "lg:col-span-3",

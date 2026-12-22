@@ -345,6 +345,9 @@ function ClientLoyaltyBar({ loyalty }: { loyalty: ClientLoyalty }) {
   const share = Math.min(1, loyalty.points / loyalty.goal);
   return (
     <span className="mt-0.5 flex items-center gap-2.5">
+      <span aria-hidden className="text-xs text-muted">
+        Pečati
+      </span>
       <span
         role="img"
         aria-label={`Pečati: ${loyalty.points} od ${loyalty.goal}`}
@@ -398,7 +401,9 @@ function ClientListCard({
           <span className="text-[13px] text-muted">
             {visitsLine(item)}
           </span>
-          {loyalty ? <ClientLoyaltyBar loyalty={loyalty} /> : null}
+          {loyalty && loyalty.points > 0 ? (
+            <ClientLoyaltyBar loyalty={loyalty} />
+          ) : null}
         </span>
       </PendingLink>
     </li>

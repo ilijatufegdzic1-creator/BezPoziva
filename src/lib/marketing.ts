@@ -237,6 +237,7 @@ export type MarketingExtraId =
   | "odmor"
   | "zaposleni"
   | "klijenti"
+  | "obavestenja"
   | "izgled"
   | "promocije"
   | "o-nama"
@@ -275,6 +276,11 @@ export const MARKETING_EXTRA_GROUPS: readonly MarketingExtraGroup[] = [
     title: "Vama je dan pod kontrolom",
     lead: "Poruka stiže na Telegram čim neko zakaže, otkaže ili zatraži drugo vreme. Potvrdite jednim dodirom, a termin pre toga možete i da pomerite.",
     items: [
+      {
+        id: "obavestenja",
+        title: "Obaveštenja",
+        body: "Sve što se desi na sajtu upisano je redom: ko je zakazao, otkazao, pomerio ili ostavio ocenu. Sami birate šta Vam stiže i na Telegram.",
+      },
       {
         id: "bez-rupa",
         title: "Dan bez rupa",

@@ -1,0 +1,35 @@
+/* Plays once: a tap on the first client, and the card opens over the list. */
+.root { --mini-time: 4.6s; }
+
+.list { animation-name: list; }
+.row { animation-name: row; }
+.tap { animation-name: tap; }
+.card { animation-name: card; }
+.note { animation-name: note; }
+
+@keyframes list {
+  0%, 46% { opacity: 1; }
+  52%, 100% { opacity: 0; }
+}
+
+@keyframes row {
+  0%, 32% { transform: none; }
+  37% { transform: scale(0.97); }
+  42%, 100% { transform: none; }
+}
+
+@keyframes tap {
+  0%, 25% { transform: scale(0.5); opacity: 0; }
+  33% { transform: none; opacity: 1; }
+  43%, 100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes card {
+  0%, 42% { opacity: 0; transform: translateX(14%); }
+  54%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes note {
+  0%, 62% { opacity: 0; transform: translateY(0.5rem); }
+  74%, 100% { opacity: 1; transform: none; }
+}

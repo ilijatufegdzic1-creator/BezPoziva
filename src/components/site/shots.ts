@@ -1,4 +1,3 @@
-import adminKlijenti from "./shots/admin-klijenti.png";
 import adminRasporedDesktop from "./shots/admin-raspored-desktop.png";
 import klijentTermin from "./shots/klijent-termin.png";
 import klijentUsluge from "./shots/klijent-usluge.png";
@@ -13,7 +12,6 @@ export const SHOTS = {
   "klijent-usluge": klijentUsluge,
   "klijent-termin": klijentTermin,
   "admin-raspored-desktop": adminRasporedDesktop,
-  "admin-klijenti": adminKlijenti,
   "o-nama": oNama,
 } as const;
 

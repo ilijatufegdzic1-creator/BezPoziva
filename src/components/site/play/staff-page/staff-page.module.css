@@ -3,14 +3,10 @@
 
 .tap { animation-name: tap; }
 
-/* The link is above the page, and beside it where there is room. */
+/* The link is above the page. */
 .page {
   transform-origin: 50% 0;
   animation-name: page;
-}
-
-@media (min-width: 80rem) {
-  .page { transform-origin: 0 60%; }
 }
 
 @keyframes tap {

@@ -13,9 +13,8 @@ const TABS = ["Danas", "Raspored", "Tim", "Ja"] as const;
 export function StaffPage() {
   return (
     <MiniPlay label={LABEL} className={css.root}>
-      <div className="grid gap-3 rounded-2xl bg-glow/70 p-4 xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:items-center xl:gap-5">
+      <div className="grid gap-3 rounded-2xl bg-glow/70 p-4">
         <div className="rounded-xl rounded-bl-sm bg-on-accent px-3 py-2.5 text-sm">
-          <p className="mb-1.5 hidden xl:block">{NAME}, ovo je tvoj link za raspored. Ne prosleđuj ga dalje.</p>
           <p className="relative whitespace-nowrap font-semibold text-accent">
             {LINK}
             <span
