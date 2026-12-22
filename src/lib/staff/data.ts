@@ -24,7 +24,9 @@ import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import {
   STAFF_DAYS_BACK,
   colleagueBlocks,
+  handlesRequests,
   ownAppointmentForStaff,
+  requestsForStaff,
   seesTeam,
 } from "@/lib/staff-access";
 import type { StaffScope } from "@/lib/staff/scope";
@@ -154,8 +156,17 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
   ).toISOString();
   const wholeTeam = permissions.teamCalendar !== "none";
 
-  const [employees, services, schedule, links, rows, appearance, month, reviews] =
-    await Promise.all([
+  const [
+    employees,
+    services,
+    schedule,
+    links,
+    rows,
+    appearance,
+    month,
+    reviews,
+    waiting,
+  ] = await Promise.all([
       getEmployees(workspaceId),
       getServices(workspaceId),
       readStaffSchedule(workspaceId),
@@ -182,8 +193,35 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
       permissions.ownReviews
         ? readEmployeeReviews(supabase, workspaceId, employeeId)
         : null,
+      // Requests that wait for the salon: this employee's, and those asked
+      // of nobody. Read only when the salon lets the employee answer them.
+      handlesRequests(permissions)
+        ? supabase
+            .from("appointments")
+            .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
+            .eq("workspace_id", workspaceId)
+            .eq("status", "pending")
+            .gt("start_time", new Date().toISOString())
+            .or(`staff_id.eq.${employeeId},staff_id.is.null`)
+            .order("start_time", { ascending: true })
+            .limit(100)
+        : null,
     ]);
   if (links.error) throw new Error(links.error.message);
+  if (waiting?.error) throw new Error(waiting.error.message);
+  const ownServiceIds = (links.data ?? []).map(
+    (item) => item.service_id as string,
+  );
+  const requests = requestsForStaff(
+    (
+      (waiting?.data ?? []) as unknown as Parameters<
+        typeof mapAppointmentWithServices
+      >[0][]
+    ).map(mapAppointmentWithServices),
+    employeeId,
+    ownServiceIds,
+    permissions,
+  );
 
   const all = (
     rows as Parameters<typeof mapAppointmentWithServices>[0][]
@@ -210,7 +248,9 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
     /** The first day whose appointments are here. */
     from,
     services,
-    ownServiceIds: (links.data ?? []).map((item) => item.service_id as string),
+    ownServiceIds,
+    /** Waiting requests this employee may answer, the soonest first. */
+    requests: requests.map((item) => ownAppointmentForStaff(item, permissions)),
     appointments: ownRaw.map((item) =>
       ownAppointmentForStaff(item, permissions),
     ),

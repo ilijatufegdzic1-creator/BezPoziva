@@ -203,6 +203,8 @@ export const confirmPendingAppointment = async (
     sendEmail: boolean;
     /** See sendConfirmedEmail. */
     origin?: string;
+    /** The employee confirming from their own page; empty for the owner. */
+    actorName?: string;
   },
 ) => {
   const { data: row, error: loadError } = await supabase
@@ -332,7 +334,9 @@ export const confirmPendingAppointment = async (
     return { ok: false as const, error: NOT_PENDING_ERROR };
   }
 
-  await recordAppointmentEvent(supabase, workspaceId, appointmentId, "confirmed");
+  await recordAppointmentEvent(supabase, workspaceId, appointmentId, "confirmed", {
+    actorName: options.actorName,
+  });
 
   if (options.sendEmail) {
     await sendConfirmedEmail(supabase, workspaceId, {

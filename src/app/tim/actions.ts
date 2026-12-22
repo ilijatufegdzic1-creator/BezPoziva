@@ -10,6 +10,7 @@ import {
   setAppointmentStatus,
 } from "@/lib/appointments-write";
 import { writeClientNote } from "@/lib/client-notes";
+import { confirmPendingAppointment } from "@/lib/confirm-appointment";
 import { saveEmployeeHours } from "@/lib/employee-hours";
 import { workspaceCacheTag } from "@/lib/public-cache";
 import {
@@ -130,6 +131,71 @@ export const staffCancel = async (appointmentId: string) =>
       scope.supabase,
       scope.workspaceId,
       own.id,
+      "cancelled",
+      scope.employeeName,
+    );
+  });
+
+/**
+ * A request that still waits and has not started: the employee's own, or,
+ * with `orUnassigned`, one booked as "first available". Whether the employee
+ * does its services is settled where it is confirmed.
+ */
+const waitingRequest = async (
+  scope: StaffScope,
+  id: string,
+  orUnassigned: boolean,
+) => {
+  if (!isWorkspaceId(id)) return null;
+  const { data, error } = await scope.supabase
+    .from("appointments")
+    .select("id, status, start_time, staff_id")
+    .eq("id", id)
+    .eq("workspace_id", scope.workspaceId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const staffId = (data.staff_id as string | null) ?? null;
+  const theirs = staffId === scope.employeeId || (orUnassigned && !staffId);
+  return theirs ? { id: data.id as string, status: data.status as string } : null;
+};
+
+const NO_LONGER_WAITING = "Zahtev više ne čeka: neko ga je već rešio.";
+
+/**
+ * Confirms a waiting request. One booked as "first available" goes to the
+ * employee who confirms it first. Unlike the owner, an employee cannot
+ * confirm onto another appointment of their own.
+ */
+export const staffConfirmRequest = async (appointmentId: string) =>
+  withStaff("confirmRequests", async (scope) => {
+    const request = await waitingRequest(scope, appointmentId, true);
+    if (!request) return fail(NOT_FOUND);
+    if (request.status !== "pending") return fail(NO_LONGER_WAITING);
+    const result = await confirmPendingAppointment(
+      scope.supabase,
+      scope.workspaceId,
+      request.id,
+      {
+        staffId: scope.employeeId,
+        // Demo salons and guests' copies of them email nobody.
+        sendEmail: scope.isClientSalon,
+        actorName: scope.employeeName,
+      },
+    );
+    return result.ok ? { ok: true as const } : fail(result.error);
+  });
+
+/** Turns down a waiting request that was asked of this employee. */
+export const staffRejectRequest = async (appointmentId: string) =>
+  withStaff("rejectRequests", async (scope) => {
+    const request = await waitingRequest(scope, appointmentId, false);
+    if (!request) return fail(NOT_FOUND);
+    if (request.status !== "pending") return fail(NO_LONGER_WAITING);
+    return setAppointmentStatus(
+      scope.supabase,
+      scope.workspaceId,
+      request.id,
       "cancelled",
       scope.employeeName,
     );

@@ -23,6 +23,13 @@ export type StaffPermissions = {
   book: boolean;
   /** Cancel or move their own appointment. */
   cancelMove: boolean;
+  /**
+   * Confirm a request that waits for the salon: one asked of them, or one
+   * booked as "first available" that they could take.
+   */
+  confirmRequests: boolean;
+  /** Turn down a waiting request that was asked of them. */
+  rejectRequests: boolean;
   /** Change their own working hours. */
   editHours: boolean;
   ownEarnings: boolean;
@@ -40,6 +47,8 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     markNoShow: true,
     book: false,
     cancelMove: false,
+    confirmRequests: false,
+    rejectRequests: false,
     editHours: false,
     ownEarnings: false,
     ownReviews: true,
@@ -52,6 +61,8 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     markNoShow: true,
     book: true,
     cancelMove: false,
+    confirmRequests: false,
+    rejectRequests: false,
     editHours: false,
     ownEarnings: false,
     ownReviews: true,
@@ -64,6 +75,8 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     markNoShow: true,
     book: true,
     cancelMove: true,
+    confirmRequests: true,
+    rejectRequests: true,
     editHours: true,
     ownEarnings: true,
     ownReviews: true,
@@ -88,7 +101,7 @@ export const STAFF_PRESET_OPTIONS: Array<{
   {
     id: "trust",
     label: "Puno poverenje",
-    hint: "Vidi sve termine kolega, otkazuje i pomera svoje, menja svoje radno vreme.",
+    hint: "Vidi sve termine kolega, potvrđuje i odbija zahteve, otkazuje i pomera svoje termine, menja svoje radno vreme.",
   },
 ];
 
@@ -107,6 +120,8 @@ const FLAGS = [
   "markNoShow",
   "book",
   "cancelMove",
+  "confirmRequests",
+  "rejectRequests",
   "editHours",
   "ownEarnings",
   "ownReviews",
@@ -166,6 +181,34 @@ export const ownAppointmentForStaff = (
   email: "",
   phone: permissions.clientPhone ? appointment.phone : "",
 });
+
+/** Whether the page has a „Čeka potvrdu“ part at all. */
+export const handlesRequests = (permissions: StaffPermissions) =>
+  permissions.confirmRequests || permissions.rejectRequests;
+
+/**
+ * The waiting requests an employee's page holds, out of all the salon's:
+ * those asked of this employee, and, for one who may confirm, those booked
+ * as "first available" whose every service the employee does. The second
+ * kind belongs to whoever confirms it first.
+ */
+export const requestsForStaff = (
+  pending: Appointment[],
+  employeeId: string,
+  ownServiceIds: string[],
+  permissions: StaffPermissions,
+): Appointment[] => {
+  if (!handlesRequests(permissions)) return [];
+  return pending.filter((item) => {
+    if (item.status !== "pending") return false;
+    if (item.staffId) return item.staffId === employeeId;
+    if (!permissions.confirmRequests) return false;
+    const wanted = item.serviceIds ?? [item.serviceId];
+    return (
+      wanted.length > 0 && wanted.every((id) => ownServiceIds.includes(id))
+    );
+  });
+};
 
 /** A colleague's appointment as another employee may see it. */
 export type ColleagueBlock = {

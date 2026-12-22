@@ -184,6 +184,18 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
         "Svoj termin, u svoje radno vreme i gde je slobodno.",
       )}
 
+      <GroupTitle>ZAHTEVI KOJI ČEKAJU POTVRDU</GroupTitle>
+      {flag(
+        "confirmRequests",
+        "Potvrđuje zahteve",
+        "Zahteve upućene njemu, i one za „Prvi slobodni“ ako radi tu uslugu: uzima ih ko prvi potvrdi.",
+      )}
+      {flag(
+        "rejectRequests",
+        "Odbija zahteve",
+        "Samo zahteve upućene njemu. Zahtev se otkazuje isto kao kad ga odbijete Vi.",
+      )}
+
       <GroupTitle>O SEBI</GroupTitle>
       {flag(
         "editHours",

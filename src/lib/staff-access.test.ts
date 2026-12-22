@@ -4,9 +4,11 @@ import {
   STAFF_PERMISSIONS_DEFAULT,
   STAFF_PRESETS,
   colleagueBlocks,
+  handlesRequests,
   ownAppointmentForStaff,
   parseStaffPermissions,
   presetOf,
+  requestsForStaff,
   seesTeam,
   staffPermissionsSummary,
 } from "@/lib/staff-access";
@@ -129,5 +131,49 @@ describe("colleagueBlocks", () => {
     expect(JSON.stringify(block)).not.toContain("0601234567");
     expect(JSON.stringify(block)).not.toContain("example.com");
     expect(JSON.stringify(block)).not.toContain("Kasnim");
+  });
+});
+
+describe("requestsForStaff", () => {
+  const trust = STAFF_PRESETS.trust;
+  const pending = [
+    appointment({ id: "mine", status: "pending" }),
+    appointment({ id: "theirs", status: "pending", staffId: "e2" }),
+    appointment({ id: "open", status: "pending", staffId: null }),
+    appointment({
+      id: "open-other-service",
+      status: "pending",
+      staffId: null,
+      serviceIds: ["s1", "s9"],
+    }),
+    appointment({ id: "settled", status: "confirmed" }),
+  ];
+  const ids = (permissions: typeof trust) =>
+    requestsForStaff(pending, "e1", ["s1", "s2"], permissions).map(
+      (item) => item.id,
+    );
+
+  it("gives nothing to an employee who may answer no requests", () => {
+    expect(ids(STAFF_PRESETS.team)).toEqual([]);
+  });
+
+  it("gives own requests and the open ones the employee could take", () => {
+    expect(ids(trust)).toEqual(["mine", "open"]);
+  });
+
+  it("keeps open requests from one who may only reject", () => {
+    expect(ids({ ...trust, confirmRequests: false })).toEqual(["mine"]);
+  });
+});
+
+describe("request permissions", () => {
+  it("stay closed for a salon that stored its choice before they existed", () => {
+    const { confirmRequests, rejectRequests, ...stored } = STAFF_PRESETS.trust;
+    void confirmRequests;
+    void rejectRequests;
+    const parsed = parseStaffPermissions(stored);
+    expect(parsed.confirmRequests).toBe(false);
+    expect(parsed.rejectRequests).toBe(false);
+    expect(handlesRequests(parsed)).toBe(false);
   });
 });

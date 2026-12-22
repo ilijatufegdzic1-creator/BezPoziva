@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   refreshStaffHome,
   staffCancel,
+  staffConfirmRequest,
   staffCreateAppointment,
   staffMarkNoShow,
+  staffRejectRequest,
   staffReschedule,
   staffRescheduleDay,
   staffSaveClientNote,
@@ -88,6 +90,9 @@ export function StaffApp({
   const [openId, setOpenId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [rejectId, setRejectId] = useState<string | null>(null);
+  // The request being confirmed, so its buttons wait and a second tap is lost.
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ start: number | null } | null>(null);
   const [notice, setNotice] = useState("");
   const [signedOut, setSignedOut] = useState(false);
@@ -305,6 +310,80 @@ export function StaffApp({
           >
             {notice}
           </p>
+        ) : null}
+
+        {tab === "day" && home.requests.length > 0 ? (
+          <section
+            aria-labelledby="requests-title"
+            className="mt-3 rounded-2xl border border-accent bg-accent-muted/10 p-3"
+          >
+            <h2 id="requests-title" className="px-1 text-sm font-semibold">
+              Čeka potvrdu · {home.requests.length}
+            </h2>
+            <ul className="mt-2 grid gap-2">
+              {home.requests.map((request) => {
+                const busy = answeringId === request.id;
+                return (
+                  <li key={request.id} className={cardClass}>
+                    <p className="text-xs font-medium text-accent-text first-letter:uppercase">
+                      {formatDayLabel(dayOf(request)).full} ·{" "}
+                      {timeRange(request)}
+                    </p>
+                    <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
+                      {request.clientName}
+                    </p>
+                    <p className="text-sm text-muted">
+                      {appointmentServiceLabel(services, request)}
+                    </p>
+                    {request.note ? (
+                      <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
+                        „{request.note}”
+                      </p>
+                    ) : null}
+                    {request.staffId ? null : (
+                      <p className="mt-1 text-xs text-muted">
+                        Klijent je izabrao „Prvi slobodni”. Ako potvrdite,
+                        termin je Vaš.
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {permissions.confirmRequests ? (
+                        <button
+                          type="button"
+                          disabled={answeringId !== null}
+                          aria-busy={busy || undefined}
+                          className={mainButton}
+                          onClick={async () => {
+                            setAnsweringId(request.id);
+                            const done = await act(
+                              () => staffConfirmRequest(request.id),
+                              "Termin je potvrđen.",
+                            );
+                            // Somebody else may have answered it meanwhile:
+                            // the list must not go on showing it.
+                            if (!done) await refresh();
+                            setAnsweringId(null);
+                          }}
+                        >
+                          {busy ? "Potvrđujem…" : "Potvrdi"}
+                        </button>
+                      ) : null}
+                      {permissions.rejectRequests && request.staffId ? (
+                        <button
+                          type="button"
+                          disabled={answeringId !== null}
+                          className={quietButton}
+                          onClick={() => setRejectId(request.id)}
+                        >
+                          Odbij
+                        </button>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ) : null}
 
         {tab === "day" ? (
@@ -581,6 +660,25 @@ export function StaffApp({
             </button>
           </div>
         </Dialog>
+      ) : null}
+
+      {rejectId ? (
+        <ConfirmCancelModal
+          title="Odbijate ovaj zahtev?"
+          message="Termin se otkazuje i oslobađa za druge klijente."
+          confirmLabel="Odbij zahtev"
+          cancelLabel="Ostavi"
+          onConfirm={async () => {
+            const id = rejectId;
+            setRejectId(null);
+            const done = await act(
+              () => staffRejectRequest(id),
+              "Zahtev je odbijen.",
+            );
+            if (!done) await refresh();
+          }}
+          onClose={() => setRejectId(null)}
+        />
       ) : null}
 
       {cancelId ? (
