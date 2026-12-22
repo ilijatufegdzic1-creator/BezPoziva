@@ -1,0 +1,61 @@
+/* Plays once: the rule switches, the bookings slide, the gaps are gone. */
+.root { --mini-time: 4.5s; }
+
+.pill { animation-name: pill; }
+.ruleOff { animation-name: rule-off; }
+.ruleOn { animation-name: rule-on; }
+.earlier { animation-name: earlier; }
+.later { animation-name: later; }
+.before { animation-name: before; }
+.after { animation-name: after; }
+
+.gap {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--accent) 0 3px,
+    color-mix(in srgb, var(--accent) 30%, transparent) 3px 6px
+  );
+  animation-name: gap;
+}
+
+@keyframes pill {
+  0%, 38% { transform: translateX(-100%); }
+  46%, 100% { transform: none; }
+}
+
+@keyframes rule-off {
+  0%, 40% { color: var(--background); }
+  44%, 100% { color: inherit; }
+}
+
+@keyframes rule-on {
+  0%, 40% { color: var(--foreground); }
+  44%, 100% { color: var(--background); }
+}
+
+/* A quarter of an hour is a third of a booking's width. */
+@keyframes earlier {
+  0%, 54% { transform: translateX(33.33%); }
+  70%, 100% { transform: none; }
+}
+
+@keyframes later {
+  0%, 54% { transform: translateX(-33.33%); }
+  70%, 100% { transform: none; }
+}
+
+@keyframes gap {
+  0%, 8% { opacity: 0; }
+  16%, 68% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
+@keyframes before {
+  0%, 62% { opacity: 1; }
+  62.1%, 100% { opacity: 0; }
+}
+
+@keyframes after {
+  0%, 62% { opacity: 0; }
+  62.1%, 100% { opacity: 1; }
+}

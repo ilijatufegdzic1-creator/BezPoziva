@@ -2,7 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
 import { MessageCard } from "@/components/site/MessageCard";
-import { MoveExplainer } from "@/components/site/MoveExplainer";
+import { MoveExplainer } from "@/components/site/play/move/MoveExplainer";
+import { NoGaps } from "@/components/site/play/no-gaps/NoGaps";
 import { Section, SectionHeading } from "@/components/site/Section";
 import {
   MARKETING_EXTRAS,
@@ -172,6 +173,11 @@ const EXTRA_VISUALS: Partial<Record<MarketingExtraId, ReactNode>> = {
       </div>
     </div>
   ),
+  "bez-rupa": (
+    <div className="mt-8 px-6 pb-6 md:px-7 md:pb-7">
+      <NoGaps />
+    </div>
+  ),
   klijenti: (
     <div className="mt-8 flex justify-center px-6">
       <PhoneFrame
@@ -232,8 +238,9 @@ const EXTRA_SPAN: Record<MarketingExtraId, string> = {
   lojalnost: "lg:col-span-2",
   klijenti: "lg:col-span-2",
   "o-nama": "lg:col-span-2",
-  zaposleni: "lg:col-span-3",
-  domen: "lg:col-span-3",
+  "bez-rupa": "lg:col-span-2",
+  zaposleni: "lg:col-span-2",
+  domen: "lg:col-span-2",
 };
 
 export function FeaturesSection() {

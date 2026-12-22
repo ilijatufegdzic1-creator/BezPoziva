@@ -199,7 +199,7 @@
  */
 .site-flow {
   --flow-scene: 4.5s;
-  --flow-loop: calc(var(--flow-scene) * 4);
+  --flow-loop: calc(var(--flow-scene) * var(--flow-scenes, 4));
 }
 
 .site-flow-phone > div {
@@ -230,8 +230,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Every animated part of an explainer; :where keeps the rules below stronger. */
-  :where(.site-flow) :where([class*="site-flow-"], [class*="site-move-"]) {
+  /* Every animated part of an explainer; :where keeps the rules below stronger.
+     Parts with keyframes of their own (components/site/play) carry site-anim. */
+  :where(.site-flow) :where([class*="site-flow-"], .site-anim) {
     animation-duration: var(--flow-loop);
     animation-timing-function: linear;
     animation-iteration-count: infinite;
@@ -294,9 +295,31 @@
     animation-fill-mode: none;
   }
 
-  .site-flow[data-paused="true"] * {
-    animation-play-state: paused;
+  .site-flow[data-scenes="3"] .site-flow-step {
+    animation-name: site-flow-step-3;
   }
+
+  /* A small animation in a card plays once and keeps its last picture. */
+  :where(.site-mini) :where(.site-anim) {
+    animation-duration: var(--mini-time, 4s);
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+  }
+}
+
+/*
+ * PlayOnView sets the state: "idle" before script runs, "wait" until the
+ * picture is reached for the first time, "run", and "hold" for a loop that is
+ * paused or out of sight. The names come only after "idle", so every
+ * animation starts from its beginning.
+ */
+[data-play="idle"] * {
+  animation-name: none !important;
+}
+
+[data-play="wait"] *,
+[data-play="hold"] * {
+  animation-play-state: paused !important;
 }
 
 /* Every keyframe is a share of the whole loop: one scene is 25%. */
@@ -500,325 +523,18 @@
   }
 }
 
-/*
- * Second explainer, in the features: a day in the admin and one appointment
- * moved. Same frame and the same share-of-the-loop keyframes, with longer
- * scenes because the drag needs the time.
- */
-.site-move {
-  --flow-scene: 5s;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .site-move-grid {
-    animation-name: site-move-grid;
-  }
-
-  .site-move-list {
-    animation-name: site-move-list;
-  }
-
-  .site-move-from {
-    animation-name: site-move-from;
-  }
-
-  .site-move-to {
-    animation-name: site-move-to;
-  }
-
-  .site-move-dim {
-    animation-name: site-move-dim;
-  }
-
-  .site-move-card {
-    animation-name: site-move-card;
-  }
-
-  .site-move-sheet {
-    animation-name: site-move-sheet;
-  }
-
-  .site-move-drag {
-    animation-name: site-move-drag;
-  }
-
-  .site-move-finger {
-    animation-name: site-move-finger;
-  }
-
-  .site-move-tick-first {
-    animation-name: site-move-tick-first;
-  }
-
-  .site-move-tick {
-    animation-name: site-move-tick;
-  }
-
-  .site-move-was {
-    animation-name: site-move-was;
-  }
-
-  .site-move-now {
-    animation-name: site-move-now;
-  }
-
-  .site-move-ready {
-    animation-name: site-move-ready;
-  }
-
-  .site-move-toast {
-    animation-name: site-move-toast;
-  }
-}
-
-/* The schedule covers the list after the first tap and stays to the end. */
-@keyframes site-move-grid {
+@keyframes site-flow-step-3 {
   0%,
-  6% {
-    opacity: 0;
+  32.8% {
+    background-color: var(--accent);
+    color: var(--on-accent);
   }
-  8%,
-  98% {
-    opacity: 1;
-  }
+  33.3%,
   100% {
-    opacity: 0;
+    background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+    color: var(--foreground);
   }
 }
-
-@keyframes site-move-list {
-  0%,
-  6% {
-    opacity: 1;
-  }
-  8%,
-  98% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-/* The appointment where it was, until the move is confirmed in scene 4. */
-@keyframes site-move-from {
-  0%,
-  79.5% {
-    opacity: 1;
-  }
-  79.6%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes site-move-to {
-  0%,
-  4.5% {
-    opacity: 0;
-    box-shadow: 0 0 0 0 var(--accent);
-  }
-  4.6% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--accent);
-  }
-  7.5% {
-    opacity: 1;
-    box-shadow: 0 0 0 0.4em color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-  11%,
-  25% {
-    opacity: 1;
-    box-shadow: 0 0 0 0.4em transparent;
-  }
-  25.1%,
-  100% {
-    opacity: 0;
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-
-/* The dark layer under both windows, from the second scene into the fourth. */
-@keyframes site-move-dim {
-  0%,
-  5% {
-    opacity: 0;
-  }
-  7%,
-  54.5% {
-    opacity: 1;
-  }
-  56%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes site-move-card {
-  0%,
-  5% {
-    opacity: 0;
-    transform: scale(0.94) translateY(0.5em);
-  }
-  7%,
-  28.5% {
-    opacity: 1;
-    transform: none;
-  }
-  29.5%,
-  100% {
-    opacity: 0;
-    transform: scale(0.94) translateY(0.5em);
-  }
-}
-
-@keyframes site-move-sheet {
-  0%,
-  3.5% {
-    opacity: 0;
-    transform: translateY(5%);
-  }
-  5.5%,
-  29.5% {
-    opacity: 1;
-    transform: none;
-  }
-  31%,
-  100% {
-    opacity: 0;
-    transform: translateY(5%);
-  }
-}
-
-/* The drag: the block, the finger on it and the times that follow it. */
-@keyframes site-move-drag {
-  0%,
-  10.5% {
-    transform: translateY(0);
-    animation-timing-function: ease-in-out;
-  }
-  17%,
-  31% {
-    transform: translateY(var(--shift));
-  }
-  32%,
-  100% {
-    transform: translateY(0);
-  }
-}
-
-@keyframes site-move-finger {
-  0%,
-  8.5% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-  9.5%,
-  17.5% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  18.5%,
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-
-@keyframes site-move-tick-first {
-  0%,
-  12.4% {
-    opacity: 1;
-  }
-  12.5%,
-  31.9% {
-    opacity: 0;
-  }
-  32%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes site-move-tick {
-  0%,
-  12.4% {
-    opacity: 0;
-  }
-  12.5%,
-  14.4% {
-    opacity: 1;
-  }
-  14.5%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes site-move-was {
-  0%,
-  16.4% {
-    opacity: 1;
-  }
-  16.5%,
-  31.9% {
-    opacity: 0;
-  }
-  32%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes site-move-now {
-  0%,
-  16.4% {
-    opacity: 0;
-  }
-  16.5%,
-  31.9% {
-    opacity: 1;
-  }
-  32%,
-  100% {
-    opacity: 0;
-  }
-}
-
-/* The confirm button is dim until the appointment has a new place. */
-@keyframes site-move-ready {
-  0%,
-  16.9% {
-    opacity: 0.45;
-  }
-  17.5%,
-  31.9% {
-    opacity: 1;
-  }
-  32%,
-  100% {
-    opacity: 0.45;
-  }
-}
-
-@keyframes site-move-toast {
-  0%,
-  6% {
-    opacity: 0;
-    transform: translateY(1em);
-  }
-  8%,
-  23% {
-    opacity: 1;
-    transform: none;
-  }
-  24.5%,
-  100% {
-    opacity: 0;
-    transform: translateY(1em);
-  }
-}
-
 
 /* The content is visible by default. Browsers that can tie an animation to the
    scroll position add a short rise as a block enters; nothing waits on script. */

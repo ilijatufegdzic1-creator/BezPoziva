@@ -1,0 +1,61 @@
+/* Every keyframe is a share of the whole loop: three scenes, 33.3% each. */
+
+.card { animation-name: card; }
+.window { animation-name: window; }
+.drag { animation-name: drag; }
+.finger { animation-name: finger; }
+.frames { animation-name: frames; }
+.moved { animation-name: moved; }
+
+.landed {
+  box-shadow: 0 0 0 0.25em transparent;
+  animation-name: landed;
+}
+
+@keyframes card {
+  0%, 13.5% { opacity: 0; }
+  15%, 35% { opacity: 1; }
+  35.1%, 100% { opacity: 0; }
+}
+
+@keyframes window {
+  0%, 31% { opacity: 0; }
+  32%, 72% { opacity: 1; }
+  72.8%, 100% { opacity: 0; }
+}
+
+/* From 09:30 to 10:30, in heights of the block. */
+@keyframes drag {
+  0%, 41% { transform: none; }
+  57%, 75% { transform: translateY(133.33%); }
+  75.1%, 100% { transform: none; }
+}
+
+@keyframes finger {
+  0%, 37% { opacity: 0; transform: scale(1.5); }
+  39%, 58% { opacity: 1; transform: none; }
+  60%, 100% { opacity: 0; transform: scale(1.5); }
+}
+
+/* The strips step as the block passes the middle of each quarter. */
+@keyframes frames {
+  0%, 42.9% { transform: none; }
+  43%, 46.9% { transform: translateY(-20%); }
+  47%, 50.9% { transform: translateY(-40%); }
+  51%, 54.9% { transform: translateY(-60%); }
+  55%, 75% { transform: translateY(-80%); }
+  75.1%, 100% { transform: none; }
+}
+
+/* Changes under the open window, fades back to the start at the very end. */
+@keyframes moved {
+  0%, 68% { opacity: 0; }
+  68.1%, 97.5% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes landed {
+  0%, 73% { box-shadow: 0 0 0 0 var(--accent); }
+  76%, 86% { box-shadow: 0 0 0 0.25em var(--accent); }
+  91%, 100% { box-shadow: 0 0 0 0.25em transparent; }
+}

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { scene } from "@/components/site/flow";
+import { PlayOnView } from "@/components/site/play/PlayOnView";
 
 /**
  * The frame of a looping explainer: the animated picture, its pause button and
- * the numbered steps that light up scene by scene. The motion itself is CSS;
- * this component exists for the pause button.
+ * the numbered steps that light up scene by scene, three or four of them. The
+ * motion itself is CSS; this component exists for the pause button.
  */
 export function FlowPlayer({
   label,
@@ -26,7 +27,13 @@ export function FlowPlayer({
   const [paused, setPaused] = useState(false);
 
   return (
-    <div data-paused={paused} className={`site-flow ${className ?? ""}`}>
+    <PlayOnView
+      loop
+      paused={paused}
+      scenes={steps.length}
+      style={{ "--flow-scenes": steps.length } as CSSProperties}
+      className={`site-flow ${className ?? ""}`}
+    >
       <div className="relative">
         <div role="img" aria-label={label} className="relative">
           {children}
@@ -63,6 +70,6 @@ export function FlowPlayer({
           </li>
         ))}
       </ol>
-    </div>
+    </PlayOnView>
   );
 }
