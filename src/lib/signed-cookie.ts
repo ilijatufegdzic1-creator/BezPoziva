@@ -27,6 +27,13 @@ const signingKey = () => {
 const mac = (key: string, body: string) =>
   createHmac("sha256", key).update(body).digest("base64url");
 
+/** A hash only this app can make, as hex; `purpose` keeps uses apart. */
+export const keyedDigest = (purpose: string, value: string) => {
+  const key = signingKey();
+  if (!key) throw new Error("Missing SESSION_SECRET or SUPABASE_SECRET_KEY");
+  return createHmac("sha256", key).update(`${purpose}:${value}`).digest("hex");
+};
+
 export const safeEqual = (left: string, right: string) =>
   timingSafeEqual(
     createHash("sha256").update(left).digest(),

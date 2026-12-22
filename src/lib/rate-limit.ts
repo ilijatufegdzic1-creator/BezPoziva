@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const RATE_LIMITED_MESSAGE =
   "Previše pokušaja. Pokušajte ponovo za nekoliko minuta.";
 
-const clientIp = async () => {
+export const clientIp = async () => {
   const h = await headers();
   return (
     h.get("x-real-ip")?.trim() ||
