@@ -140,9 +140,9 @@ function StylePreview({
             loading="eager"
             className="object-cover"
           />
-          <span className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
+          <span className="hero-fade absolute inset-0" />
         </span>
-        <span className="font-display grid w-full grid-cols-2 gap-[2.5cqw] text-[5.2cqw] font-medium">
+        <span className="grid w-full grid-cols-2 gap-[2.5cqw] text-[5.2cqw] font-semibold">
           <span className="rounded-full border border-accent-muted/40 py-[4cqw] text-center">
             O nama
           </span>

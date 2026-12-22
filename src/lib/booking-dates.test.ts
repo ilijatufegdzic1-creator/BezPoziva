@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BOOKING_HORIZON_MONTHS,
+  INITIAL_HOURS,
   addCalendarDays,
   bookingHorizonDays,
   isWithinBookingHorizon,
   lastBookableDate,
+  todayHoursLine,
   todayInSalon,
   weekdayInSalon,
 } from "@/lib/booking";
@@ -52,5 +54,25 @@ describe("booking dates & horizon", () => {
 
   it("bookingHorizonDays is inclusive day count", () => {
     expect(bookingHorizonDays("2026-03-15")).toBe(62);
+  });
+});
+
+describe("todayHoursLine", () => {
+  // 2026-03-16 is a Monday, 2026-03-15 a Sunday.
+  it("says the hours of a working day", () => {
+    expect(todayHoursLine(INITIAL_HOURS, "2026-03-16")).toBe(
+      "Danas 09:00 – 18:00",
+    );
+  });
+
+  it("says the salon is closed on a day off or a closed day", () => {
+    expect(todayHoursLine(INITIAL_HOURS, "2026-03-15")).toBe("Danas ne radimo");
+    expect(todayHoursLine(INITIAL_HOURS, "2026-03-16", true)).toBe(
+      "Danas ne radimo",
+    );
+  });
+
+  it("says nothing for a salon without hours", () => {
+    expect(todayHoursLine([], "2026-03-16")).toBe("");
   });
 });

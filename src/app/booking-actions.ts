@@ -14,6 +14,7 @@ import {
   employeeCanTake,
   formatTime,
   getAvailableSlots,
+  hoursFromRows,
   isValidEmail,
   isValidPhone,
   isWithinBookingHorizon,
@@ -23,6 +24,7 @@ import {
   SERVICE_SELECT_COLUMNS,
   toDateKey,
   toDateTime,
+  todayHoursLine,
   todayInSalon,
 } from "@/lib/booking";
 import {
@@ -172,7 +174,20 @@ const loadBookingCatalog = async (
     services: rows.serviceRows.map((row) => mapServiceRow(row)),
     appointments,
     closedDays,
+    // Empty for a salon that has not set its hours: no row, nothing to say.
+    salonHours: rows.salonRows?.length ? hoursFromRows(rows.salonRows) : [],
   };
+};
+
+/** Whether the salon marked this one day as closed; false when unreadable. */
+const isClosedOn = async (workspaceId: string, dateKey: string) => {
+  const { data, error } = await createAdminClient()
+    .from("salon_closed_days")
+    .select("closed_date")
+    .eq("workspace_id", workspaceId)
+    .eq("closed_date", dateKey)
+    .limit(1);
+  return !error && (data ?? []).length > 0;
 };
 
 /**
@@ -203,22 +218,29 @@ export const getBookingSnapshot = async ({
   withAvailability = true,
 }: { withAvailability?: boolean } = {}) => {
   const workspaceId = await getPublicWorkspaceId();
-  const [site, catalog, appearance, siteRows] = await Promise.all([
-    getSiteWorkspace(),
-    loadBookingCatalog(workspaceId, {
-      cached: true,
-      availability: withAvailability,
-    }),
-    fetchPublicSiteAppearance(),
-    // Same cached row the appearance comes from, so loyalty costs no query.
-    fetchPublicSiteRows(workspaceId).catch(() => null),
-  ]);
+  const today = todayInSalon();
+  const [site, { salonHours, ...catalog }, appearance, siteRows, closedToday] =
+    await Promise.all([
+      getSiteWorkspace(),
+      loadBookingCatalog(workspaceId, {
+        cached: true,
+        availability: withAvailability,
+      }),
+      fetchPublicSiteAppearance(),
+      // Same cached row the appearance comes from, so loyalty costs no query.
+      fetchPublicSiteRows(workspaceId).catch(() => null),
+      // With availability the closed days are read anyway; the landing view
+      // asks only about today, for its line under the salon's name.
+      withAvailability
+        ? null
+        : isClosedOn(workspaceId, today).catch(() => false),
+    ]);
 
   const loyaltySettings = siteRows
     ? loyaltySettingsFromRow(siteRows.settings)
     : null;
   const loyalty =
-    loyaltySettings && loyaltyActiveOn(loyaltySettings, todayInSalon())
+    loyaltySettings && loyaltyActiveOn(loyaltySettings, today)
       ? loyaltySettings
       : null;
 
@@ -231,6 +253,12 @@ export const getBookingSnapshot = async ({
     promoActive: appearance.promoActive,
     contactPhone: appearance.contactPhone,
     address: appearance.address,
+    /** „Danas 09:00 – 18:00“ for the landing view. */
+    todayLine: todayHoursLine(
+      salonHours,
+      today,
+      closedToday ?? (catalog.closedDays as string[]).includes(today),
+    ),
     salonName: appearance.salonName,
     allowMultiService: appearance.allowMultiService,
     heroUrl: appearance.heroUrl,

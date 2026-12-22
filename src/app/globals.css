@@ -223,6 +223,20 @@ h3,
     transparent;
 }
 
+/* The landing photo melts into a dark page at its foot. On a light page the
+   same wash reads as fog over the photo, so there it is left out. Which one
+   applies follows color-scheme, which themeCssVars sets. */
+.hero-fade {
+  background: linear-gradient(
+    to top,
+    light-dark(
+      transparent,
+      color-mix(in srgb, var(--background) 80%, transparent)
+    ),
+    transparent 45%
+  );
+}
+
 /* The marketing site's own rules (site-*) live in app/site/site.css. */
 
 /* ---- Salon pages and admin: small motion ----

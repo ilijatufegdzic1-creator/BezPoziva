@@ -175,6 +175,8 @@ export function HomeClient({
             aboutVisible={data.aboutVisible}
             pausedMessage={data.bookingPausedMessage}
             contactPhone={data.contactPhone}
+            address={data.address}
+            todayLine={data.todayLine}
             onReserve={() => {
               void ensureFresh();
               goTo("booking", "forward");

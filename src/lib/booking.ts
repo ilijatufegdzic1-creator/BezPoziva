@@ -221,6 +221,23 @@ export const summarizeBusinessHours = (
   });
 };
 
+/**
+ * What the landing page says about today: „Danas 09:00 – 18:00“, or that the
+ * salon does not work. Empty when the hours do not cover that weekday.
+ */
+export const todayHoursLine = (
+  hours: BusinessHours[],
+  dateKey: string,
+  closed = false,
+) => {
+  const weekday = weekdayInSalon(dateKey);
+  const today = hours.find((item) => item.day === weekday);
+  if (!today) return "";
+  return closed || !today.enabled
+    ? "Danas ne radimo"
+    : `Danas ${today.start} – ${today.end}`;
+};
+
 export const DAY_SHORT = ["Ned", "Pon", "Uto", "Sre", "Čet", "Pet", "Sub"];
 
 export const MONTH_SHORT = [
