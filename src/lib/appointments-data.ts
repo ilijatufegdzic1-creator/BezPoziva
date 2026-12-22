@@ -43,8 +43,31 @@ export const mapAppointment = (item: {
 /** APPOINTMENT_COLUMNS plus linked services, fetched in the same request. */
 export const APPOINTMENT_WITH_SERVICES_COLUMNS = `${APPOINTMENT_COLUMNS}, appointment_services(service_id, sort_order)`;
 
+/**
+ * The same with what each service cost. Kept apart so prices never reach a
+ * page that has no use for them, or an employee who may not see earnings.
+ */
+export const APPOINTMENT_WITH_PRICES_COLUMNS = `${APPOINTMENT_COLUMNS}, appointment_services(service_id, sort_order, price)`;
+
 type AppointmentWithServicesRow = Parameters<typeof mapAppointment>[0] & {
-  appointment_services?: Array<{ service_id: string; sort_order: number }> | null;
+  appointment_services?: Array<{
+    service_id: string;
+    sort_order: number;
+    price?: string | null;
+  }> | null;
+};
+
+const pricesByService = (
+  rows: Array<{ service_id: string; price?: string | null }>,
+) => {
+  const priced = rows.filter((row) => row.price);
+  return priced.length > 0
+    ? {
+        servicePrices: Object.fromEntries(
+          priced.map((row) => [row.service_id, row.price as string]),
+        ),
+      }
+    : {};
 };
 
 export const mapAppointmentWithServices = (
@@ -55,7 +78,11 @@ export const mapAppointmentWithServices = (
     (a, b) => Number(a.sort_order) - Number(b.sort_order),
   );
   return linked.length > 0
-    ? { ...item, serviceIds: linked.map((entry) => entry.service_id) }
+    ? {
+        ...item,
+        serviceIds: linked.map((entry) => entry.service_id),
+        ...pricesByService(linked),
+      }
     : item;
 };
 
@@ -64,6 +91,7 @@ const IN_FILTER_CHUNK = 80;
 export const withAppointmentServices = async (
   supabase: AdminClient,
   appointments: Appointment[],
+  options: { prices?: boolean } = {},
 ): Promise<Appointment[]> => {
   if (appointments.length === 0) return appointments;
   const ids = appointments.map((item) => item.id);
@@ -71,30 +99,36 @@ export const withAppointmentServices = async (
     appointment_id: string;
     service_id: string;
     sort_order: number;
+    price?: string | null;
   }> = [];
   for (let offset = 0; offset < ids.length; offset += IN_FILTER_CHUNK) {
     const { data, error } = await supabase
       .from("appointment_services")
-      .select("appointment_id, service_id, sort_order")
+      .select(
+        options.prices
+          ? "appointment_id, service_id, sort_order, price"
+          : "appointment_id, service_id, sort_order",
+      )
       .in("appointment_id", ids.slice(offset, offset + IN_FILTER_CHUNK));
     if (error) throw new Error(error.message);
-    linked.push(...((data ?? []) as typeof linked));
+    linked.push(...((data ?? []) as unknown as typeof linked));
   }
-  const grouped = new Map<string, Array<{ id: string; sort: number }>>();
+  const grouped = new Map<string, typeof linked>();
   for (const row of linked) {
-    const list = grouped.get(row.appointment_id as string) ?? [];
-    list.push({
-      id: row.service_id as string,
-      sort: Number(row.sort_order),
-    });
-    grouped.set(row.appointment_id as string, list);
+    const list = grouped.get(row.appointment_id) ?? [];
+    list.push(row);
+    grouped.set(row.appointment_id, list);
   }
   return appointments.map((item) => {
     const extra = grouped.get(item.id);
     if (!extra || extra.length === 0) {
       return { ...item, serviceIds: [item.serviceId] };
     }
-    extra.sort((a, b) => a.sort - b.sort);
-    return { ...item, serviceIds: extra.map((entry) => entry.id) };
+    extra.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+    return {
+      ...item,
+      serviceIds: extra.map((entry) => entry.service_id),
+      ...pricesByService(extra),
+    };
   });
 };

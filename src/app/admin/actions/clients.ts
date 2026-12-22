@@ -33,7 +33,7 @@ import {
   readLoyaltySettings,
 } from "@/lib/admin/catalog";
 import {
-  APPOINTMENT_WITH_SERVICES_COLUMNS,
+  APPOINTMENT_WITH_PRICES_COLUMNS,
   mapAppointmentWithServices,
 } from "@/lib/appointments-data";
 import {
@@ -194,7 +194,7 @@ export type ClientHistoryItem = {
   service: string;
   /** Empty when the appointment has no employee. */
   employee: string;
-  /** Today's price of the booked services; empty when there is none to show. */
+  /** What the booked services cost then; empty when there is none to show. */
   price: string;
   state: ClientHistoryState;
 };
@@ -294,7 +294,7 @@ const readClientHistory = async (
   const [{ data, error }, services, employees] = await Promise.all([
     supabase
       .from("appointments")
-      .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
+      .select(APPOINTMENT_WITH_PRICES_COLUMNS)
       .eq("workspace_id", workspaceId)
       .eq("phone_key", phoneKey)
       .order("start_time", { ascending: false })

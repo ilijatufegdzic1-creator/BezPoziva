@@ -396,6 +396,7 @@ const composeDailyReview = async (
     ((appointmentRows ?? []) as Parameters<typeof mapAppointment>[0][]).map(
       mapAppointment,
     ),
+    { prices: true },
   );
   const services = (serviceRows ?? []).map((item) =>
     mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),

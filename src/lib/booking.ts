@@ -84,6 +84,11 @@ export type Appointment = {
   email: string;
   serviceId: string;
   serviceIds?: string[];
+  /**
+   * What each service cost when the appointment was made, by service id.
+   * Only where the server asked for prices; see appointmentServicePrices.
+   */
+  servicePrices?: Record<string, string>;
   staffId: string | null;
   startTime: string;
   endTime: string;
@@ -775,12 +780,17 @@ export const appointmentServiceLabel = (
   return names.join(" + ") || "Usluga";
 };
 
+/** Prices kept with the appointment; today's price list where there is none. */
 export const appointmentServicePrices = (
   services: Service[],
   appointment: Appointment,
 ) =>
   appointmentServiceIds(appointment)
-    .map((id) => services.find((item) => item.id === id)?.price.trim() ?? "")
+    .map(
+      (id) =>
+        appointment.servicePrices?.[id]?.trim() ||
+        (services.find((item) => item.id === id)?.price.trim() ?? ""),
+    )
     .filter(Boolean);
 
 export const employeesOfferingAll = (
