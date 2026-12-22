@@ -294,6 +294,7 @@ export const updateAppointmentStatus = async (
     scope.workspaceId,
     appointmentId,
     status,
+    { sendEmail: scope.isOwner },
   );
 };
 
@@ -332,6 +333,8 @@ export const rescheduleAppointment = async (
     date,
     slot,
     options,
+    // A guest's sandbox holds copies of demo bookings; nobody is emailed.
+    { sendEmail: scope.isOwner },
   );
 };
 

@@ -57,20 +57,18 @@ export const formatConfirmedGuestEmail = (
     ...(input.loyalty ? ["", ...loyaltyEmailLines(input.loyalty)] : []),
   ].join("\n");
 
-/**
- * The email for a request the salon could not take. It says which request,
- * and how to ask for another time; it gives no reason, since none is asked
- * of whoever turns the request down.
- */
-export const formatRejectedGuestEmail = (input: {
+type LostAppointmentInput = {
   serviceName: string;
   startTime: string;
   staffName?: string;
   bookingUrl?: string;
   salonPhone?: string;
-}) => {
+};
+
+/** Which appointment the client is left without, and how to get another. */
+const lostAppointmentEmail = (opening: string, input: LostAppointmentInput) => {
   const lines = [
-    "Nažalost, salon ne može da prihvati Vaš zahtev za ovaj termin.",
+    opening,
     "",
     `Usluga: ${input.serviceName}`,
     `Termin: ${formatVisitWhen(input.startTime)}`,
@@ -78,6 +76,51 @@ export const formatRejectedGuestEmail = (input: {
   if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
   const bookingUrl = input.bookingUrl?.trim();
   if (bookingUrl) lines.push("", "Izaberite drugi termin:", bookingUrl);
+  const phone = input.salonPhone?.trim();
+  if (phone) lines.push("", `Telefon salona: ${phone}`);
+  return lines.join("\n");
+};
+
+/**
+ * The email for a request the salon could not take. It gives no reason,
+ * since none is asked of whoever turns the request down.
+ */
+export const formatRejectedGuestEmail = (input: LostAppointmentInput) =>
+  lostAppointmentEmail(
+    "Nažalost, salon ne može da prihvati Vaš zahtev za ovaj termin.",
+    input,
+  );
+
+/** The email for a confirmed appointment that the salon cancelled. */
+export const formatCancelledGuestEmail = (input: LostAppointmentInput) =>
+  lostAppointmentEmail("Nažalost, salon je otkazao Vaš termin.", input);
+
+/** The email for a confirmed appointment that the salon moved. */
+export const formatMovedGuestEmail = (input: {
+  serviceName: string;
+  /** The new time. */
+  startTime: string;
+  previousStart: string;
+  staffName?: string;
+  salonPhone?: string;
+  manageUrl?: string;
+}) => {
+  const lines = [
+    "Salon je pomerio Vaš termin.",
+    "",
+    `Usluga: ${input.serviceName}`,
+    `Novi termin: ${formatVisitWhen(input.startTime)}`,
+    `Ranije: ${formatVisitWhen(input.previousStart)}`,
+  ];
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  const manageUrl = input.manageUrl?.trim();
+  if (manageUrl) {
+    lines.push(
+      "",
+      "Ako Vam novo vreme ne odgovara, otkažite ili zatražite drugi termin:",
+      manageUrl,
+    );
+  }
   const phone = input.salonPhone?.trim();
   if (phone) lines.push("", `Telefon salona: ${phone}`);
   return lines.join("\n");

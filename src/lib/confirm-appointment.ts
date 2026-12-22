@@ -4,11 +4,11 @@ import { normalizePhone, todayInSalon } from "@/lib/booking";
 import { fetchClientLoyalty, readLoyaltySettings, readSiteAppearance } from "@/lib/admin/catalog";
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 import { APPOINTMENT_COLUMNS } from "@/lib/appointments-data";
+import { guestEmailContext } from "@/lib/change-emails";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { type ClientLoyalty, loyaltyActiveOn } from "@/lib/loyalty";
 import {
   createManageToken,
-  getAppOrigin,
   manageAppointmentPath,
   manageAppointmentUrl,
 } from "@/lib/manage-token";
@@ -400,38 +400,27 @@ export const rejectPendingAppointment = async (
   const email = ((row.email as string | null) ?? "").trim();
   if (options.sendEmail && email) {
     try {
-      const staffId = (row.staff_id as string | null) ?? null;
-      const serviceIds = await linkedServiceIds(
+      const context = await guestEmailContext(
         supabase,
-        appointmentId,
-        row.service_id as string,
+        workspaceId,
+        {
+          id: appointmentId,
+          serviceId: row.service_id as string,
+          staffId: (row.staff_id as string | null) ?? null,
+        },
+        options.origin,
       );
-      const [{ data: employee }, appearance, serviceName, origin] =
-        await Promise.all([
-          staffId
-            ? supabase
-                .from("employees")
-                .select("name")
-                .eq("id", staffId)
-                .maybeSingle()
-            : { data: null },
-          readSiteAppearance(workspaceId),
-          serviceNamesByIds(supabase, serviceIds),
-          options.origin?.trim().replace(/\/+$/, "") || getAppOrigin(),
-        ]);
-      const salon = appearance.salonName || "Salon";
       await notifyGuestEmail({
         to: email,
-        subject: `${salon}: zahtev za termin nije prihvaćen`,
+        subject: `${context.salon}: zahtev za termin nije prihvaćen`,
         text: formatRejectedGuestEmail({
-          serviceName,
+          serviceName: context.serviceName,
           startTime: row.start_time as string,
-          staffName: (employee?.name as string | undefined) ?? undefined,
-          bookingUrl: `${origin}/?rezervisi=1`,
-          salonPhone: appearance.contactPhone,
+          staffName: context.staffName,
+          bookingUrl: context.bookingUrl,
+          salonPhone: context.salonPhone,
         }),
-        replyTo: appearance.contactEmail,
-        fromName: appearance.salonName,
+        ...context.sender,
       });
     } catch {
       // The reservation is already turned down.

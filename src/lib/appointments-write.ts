@@ -26,6 +26,7 @@ import {
   withAppointmentServices,
 } from "@/lib/appointments-data";
 import { getEmployees, readStaffSchedule } from "@/lib/admin/catalog";
+import { sendSalonChangeEmail } from "@/lib/change-emails";
 import {
   employeeIdsOfferingAll,
   SAME_START_ERROR,
@@ -51,13 +52,19 @@ import type { createAdminClient } from "@/lib/supabase/admin";
  */
 type Db = ReturnType<typeof createAdminClient>;
 
+export type SalonChangeOptions = {
+  /** Email the client when their confirmed appointment is cancelled or moved. */
+  sendEmail: boolean;
+  /** The employee doing it from their own page; empty for the owner. */
+  actorName?: string;
+};
+
 export const setAppointmentStatus = async (
   supabase: Db,
   workspaceId: string,
   appointmentId: string,
   status: AppointmentStatus,
-  /** The employee doing it from their own page; empty for the owner. */
-  actorName = "",
+  { sendEmail, actorName = "" }: SalonChangeOptions,
 ) => {
   if (status === "no_show") {
     const { data: row, error: loadError } = await supabase
@@ -86,9 +93,22 @@ export const setAppointmentStatus = async (
   if (status === "no_show") {
     query = query.in("status", ["confirmed", "completed"]);
   }
-  const { data, error } = await query.select("id");
+  // One that is cancelled already is left alone, so a second tap neither
+  // records it nor emails the client again.
+  if (status === "cancelled") query = query.neq("status", "cancelled");
+  const { data, error } = await query.select("id, start_time");
   if (error) return { ok: false as const, error: error.message };
   if (!data?.length) {
+    if (status === "cancelled") {
+      const { data: row, error: loadError } = await supabase
+        .from("appointments")
+        .select("id")
+        .eq("id", appointmentId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
+      if (loadError) return { ok: false as const, error: loadError.message };
+      if (row) return { ok: true as const };
+    }
     return { ok: false as const, error: "Termin nije pronađen." };
   }
   if (status === "cancelled" || status === "no_show") {
@@ -99,6 +119,16 @@ export const setAppointmentStatus = async (
       status === "cancelled" ? "salon_cancelled" : "no_show",
       { actorName },
     );
+  }
+  // Taking an old appointment off the calendar is nothing to write about.
+  if (
+    sendEmail &&
+    status === "cancelled" &&
+    new Date(data[0].start_time as string).getTime() > Date.now()
+  ) {
+    await sendSalonChangeEmail(supabase, workspaceId, appointmentId, {
+      kind: "cancelled",
+    });
   }
   return { ok: true as const };
 };
@@ -226,7 +256,8 @@ export const loadRescheduleDay = async (
  * Moves an appointment to a new date and time, optionally with a new length.
  * Any five-minute start is accepted as long as it fits, and with `force`
  * even onto another appointment or outside working hours. A reservation
- * still waiting for confirmation can be moved too; it stays pending.
+ * still waiting for confirmation can be moved too; it stays pending, and its
+ * client hears of the new time when it is confirmed.
  */
 export const moveSalonAppointment = async (
   supabase: Db,
@@ -234,9 +265,8 @@ export const moveSalonAppointment = async (
   nextAppointmentId: string,
   date: string,
   slot: string,
-  options: RescheduleOptions = {},
-  /** The employee doing it from their own page; empty for the owner. */
-  actorName = "",
+  options: RescheduleOptions,
+  { sendEmail, actorName = "" }: SalonChangeOptions,
 ) => {
   const dateKey = normalizeDateKey(date);
   if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
@@ -275,17 +305,25 @@ export const moveSalonAppointment = async (
     return { ok: false as const, error: "Salon ne radi tog dana." };
   }
   const pending = loaded.appointment.status === "pending";
-  // Told on "Obaveštenja" only when the start changes, not for a new length.
-  const recordMove = () =>
-    start.getTime() === new Date(loaded.appointment.startTime).getTime()
-      ? Promise.resolve()
-      : recordAppointmentEvent(
-          supabase,
-          workspaceId,
-          nextAppointmentId,
-          "salon_moved",
-          { actorName, meta: { previousStart: loaded.appointment.startTime } },
-        );
+  // Told on "Obaveštenja", and to the client of a confirmed one, only when the
+  // start changes, not for a new length.
+  const tellOfMove = async () => {
+    const previousStart = loaded.appointment.startTime;
+    if (start.getTime() === new Date(previousStart).getTime()) return;
+    await recordAppointmentEvent(
+      supabase,
+      workspaceId,
+      nextAppointmentId,
+      "salon_moved",
+      { actorName, meta: { previousStart } },
+    );
+    if (sendEmail && !pending) {
+      await sendSalonChangeEmail(supabase, workspaceId, nextAppointmentId, {
+        kind: "moved",
+        previousStart,
+      });
+    }
+  };
   const problem = placementProblem(loaded.appointment, catalog, dateKey, start, end);
   if (problem && !options.force) {
     // `conflict` lets the dialog offer the move anyway.
@@ -325,7 +363,7 @@ export const moveSalonAppointment = async (
           : "Samo potvrđen termin može da se pomeri.",
       };
     }
-    await recordMove();
+    await tellOfMove();
     return { ok: true as const };
   }
 
@@ -353,7 +391,7 @@ export const moveSalonAppointment = async (
   if (outcome === "not_confirmed") {
     return { ok: false as const, error: "Samo potvrđen termin može da se pomeri." };
   }
-  await recordMove();
+  await tellOfMove();
   return { ok: true as const };
 };
 

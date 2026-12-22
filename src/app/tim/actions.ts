@@ -38,6 +38,13 @@ const NOT_FOUND = "Termin nije pronađen.";
 
 const fail = (error: string) => ({ ok: false as const, error });
 
+/** Who changes an appointment, and whether its client is emailed about it. */
+const changeOptions = (scope: StaffScope) => ({
+  // Demo salons and guests' copies of them email nobody.
+  sendEmail: scope.isClientSalon,
+  actorName: scope.employeeName,
+});
+
 /** Runs `work` for a signed-in employee who holds `permission`. */
 const withStaff = async <T>(
   permission: keyof StaffPermissions | null,
@@ -98,7 +105,7 @@ export const staffMarkNoShow = async (appointmentId: string) =>
       scope.workspaceId,
       own.id,
       "no_show",
-      scope.employeeName,
+      changeOptions(scope),
     );
   });
 
@@ -136,7 +143,7 @@ export const staffCancel = async (appointmentId: string) =>
       scope.workspaceId,
       own.id,
       "cancelled",
-      scope.employeeName,
+      changeOptions(scope),
     );
   });
 
@@ -200,11 +207,7 @@ export const staffRejectRequest = async (appointmentId: string) =>
       scope.supabase,
       scope.workspaceId,
       request.id,
-      {
-        // Demo salons and guests' copies of them email nobody.
-        sendEmail: scope.isClientSalon,
-        actorName: scope.employeeName,
-      },
+      changeOptions(scope),
     );
     return result.ok ? result : fail(NO_LONGER_WAITING);
   });
@@ -259,7 +262,7 @@ export const staffReschedule = async (
       date,
       slot,
       minutes === undefined ? {} : { minutes },
-      scope.employeeName,
+      changeOptions(scope),
     );
     return result.ok ? result : fail(result.error);
   });
