@@ -30,6 +30,7 @@ import {
   clientPhoneKey,
   isBookingPaused,
 } from "@/lib/booking-rules";
+import { bookingRefusal } from "@/lib/booking-refusal";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 import { loyaltyActiveOn, loyaltySettingsFromRow } from "@/lib/loyalty";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
@@ -511,18 +512,8 @@ export const createAppointment = async (input: {
   });
 
   if (error) {
-    const text = `${error.message} ${error.details ?? ""}`;
-    if (error.code === "P0001" || text.includes("slot_taken")) {
-      return { ok: false as const, error: "Termin više nije slobodan." };
-    }
-    const duplicate = error.code === "23505";
-    const sameRequest =
-      duplicate &&
-      /appointments_pkey|appointments_email_start_active_key/i.test(text);
-    if (sameRequest) return { ok: true as const, confirmed: false };
-    if (duplicate) {
-      return { ok: false as const, error: "Termin više nije slobodan." };
-    }
+    const refusal = bookingRefusal(error);
+    if (refusal) return refusal;
     console.error("[createAppointment] book_appointment", error);
     return {
       ok: false as const,
