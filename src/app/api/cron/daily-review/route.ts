@@ -1,5 +1,6 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendAllDailyReviews } from "@/lib/daily-review";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,11 +8,20 @@ export const dynamic = "force-dynamic";
 /**
  * Every 15 minutes: sends the day's review to each salon whose working day
  * has just ended. Housekeeping lives in /api/cron/daily-maintenance.
+ *
+ * The same tick keeps the demo salons' „Čekaju potvrdu“ fresh: a few
+ * requests sent within the last hours, never ones left for days.
  */
 export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Rows change straight in the database: no Telegram or email goes out.
+  const { error: demoError } = await createAdminClient().rpc(
+    "refresh_demo_requests",
+  );
+  if (demoError) console.error("[cron] demo requests", demoError);
 
   try {
     const results = await sendAllDailyReviews();

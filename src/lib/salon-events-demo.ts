@@ -31,7 +31,11 @@ export const DEMO_EVENT_DAYS = 7;
 export type DemoEventsInput = {
   nowMs: number;
   staff: Array<{ id: string; name: string }>;
-  services: Array<{ name: string; price: string }>;
+  /**
+   * `staffIds`: who does the service. Left out, anyone may be named next to
+   * it; given, an employee is only ever named with a service of their own.
+   */
+  services: Array<{ name: string; price: string; staffIds?: string[] }>;
   /** Weekdays the salon is closed (0 is Sunday): no appointment falls there. */
   closedWeekdays?: number[];
 };
@@ -187,10 +191,17 @@ const eventsOfDay = (
     const story = storyFor(kind);
     const minute = DAY_OPENS + Math.floor(when * DAY_SPAN);
     const person = pick(staff, employee);
+    // A nail technician is not written next to a massage: the service comes
+    // from what the named employee does (anything, when nobody is listed).
+    const own = person
+      ? services.filter(
+          (item) => !item.staffIds || item.staffIds.includes(person.id),
+        )
+      : services;
     const base = {
       // 7 and the list's length share no divisor, so a day repeats nobody.
       clientName: CLIENTS[(firstClient + index * 7) % CLIENTS.length],
-      serviceName: pick(services, service)?.name ?? "",
+      serviceName: pick(own.length > 0 ? own : services, service)?.name ?? "",
       staffName: person?.name ?? "",
     };
     const upcoming = at(

@@ -113,6 +113,23 @@ describe("demoSalonEvents", () => {
     );
   });
 
+  it("names an employee only with a service of their own", () => {
+    const own = demoSalonEvents({
+      nowMs: now,
+      staff: salon.staff,
+      services: [
+        { name: "Manikir", price: "1500 RSD", staffIds: ["s1"] },
+        { name: "Feniranje", price: "1200 RSD", staffIds: ["s2"] },
+      ],
+    }).filter((event) => event.staffName && event.serviceName);
+    expect(own.length).toBeGreaterThan(10);
+    for (const event of own) {
+      expect(event.serviceName).toBe(
+        event.staffName === "Mila" ? "Manikir" : "Feniranje",
+      );
+    }
+  });
+
   it("keeps its times whatever the salon's data", () => {
     const bare = demoSalonEvents({ nowMs: now, staff: [], services: [] });
     expect(bare.map((event) => [event.type, event.createdAt])).toEqual(

@@ -118,6 +118,51 @@ export const copyClonedAssets = async (destId: string, srcId: string) => {
   }
 };
 
+/**
+ * Gives a guest's copy its team's photos. The clone leaves them out, because
+ * a file belongs to one salon: a guest who swaps a photo deletes the old
+ * file, and that must never be the demo's own. Each employee gets a copy of
+ * the photo, matched by name (a name that repeats is skipped).
+ */
+const copyStaffPhotos = async (destId: string, srcId: string) => {
+  const supabase = createAdminClient();
+  const [{ data: srcStaff }, { data: destStaff }] = await Promise.all([
+    supabase
+      .from("employees")
+      .select("name, photo_path")
+      .eq("workspace_id", srcId),
+    supabase
+      .from("employees")
+      .select("id, name, photo_path")
+      .eq("workspace_id", destId),
+  ]);
+  const photoByName = new Map<string, string | null>();
+  for (const row of srcStaff ?? []) {
+    const name = String(row.name ?? "");
+    photoByName.set(
+      name,
+      photoByName.has(name) ? null : ((row.photo_path as string | null) ?? null),
+    );
+  }
+  await Promise.all(
+    (destStaff ?? []).map(async (row) => {
+      const from = photoByName.get(String(row.name ?? ""));
+      if (!from || row.photo_path) return;
+      const extension = /\.([a-z0-9]+)$/i.exec(from)?.[1] ?? "jpg";
+      const to = workspaceAssetPath(destId, `employee-${row.id}.${extension}`);
+      const { error } = await supabase.storage
+        .from(SITE_ASSETS_BUCKET)
+        .copy(from, to);
+      if (error) return;
+      await supabase
+        .from("employees")
+        .update({ photo_path: to })
+        .eq("id", row.id)
+        .eq("workspace_id", destId);
+    }),
+  );
+};
+
 const deleteSandboxAssets = async (workspaceId: string) => {
   const supabase = createAdminClient();
   const { data: files } = await supabase.storage
@@ -313,7 +358,10 @@ const cloneDemoWorkspace = async (srcId: string) => {
     throw new Error(error?.message ?? "Neuspelo kloniranje demo sajta.");
   }
   try {
-    await copyClonedAssets(data, srcId);
+    await Promise.all([
+      copyClonedAssets(data, srcId),
+      copyStaffPhotos(data, srcId),
+    ]);
   } catch {
     // Missing source images must not block a sandbox.
   }

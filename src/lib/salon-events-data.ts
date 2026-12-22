@@ -342,7 +342,7 @@ export const listDemoSalonEvents = async (
       .order("created_at"),
     supabase
       .from("services")
-      .select("name, price")
+      .select("id, name, price")
       .eq("workspace_id", workspaceId)
       .order("sort_order"),
     supabase
@@ -354,6 +354,21 @@ export const listDemoSalonEvents = async (
   if (staff.error) throw new Error(staff.error.message);
   if (services.error) throw new Error(services.error.message);
   if (hours.error) throw new Error(hours.error.message);
+  // Who does what, so an employee is named only with a service of their own.
+  const staffIds = (staff.data ?? []).map((row) => String(row.id));
+  const links =
+    staffIds.length > 0
+      ? await supabase
+          .from("employee_services")
+          .select("employee_id, service_id")
+          .in("employee_id", staffIds)
+      : { data: [], error: null };
+  if (links.error) throw new Error(links.error.message);
+  const doneBy = new Map<string, string[]>();
+  for (const link of links.data ?? []) {
+    const key = String(link.service_id);
+    doneBy.set(key, [...(doneBy.get(key) ?? []), String(link.employee_id)]);
+  }
   const types = salonEventFilterTypes(filter);
   const madeUp = demoSalonEvents({
     nowMs,
@@ -364,6 +379,7 @@ export const listDemoSalonEvents = async (
     services: (services.data ?? []).map((row) => ({
       name: String(row.name ?? ""),
       price: String(row.price ?? ""),
+      staffIds: doneBy.get(String(row.id)) ?? [],
     })),
     closedWeekdays: (hours.data ?? [])
       .filter((row) => row.enabled === false)
