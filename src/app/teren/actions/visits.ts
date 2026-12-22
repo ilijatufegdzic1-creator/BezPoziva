@@ -13,6 +13,7 @@ import {
   type FieldRole,
 } from "@/lib/field-session";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report-error";
 import { safeEqual } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -99,7 +100,7 @@ export const loginField = async (password: string): Promise<FieldLoginResult> =>
   try {
     await setFieldRoleCookie(role);
   } catch (error) {
-    console.error("[loginField]", error);
+    reportError("[loginField]", error);
     return { ok: false, error: "Prijava trenutno nije moguća." };
   }
   return { ok: true, role };

@@ -1,6 +1,7 @@
 import { setAdminRoleCookie } from "@/lib/admin-session";
 import { readOwnerLink } from "@/lib/demo-entry";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report-error";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { clearWorkspaceCookie } from "@/lib/workspace";
 
@@ -35,7 +36,7 @@ export async function GET(
       }
     }
   } catch (error) {
-    console.error("[ulaz/vlasnik]", error);
+    reportError("[ulaz/vlasnik]", error);
   }
 
   return new Response(null, {

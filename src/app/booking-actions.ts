@@ -34,6 +34,7 @@ import { bookingRefusal } from "@/lib/booking-refusal";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 import { loyaltyActiveOn, loyaltySettingsFromRow } from "@/lib/loyalty";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import {
@@ -393,7 +394,7 @@ export const createAppointment = async (input: {
       ]);
       return { workspaceId: id, catalog, paused, rules };
     } catch (error) {
-      console.error("[createAppointment] catalog", error);
+      reportError("[createAppointment] catalog", error);
       return null;
     }
   };
@@ -516,7 +517,7 @@ export const createAppointment = async (input: {
   if (error) {
     const refusal = bookingRefusal(error);
     if (refusal) return refusal;
-    console.error("[createAppointment] book_appointment", error);
+    reportError("[createAppointment] book_appointment", error);
     return {
       ok: false as const,
       error: "Rezervacija nije uspela. Pokušajte ponovo.",
@@ -583,7 +584,7 @@ export const createAppointment = async (input: {
       .eq("id", appointmentId)
       .eq("workspace_id", workspaceId);
     if (tokenError) {
-      console.error("[createAppointment] manage token", tokenError);
+      reportError("[createAppointment] manage token", tokenError);
       manageToken = "";
     }
   }

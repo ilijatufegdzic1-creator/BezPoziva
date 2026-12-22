@@ -1,5 +1,6 @@
 import { getAdminRole, setAdminRoleCookie } from "@/lib/admin-session";
 import { guestLanding, isOpenDemo } from "@/lib/demo-entry";
+import { reportError } from "@/lib/report-error";
 import { getSiteWorkspace } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
       location = guestLanding(new URL(request.url).searchParams.get("dalje"));
     }
   } catch (error) {
-    console.error("[ulaz/demo]", error);
+    reportError("[ulaz/demo]", error);
     location = "/admin?lozinka=1";
   }
 

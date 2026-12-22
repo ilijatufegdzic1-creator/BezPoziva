@@ -6,6 +6,8 @@ import {
   formatMarketingLeadTelegram,
   notifyOperatorTelegram,
 } from "@/lib/notify";
+import { operatorEmail } from "@/lib/operator-email";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAD_FIELD_LIMITS } from "@/lib/marketing";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
@@ -14,9 +16,6 @@ export type ContactState = {
   ok: boolean;
   error?: string;
 } | null;
-
-/** Owner inbox for BezPoziva marketing leads (not salon clones). */
-const MARKETING_LEAD_EMAIL = "ilijatufegdzic1@gmail.com";
 
 const read = (formData: FormData, key: string) =>
   String(formData.get(key) ?? "").trim();
@@ -58,14 +57,13 @@ export const sendMarketingLead = async (
     const { error: leadError } = await createAdminClient()
       .from("leads")
       .insert({ name, salon, address, phone, message });
-    if (leadError) console.error("[sendMarketingLead] save", leadError.message);
+    if (leadError) reportError("[sendMarketingLead] save", leadError.message);
     saved = !leadError;
   } catch (error) {
-    console.error("[sendMarketingLead] save", error);
+    reportError("[sendMarketingLead] save", error);
   }
 
-  const to =
-    process.env.CONTACT_EMAIL?.trim() || MARKETING_LEAD_EMAIL;
+  const to = operatorEmail();
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM?.trim();
   if (!apiKey || !from) {
@@ -93,6 +91,7 @@ export const sendMarketingLead = async (
       subject: `BezPoziva upit — ${salon}`,
       text: body,
     });
+    if (error) reportError("[sendMarketingLead] email", error);
     if (error && !saved) {
       return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
     }
@@ -112,7 +111,8 @@ export const sendMarketingLead = async (
     );
 
     return { ok: true };
-  } catch {
+  } catch (error) {
+    reportError("[sendMarketingLead] email", error);
     if (saved) return { ok: true };
     return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
   }

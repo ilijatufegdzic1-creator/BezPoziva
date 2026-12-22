@@ -2,6 +2,7 @@
 
 import { adminWriteScope } from "@/lib/admin/scope";
 import { getEmployees } from "@/lib/admin/catalog";
+import { reportError } from "@/lib/report-error";
 import { clearStaffPreview, setStaffPreview } from "@/lib/staff-session";
 
 /**
@@ -24,7 +25,7 @@ export const openStaffPreview = async (employeeId?: string) => {
     await setStaffPreview(employee.id, workspaceId);
     return { ok: true as const };
   } catch (error) {
-    console.error("[admin] staff preview", error);
+    reportError("[admin] staff preview", error);
     return { ok: false as const, error: "Prikaz nije otvoren. Pokušajte ponovo." };
   }
 };

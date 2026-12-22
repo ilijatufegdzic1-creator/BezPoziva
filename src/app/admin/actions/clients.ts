@@ -45,6 +45,7 @@ import {
 } from "@/lib/booking-rules";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 import { writeClientNote } from "@/lib/client-notes";
+import { reportError } from "@/lib/report-error";
 
 export type ClientSummary = {
   phone: string;
@@ -466,7 +467,7 @@ export const eraseClient = async (phone: string) => {
     p_phone_key: phoneKey,
   });
   if (error) {
-    console.error("[eraseClient]", error.message);
+    reportError("[eraseClient]", error.message);
     return {
       ok: false as const,
       error: "Brisanje nije uspelo. Pokušajte ponovo.",

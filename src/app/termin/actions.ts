@@ -25,6 +25,7 @@ import { getAppOrigin } from "@/lib/manage-token";
 import {
   formatTelegramBooking,
 } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { readSalonOptions } from "@/lib/salon-options-data";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
@@ -73,7 +74,7 @@ type ManageRow = {
 const normalizeToken = (token: string) => token.trim();
 
 const failure = (scope: string, error: unknown, message: string) => {
-  console.error(`[termin] ${scope}`, error);
+  reportError(`[termin] ${scope}`, error);
   return { ok: false as const, error: message };
 };
 

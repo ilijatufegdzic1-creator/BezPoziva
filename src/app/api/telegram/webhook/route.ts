@@ -4,6 +4,7 @@ import {
   editTelegramMessage,
   sendTelegramMessage,
 } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { safeEqual } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { callbackToast, parseAppointmentCallback } from "@/lib/telegram-actions";
@@ -103,7 +104,7 @@ const answerTap = async (callback: TelegramCallback) => {
       result.alert === true,
     );
   } catch (error) {
-    console.error("[telegram webhook] tap", error);
+    reportError("[telegram webhook] tap", error);
     await answerTelegramCallback(
       callbackId,
       "Nije uspelo. Pokušajte ponovo ili otvorite admin.",
@@ -140,7 +141,7 @@ export async function POST(request: Request) {
       await sendTelegramMessage(chatId, reply);
     }
   } catch (error) {
-    console.error("[telegram webhook]", error);
+    reportError("[telegram webhook]", error);
   }
   // Always 200: Telegram retries anything else, and a retry cannot fix it.
   return Response.json({ ok: true });

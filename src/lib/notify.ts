@@ -354,6 +354,26 @@ const telegramMarkup = (keyboard: TelegramKeyboard) => ({
   ),
 });
 
+/** How long handing one email to Resend may take before it counts as failed. */
+export const EMAIL_TIMEOUT_MS = 15_000;
+
+const withinTime = async <T>(work: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new DOMException("Timed out", "TimeoutError")),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /** How long one Telegram call may take before it counts as failed. */
 export const TELEGRAM_TIMEOUT_MS = 10_000;
 
@@ -544,7 +564,7 @@ export const sendGuestEmail = async (
 
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();
-    const { error } = await resend.emails.send({
+    const sending = resend.emails.send({
       from: emailFromSalon(from, input.fromName),
       to,
       subject: input.subject,
@@ -562,6 +582,7 @@ export const sendGuestEmail = async (
           }
         : {}),
     });
+    const { error } = await withinTime(sending, EMAIL_TIMEOUT_MS);
     if (error) {
       console.error("[email]", error.statusCode, error.name, error.message);
       return error.name === "validation_error" && /invalid `to`/i.test(error.message)

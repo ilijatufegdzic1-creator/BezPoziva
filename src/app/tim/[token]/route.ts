@@ -1,4 +1,5 @@
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report-error";
 import { openStaffLink } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export async function GET(
       (await consumeRateLimit("staff-link", 30, 15 * 60)) &&
       (await openStaffLink(token));
   } catch (error) {
-    console.error("[tim] link", error);
+    reportError("[tim] link", error);
   }
 
   // Without a host, so the browser stays on the salon's own address: in

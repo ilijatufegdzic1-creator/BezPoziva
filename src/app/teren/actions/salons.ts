@@ -15,6 +15,7 @@ import {
   isDateKey,
   nextPaidUntil,
 } from "@/lib/business";
+import { reportError } from "@/lib/report-error";
 import { telegramConnectUrl } from "@/lib/telegram-bot";
 import { requireFieldRole } from "@/lib/field-session";
 import {
@@ -150,7 +151,7 @@ export const createSalon = async (
     if (error?.code === "23505") {
       return fail(`Adresa ${slugHost(slug)} je već zauzeta.`);
     }
-    console.error("[createSalon]", error);
+    reportError("[createSalon]", error);
     return fail(error?.message ?? "Salon nije napravljen.");
   }
   const id = created;
@@ -169,7 +170,7 @@ export const createSalon = async (
       })
       .eq("workspace_id", id);
     // The salon exists either way; it then keeps the template's look.
-    if (lookError) console.error("[createSalon] default look", lookError);
+    if (lookError) reportError("[createSalon] default look", lookError);
   }
 
   try {
@@ -202,7 +203,7 @@ export const createSalon = async (
     })
     .eq("workspace_id", id);
   // The salon exists and works; anything below can be fixed on its card.
-  if (accountError) console.error("[createSalon] account", accountError);
+  if (accountError) reportError("[createSalon] account", accountError);
 
   if (paidUntil) {
     const { error: paymentError } = await supabase
@@ -215,7 +216,7 @@ export const createSalon = async (
         covers_until: paidUntil,
         note: input.start === "trial" ? TRIAL_NOTE : "Prva uplata",
       });
-    if (paymentError) console.error("[createSalon] payment", paymentError);
+    if (paymentError) reportError("[createSalon] payment", paymentError);
   }
 
   if (agentId && commission !== null) {
@@ -227,7 +228,7 @@ export const createSalon = async (
         amount_eur: commission,
         note: "Novi salon",
       });
-    if (commissionError) console.error("[createSalon] commission", commissionError);
+    if (commissionError) reportError("[createSalon] commission", commissionError);
   }
   if (sourceLeadId) {
     await supabase

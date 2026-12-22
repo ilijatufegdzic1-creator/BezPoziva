@@ -1,5 +1,6 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendAllDailyReviews } from "@/lib/daily-review";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   const { error: demoError } = await createAdminClient().rpc(
     "refresh_demo_requests",
   );
-  if (demoError) console.error("[cron] demo requests", demoError);
+  if (demoError) reportError("[cron] demo requests", demoError);
 
   try {
     const results = await sendAllDailyReviews();
@@ -29,6 +30,12 @@ export async function GET(request: Request) {
       (item) =>
         !item.ok || (!item.sent && item.reason === "telegram_unavailable"),
     );
+    for (const item of failed) {
+      reportError(
+        "[cron] daily review",
+        item.ok ? "Telegram nije primio pregled dana" : item.error,
+      );
+    }
     return Response.json(
       { closed: results.length, failed: failed.length, results },
       {
@@ -37,6 +44,7 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
+    reportError("[cron] daily review", error);
     const message = error instanceof Error ? error.message : "Daily review failed";
     return Response.json({ error: message }, { status: 500 });
   }

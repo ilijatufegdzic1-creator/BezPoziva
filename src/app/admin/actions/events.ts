@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { adminScope, adminWriteScope } from "@/lib/admin/scope";
 import { readBookingAutomation } from "@/lib/booking-automation";
+import { reportError } from "@/lib/report-error";
 import {
   type SalonEventFilter,
   isSalonEventFilter,
@@ -136,7 +137,7 @@ export const setTelegramNotify = async (kind: string, on: boolean) => {
       choices: await saveTelegramChoice(supabase, workspaceId, kind, on),
     };
   } catch (error) {
-    console.error("[telegram notify] save", error);
+    reportError("[telegram notify] save", error);
     return { ok: false as const, error: "Izbor nije sačuvan. Pokušajte ponovo." };
   }
 };

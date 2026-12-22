@@ -10,6 +10,7 @@ import {
   formatMovedGuestEmail,
   notifyGuestEmail,
 } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -114,7 +115,7 @@ export const sendChangeNotMadeEmail = async (
     });
   } catch (error) {
     // The answer is already saved.
-    console.error("[change not made email]", error);
+    reportError("[change not made email]", error);
   }
 };
 
@@ -186,6 +187,6 @@ export const sendSalonChangeEmail = async (
     });
   } catch (error) {
     // The appointment is already changed.
-    console.error("[change email]", error);
+    reportError("[change email]", error);
   }
 };

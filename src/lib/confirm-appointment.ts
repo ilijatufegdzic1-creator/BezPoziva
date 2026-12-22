@@ -22,6 +22,7 @@ import {
   formatRejectedGuestEmail,
   notifyGuestEmail,
 } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -240,7 +241,7 @@ export const sendConfirmedEmail = async (
     });
   } catch (error) {
     // The appointment is already saved.
-    console.error("[confirmed email]", error);
+    reportError("[confirmed email]", error);
   }
 };
 
@@ -586,7 +587,7 @@ export const rejectPendingAppointment = async (
         });
       } catch (error) {
         // The reservation is already turned down.
-        console.error("[rejected email]", error);
+        reportError("[rejected email]", error);
       }
     });
   }

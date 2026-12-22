@@ -3,6 +3,7 @@ import { cache } from "react";
 import { themeColorFor } from "@/components/RootTheme";
 import { SalonFrame } from "@/components/SalonFrame";
 import { ManageAppointmentPage } from "@/app/termin/[token]/manage-page";
+import { reportError } from "@/lib/report-error";
 import {
   fetchPublicSiteAppearance,
   fetchSiteAppearanceByWorkspace,
@@ -26,7 +27,7 @@ const loadManagePage = cache(async (token: string) => {
       : await fetchPublicSiteAppearance();
     return { result, appearance };
   } catch (error) {
-    console.error("[termin] load", error);
+    reportError("[termin] load", error);
     return {
       result: { ok: false as const, error: "Greška pri učitavanju." },
       appearance: await fetchPublicSiteAppearance(),

@@ -3,6 +3,7 @@ import "server-only";
 import { shortDayLabel, toDateKey, todayInSalon } from "@/lib/booking";
 import { averageRating } from "@/lib/booking-rules";
 import { readReviewSettings } from "@/lib/booking-rules-data";
+import { reportError } from "@/lib/report-error";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 const RECENT_REVIEWS = 5;
@@ -34,7 +35,7 @@ export const readEmployeeReviews = async (
       .limit(RECENT_REVIEWS),
   ]);
   if (ratings.error || recent.error) {
-    console.error(
+    reportError(
       "[reviews] read employee",
       ratings.error?.message ?? recent.error?.message,
     );

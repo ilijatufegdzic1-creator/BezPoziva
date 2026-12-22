@@ -16,6 +16,7 @@ import {
 } from "@/lib/confirm-appointment";
 import { saveEmployeeHours } from "@/lib/employee-hours";
 import { workspaceCacheTag } from "@/lib/public-cache";
+import { reportError } from "@/lib/report-error";
 import {
   type StaffPermissions,
   mayMoveAsStaff,
@@ -61,7 +62,7 @@ const withStaff = async <T>(
   try {
     return await work(scope);
   } catch (error) {
-    console.error("[tim] action", error);
+    reportError("[tim] action", error);
     return fail("Nešto nije uspelo. Pokušajte ponovo.");
   }
 };

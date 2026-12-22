@@ -5,6 +5,7 @@ import {
 } from "@/lib/calendar-file";
 import { manageAppointmentPath, manageAppointmentUrl } from "@/lib/manage-token";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
+import { reportError } from "@/lib/report-error";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 
 /** The appointment as a calendar file; anything else goes to its page. */
@@ -14,7 +15,7 @@ export async function GET(
 ) {
   const { token } = await params;
   const loaded = await loadManagedAppointment(token).catch((error) => {
-    console.error("[termin] calendar", error);
+    reportError("[termin] calendar", error);
     return null;
   });
   if (!loaded?.ok || !loaded.appointment.canAddToCalendar) {

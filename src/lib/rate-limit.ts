@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const RATE_LIMITED_MESSAGE =
@@ -29,12 +30,12 @@ export const consumeRateLimit = async (
       },
     );
     if (error) {
-      console.error("[rate-limit]", bucket, error.message);
+      reportError(`[rate-limit] ${bucket}`, error.message);
       return true;
     }
     return data !== false;
   } catch (error) {
-    console.error("[rate-limit]", bucket, error);
+    reportError(`[rate-limit] ${bucket}`, error);
     return true;
   }
 };

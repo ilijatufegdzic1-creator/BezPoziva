@@ -3,6 +3,7 @@ import { isCronAuthorized } from "@/lib/cron-auth";
 import { eraseInactiveClients } from "@/lib/erase-clients";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { pruneRateLimits } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report-error";
 import { pruneSalonEvents } from "@/lib/salon-events-data";
 import { pruneSiteVisits } from "@/lib/site-visits";
 import { pruneGuestSandboxes } from "@/lib/workspace";
@@ -32,11 +33,11 @@ export async function GET(request: Request) {
       await run();
     } catch (error) {
       failed.push(name);
-      console.error(`[cron] ${name}`, error);
+      reportError(`[cron] ${name}`, error);
     }
   }
   return Response.json(
     { failed },
-    { status: failed.length === steps.length ? 500 : 200 },
+    { status: failed.length > 0 ? 500 : 200 },
   );
 }

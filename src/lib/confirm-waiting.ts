@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { linkedServiceIds } from "@/lib/appointment-services";
 import { confirmPendingAppointment } from "@/lib/confirm-appointment";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { reportError } from "@/lib/report-error";
 import { pickFreeStaff } from "@/lib/staff-choice";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -70,7 +71,7 @@ export const confirmWaitingReservations = async (
       if (result.ok) confirmed += 1;
       else left += 1;
     } catch (confirmError) {
-      console.error("[confirm waiting]", confirmError);
+      reportError("[confirm waiting]", confirmError);
       left += 1;
     }
   }

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { themeColorFor } from "@/components/RootTheme";
 import { SalonFrame } from "@/components/SalonFrame";
 import { loadReviewView } from "@/lib/appointment-review";
+import { reportError } from "@/lib/report-error";
 import { fetchSalonOptions } from "@/lib/salon-options-data";
 import {
   fetchPublicSiteAppearance,
@@ -38,7 +39,7 @@ const loadPage = cache(async (token: string) => {
     ]);
     return { result, appearance, googleReviewUrl };
   } catch (error) {
-    console.error("[ocena] load", error);
+    reportError("[ocena] load", error);
     return {
       result: { ok: false as const, error: "Greška pri učitavanju." },
       appearance: await fetchPublicSiteAppearance(),

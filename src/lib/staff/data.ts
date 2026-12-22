@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin/catalog";
 import { clientPhoneKey } from "@/lib/booking-rules";
 import { readEmployeeReviews } from "@/lib/employee-reviews";
+import { reportError } from "@/lib/report-error";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import {
   STAFF_DAYS_AHEAD,
@@ -64,7 +65,7 @@ const readMonth = async (scope: StaffScope, today: string) => {
     p_weekly: false,
   });
   if (error) {
-    console.error("[tim] month", error.message);
+    reportError("[tim] month", error.message);
     return null;
   }
   const payload = (data ?? {}) as {
@@ -117,7 +118,7 @@ const readClientNotes = async (scope: StaffScope, own: Appointment[]) => {
   const noteOf = new Map(keys.map((key) => [key, ""]));
   for (const { data, error } of reads) {
     if (error) {
-      console.error("[tim] notes", error.message);
+      reportError("[tim] notes", error.message);
       return {};
     }
     for (const row of data ?? []) {

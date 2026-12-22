@@ -9,6 +9,7 @@ import {
 import { isOpenDemo } from "@/lib/demo-entry";
 import { verifyPassword } from "@/lib/password";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report-error";
 import { safeEqual } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSiteWorkspace, type SiteWorkspace } from "@/lib/tenant";
@@ -58,7 +59,7 @@ export const loginAdmin = async (password: string) => {
   try {
     role = await roleForPassword(site, password);
   } catch (error) {
-    console.error("[loginAdmin]", error);
+    reportError("[loginAdmin]", error);
     return { ok: false as const, error: "Prijava trenutno nije moguća." };
   }
   if (!role) {
@@ -71,7 +72,7 @@ export const loginAdmin = async (password: string) => {
   try {
     await setAdminRoleCookie(role, site.id);
   } catch (error) {
-    console.error("[loginAdmin]", error);
+    reportError("[loginAdmin]", error);
     return { ok: false as const, error: "Prijava trenutno nije moguća." };
   }
 

@@ -26,6 +26,7 @@ import {
   freeFrom,
   nextWorkingDay,
 } from "@/lib/employee-load";
+import { reportError } from "@/lib/report-error";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { siteAssetUrl } from "@/lib/theme";
 import {
@@ -86,7 +87,7 @@ export const getEmployeesOverview = async () => {
   }));
   const nowMinutes = timeToMinutes(formatTime(new Date()));
   // Only a mark on the list: without it the page still has to open.
-  if (access.error) console.error("[employees] access", access.error.message);
+  if (access.error) reportError("[employees] access", access.error.message);
   const withLink = new Set(
     (access.data ?? []).map((row) => row.employee_id as string),
   );

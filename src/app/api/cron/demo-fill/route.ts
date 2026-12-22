@@ -1,5 +1,6 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { deleteDemoVisitorBookings } from "@/lib/demo-booking-data";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   try {
     await deleteDemoVisitorBookings();
   } catch (error) {
-    console.error("[cron] demo visitors", error);
+    reportError("[cron] demo visitors", error);
     return Response.json({ error: "demo_visitors" }, { status: 500 });
   }
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     p_days: DEMO_FILL_DAYS,
   });
   if (error) {
-    console.error("[cron] demo fill", error);
+    reportError("[cron] demo fill", error);
     return Response.json({ error: error.message }, { status: 500 });
   }
   return Response.json({ inserted: data ?? 0 });

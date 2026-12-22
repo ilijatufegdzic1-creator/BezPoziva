@@ -12,6 +12,7 @@ import {
   monthStartIso,
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
+import { reportError } from "@/lib/report-error";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,7 +32,7 @@ export const readBookingRules = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) {
-    console.error("[booking rules] read", error.message);
+    reportError("[booking rules] read", error.message);
     return BOOKING_RULES_DEFAULT;
   }
   return bookingRulesFromRow(data as unknown as Record<string, unknown> | null);
@@ -47,7 +48,7 @@ export const readReviewSettings = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) {
-    console.error("[reviews] read settings", error.message);
+    reportError("[reviews] read settings", error.message);
     return reviewSettingsFromRow(null);
   }
   return reviewSettingsFromRow(data as unknown as Record<string, unknown> | null);
@@ -67,7 +68,7 @@ const countClientCancels = async (
     .eq("phone_key", phoneKey)
     .gte("client_cancelled_at", monthStartIso());
   if (error) {
-    console.error("[booking rules] count cancels", error.message);
+    reportError("[booking rules] count cancels", error.message);
     return 0;
   }
   return count ?? 0;
@@ -90,7 +91,7 @@ export const countNoShows = async (
     .eq("phone_key", phoneKey)
     .maybeSingle();
   if (noteError) {
-    console.error("[booking rules] read reset", noteError.message);
+    reportError("[booking rules] read reset", noteError.message);
     return 0;
   }
   let query = supabase
@@ -103,7 +104,7 @@ export const countNoShows = async (
   if (resetAt) query = query.gt("start_time", resetAt);
   const { count, error } = await query;
   if (error) {
-    console.error("[booking rules] count no-shows", error.message);
+    reportError("[booking rules] count no-shows", error.message);
     return 0;
   }
   return count ?? 0;

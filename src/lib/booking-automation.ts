@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -35,7 +36,7 @@ export const readBookingAutomation = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) {
-    console.error("[booking automation] read", error.message);
+    reportError("[booking automation] read", error.message);
     return BOOKING_AUTOMATION_OFF;
   }
   return {

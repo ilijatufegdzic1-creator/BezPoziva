@@ -1,6 +1,7 @@
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { isDemoVisitsHour } from "@/lib/demo-visits";
 import { sendDemoVisits } from "@/lib/demo-visits-data";
+import { reportError } from "@/lib/report-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     const sent = await sendDemoVisits();
     return Response.json({ sent }, { status: sent ? 200 : 500 });
   } catch (error) {
-    console.error("[cron] demo visits", error);
+    reportError("[cron] demo visits", error);
     return Response.json({ error: "demo_visits" }, { status: 500 });
   }
 }

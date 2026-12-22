@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import "server-only";
 
 import {
@@ -84,9 +85,9 @@ export const recordSalonEvent = async (
       actor_name: event.actorName?.trim() ?? "",
       meta: event.meta ?? {},
     });
-    if (error) console.error("[salon events] record", event.type, error.message);
+    if (error) reportError(`[salon events] record ${event.type}`, error.message);
   } catch (error) {
-    console.error("[salon events] record", event.type, error);
+    reportError(`[salon events] record ${event.type}`, error);
   }
 };
 
@@ -181,7 +182,7 @@ export const recordAppointmentEvents = async (
       .eq("workspace_id", workspaceId)
       .in("id", ids);
     if (error) {
-      console.error("[salon events] snapshot", type, error.message);
+      reportError(`[salon events] snapshot ${type}`, error.message);
       return;
     }
     const rows = (data ?? []) as unknown as SnapshotRow[];
@@ -203,7 +204,7 @@ export const recordAppointmentEvents = async (
         })),
       );
       if (insertError) {
-        console.error("[salon events] record", type, insertError.message);
+        reportError(`[salon events] record ${type}`, insertError.message);
       }
     };
     const tell = async () => {
@@ -225,7 +226,7 @@ export const recordAppointmentEvents = async (
     };
     await Promise.all([write(), tell()]);
   } catch (error) {
-    console.error("[salon events] record", type, error);
+    reportError(`[salon events] record ${type}`, error);
   }
 };
 

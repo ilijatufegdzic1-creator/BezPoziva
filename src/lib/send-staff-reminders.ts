@@ -2,6 +2,7 @@ import "server-only";
 
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 import { formatTelegramBooking } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { notifySalonTelegram } from "@/lib/salon-notify";
 import { salonOrigin, staffChoicesFor } from "@/lib/staff-choice";
 import { isStaffReminderDue, STAFF_REMINDER_LEAD_MS } from "@/lib/staff-reminder";
@@ -105,7 +106,7 @@ export const sendDueStaffReminders = async (): Promise<StaffRemindersResult> => 
         staffChoiceKeyboard(id, choices, origins.get(workspaceId) ?? ""),
       );
     } catch (sendError) {
-      console.error("[staff reminders] send", sendError);
+      reportError("[staff reminders] send", sendError);
     }
 
     if (outcome === "sent") {

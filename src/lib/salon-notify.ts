@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sendTelegramMessage } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TelegramKeyboard } from "@/lib/telegram-actions";
 import type { TelegramKind } from "@/lib/telegram-notify";
@@ -16,11 +17,13 @@ export type SalonNotifyResult = "sent" | "failed" | "no_target";
  */
 const salonTelegramChats = async (workspaceId: string) => {
   const supabase = createAdminClient();
-  const { data: workspace } = await supabase
+  const { data: workspace, error: workspaceError } = await supabase
     .from("demo_workspaces")
     .select("kind")
     .eq("id", workspaceId)
     .maybeSingle();
+  // A failed read must not pass for a salon without Telegram.
+  if (workspaceError) throw new Error(workspaceError.message);
   if (workspace?.kind === "canonical") {
     const chat = process.env.TELEGRAM_CHAT_ID?.trim() ?? "";
     return { kind: "canonical" as const, chats: chat ? [chat] : [] };
@@ -29,11 +32,12 @@ const salonTelegramChats = async (workspaceId: string) => {
     return { kind: "other" as const, chats: [] as string[] };
   }
 
-  const { data: account } = await supabase
+  const { data: account, error: accountError } = await supabase
     .from("salon_accounts")
     .select("telegram_chat_ids")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (accountError) throw new Error(accountError.message);
   const chats = ((account?.telegram_chat_ids as string[] | null) ?? [])
     .map((chat) => String(chat).trim())
     .filter(Boolean);
@@ -63,8 +67,11 @@ export const notifySalonTelegram = async (
     const results = await Promise.all(
       chats.map((chat) => sendTelegramMessage(chat, text, keyboard)),
     );
-    return results.some(Boolean) ? "sent" : "failed";
-  } catch {
+    if (results.some(Boolean)) return "sent";
+    reportError("[salon telegram]", "Nijedan telefon salona nije primio poruku");
+    return "failed";
+  } catch (error) {
+    reportError("[salon telegram]", error);
     return "failed";
   }
 };

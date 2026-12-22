@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -24,7 +25,7 @@ export const readTelegramChoices = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) {
-    console.error("[telegram notify] read", error.message);
+    reportError("[telegram notify] read", error.message);
     return telegramChoices(null);
   }
   return telegramChoices(data?.telegram_notify);

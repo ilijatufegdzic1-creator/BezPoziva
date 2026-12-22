@@ -12,6 +12,7 @@ import {
 } from "@/lib/booking-rules";
 import { manageAppointmentPath } from "@/lib/manage-token";
 import { formatReminderGuestEmail, sendGuestEmail } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 
@@ -219,7 +220,7 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
         fromName: salon.name,
       });
     } catch (sendError) {
-      console.error("[reminders] compose", row.id, sendError);
+      reportError("[reminders] compose", sendError);
     }
 
     if (outcome !== "failed") {

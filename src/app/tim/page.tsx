@@ -3,6 +3,7 @@ import { cache } from "react";
 import { preloadSalonFonts } from "@/app/site-fonts";
 import { RootTheme, themeColorFor } from "@/components/RootTheme";
 import { fontCssVars } from "@/lib/fonts";
+import { reportError } from "@/lib/report-error";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { getEmployees } from "@/lib/admin/catalog";
 import { loadStaffHome } from "@/lib/staff/data";
@@ -38,7 +39,7 @@ const loadPage = cache(async () => {
     fetchSiteAppearanceByWorkspace(workspaceId),
     scope
       ? loadStaffHome(scope).catch((error: unknown) => {
-          console.error("[tim] load", error);
+          reportError("[tim] load", error);
           return null;
         })
       : null,

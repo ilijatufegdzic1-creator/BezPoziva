@@ -12,6 +12,7 @@ import {
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
 import { confirmWaitingReservations } from "@/lib/confirm-waiting";
+import { reportError } from "@/lib/report-error";
 import {
   type StaffPermissions,
   parseStaffPermissions,
@@ -457,7 +458,7 @@ export const updateBookingAutomation = async (input: {
         sendEmail: isOwner,
       });
     } catch (confirmError) {
-      console.error("[booking automation] confirm waiting", confirmError);
+      reportError("[booking automation] confirm waiting", confirmError);
     }
   }
   return { ok: true as const, automation, waiting };

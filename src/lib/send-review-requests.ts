@@ -8,6 +8,7 @@ import {
 } from "@/lib/booking-rules";
 import { createManageToken, manageAppointmentPath } from "@/lib/manage-token";
 import { formatReviewGuestEmail, sendGuestEmail } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import {
   type ClientRemindersResult,
   EMAIL_RUN_BUDGET_MS,
@@ -127,7 +128,7 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
         fromName: salon.name,
       });
     } catch (sendError) {
-      console.error("[reviews] compose", row.id, sendError);
+      reportError("[reviews] compose", sendError);
     }
 
     if (outcome !== "failed") {

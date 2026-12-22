@@ -1,4 +1,5 @@
 import { expireWaitingChanges } from "@/lib/expire-pending";
+import { reportError } from "@/lib/report-error";
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
 import { sendDueReviewRequests } from "@/lib/send-review-requests";
 import { sendDueStaffReminders } from "@/lib/send-staff-reminders";
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
   }
 
   await expireWaitingChanges().catch((error) =>
-    console.error("[cron] reminders changes", error),
+    reportError("[cron] reminders changes", error),
   );
 
   // One kind failing must not hold back the others.
@@ -42,7 +43,10 @@ export async function GET(request: Request) {
     ["reviews", reviews],
   ] as const) {
     if (outcome.status === "rejected") {
-      console.error(`[cron] reminders ${name}`, outcome.reason);
+      reportError(`[cron] reminders ${name}`, outcome.reason);
+    } else if (outcome.value.failed > 0) {
+      // The reason is in the log; each is tried again on the next run.
+      reportError(`[cron] reminders ${name}`, "Neke poruke nisu poslate");
     }
   }
   const message = (reason: unknown) =>
