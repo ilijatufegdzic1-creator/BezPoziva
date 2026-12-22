@@ -153,7 +153,7 @@ export const createSalon = async (
       return fail(`Adresa ${slugHost(slug)} je već zauzeta.`);
     }
     reportError("[createSalon]", error);
-    return fail(error?.message ?? "Salon nije napravljen.");
+    return fail("Salon nije napravljen. Pokušajte ponovo.");
   }
   const id = created;
 
