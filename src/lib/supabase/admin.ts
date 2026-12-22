@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { fetchWithTokenRetry } from "@/lib/supabase/retry-fetch";
 
 export const createAdminClient = () => {
   const url =
@@ -11,5 +12,6 @@ export const createAdminClient = () => {
 
   return createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: fetchWithTokenRetry },
   });
 };
