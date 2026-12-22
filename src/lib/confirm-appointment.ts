@@ -8,10 +8,15 @@ import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { type ClientLoyalty, loyaltyActiveOn } from "@/lib/loyalty";
 import {
   createManageToken,
+  getAppOrigin,
   manageAppointmentPath,
   manageAppointmentUrl,
 } from "@/lib/manage-token";
-import { formatConfirmedGuestEmail, notifyGuestEmail } from "@/lib/notify";
+import {
+  formatConfirmedGuestEmail,
+  formatRejectedGuestEmail,
+  notifyGuestEmail,
+} from "@/lib/notify";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -350,6 +355,87 @@ export const confirmPendingAppointment = async (
       note: (row.note as string | null) ?? "",
       origin: options.origin,
     });
+  }
+
+  return { ok: true as const };
+};
+
+/**
+ * Turns down a waiting reservation of one salon; the caller has already
+ * checked who is asking. Only a reservation that still waits is touched, so
+ * two answers at once cannot both land. With `sendEmail` the client is told,
+ * with the way to ask for another time; a failed send is ignored.
+ */
+export const rejectPendingAppointment = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  appointmentId: string,
+  options: {
+    sendEmail: boolean;
+    /** See sendConfirmedEmail. */
+    origin?: string;
+    /** The employee doing it from their own page; empty for the owner. */
+    actorName?: string;
+  },
+) => {
+  const { data, error } = await supabase
+    .from("appointments")
+    .update({ status: "cancelled", client_reschedule_requested: false })
+    .eq("id", appointmentId)
+    .eq("workspace_id", workspaceId)
+    .eq("status", "pending")
+    .select("id, service_id, staff_id, email, start_time");
+  if (error) return { ok: false as const, error: error.message };
+  const row = data?.[0];
+  if (!row) return { ok: false as const, error: NOT_PENDING_ERROR };
+
+  await recordAppointmentEvent(
+    supabase,
+    workspaceId,
+    appointmentId,
+    "salon_cancelled",
+    { actorName: options.actorName },
+  );
+
+  const email = ((row.email as string | null) ?? "").trim();
+  if (options.sendEmail && email) {
+    try {
+      const staffId = (row.staff_id as string | null) ?? null;
+      const serviceIds = await linkedServiceIds(
+        supabase,
+        appointmentId,
+        row.service_id as string,
+      );
+      const [{ data: employee }, appearance, serviceName, origin] =
+        await Promise.all([
+          staffId
+            ? supabase
+                .from("employees")
+                .select("name")
+                .eq("id", staffId)
+                .maybeSingle()
+            : { data: null },
+          readSiteAppearance(workspaceId),
+          serviceNamesByIds(supabase, serviceIds),
+          options.origin?.trim().replace(/\/+$/, "") || getAppOrigin(),
+        ]);
+      const salon = appearance.salonName || "Salon";
+      await notifyGuestEmail({
+        to: email,
+        subject: `${salon}: zahtev za termin nije prihvaćen`,
+        text: formatRejectedGuestEmail({
+          serviceName,
+          startTime: row.start_time as string,
+          staffName: (employee?.name as string | undefined) ?? undefined,
+          bookingUrl: `${origin}/?rezervisi=1`,
+          salonPhone: appearance.contactPhone,
+        }),
+        replyTo: appearance.contactEmail,
+        fromName: appearance.salonName,
+      });
+    } catch {
+      // The reservation is already turned down.
+    }
   }
 
   return { ok: true as const };

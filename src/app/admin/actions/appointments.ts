@@ -45,7 +45,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { readBookingAutomation } from "@/lib/booking-automation";
 import { assignAppointmentStaff } from "@/lib/staff-choice";
-import { confirmPendingAppointment } from "@/lib/confirm-appointment";
+import {
+  NOT_PENDING_ERROR,
+  confirmPendingAppointment,
+  rejectPendingAppointment,
+} from "@/lib/confirm-appointment";
 
 const getAppointmentsByStatus = async (
   workspaceId: string,
@@ -272,6 +276,19 @@ export const updateAppointmentStatus = async (
 ) => {
   const scope = await adminWriteScope({ publicData: false });
   const appointmentId = await resolveAppointmentId(scope, id);
+  if (status === "cancelled") {
+    // A request that still waits is turned down, and the client is told so.
+    // Anything else is an appointment being cancelled, below.
+    const rejected = await rejectPendingAppointment(
+      scope.supabase,
+      scope.workspaceId,
+      appointmentId,
+      // A guest's sandbox holds copies of demo bookings; nobody is emailed.
+      { sendEmail: scope.isOwner },
+    );
+    if (rejected.ok) return rejected;
+    if (rejected.error !== NOT_PENDING_ERROR) return rejected;
+  }
   return setAppointmentStatus(
     scope.supabase,
     scope.workspaceId,

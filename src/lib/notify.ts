@@ -57,6 +57,32 @@ export const formatConfirmedGuestEmail = (
     ...(input.loyalty ? ["", ...loyaltyEmailLines(input.loyalty)] : []),
   ].join("\n");
 
+/**
+ * The email for a request the salon could not take. It says which request,
+ * and how to ask for another time; it gives no reason, since none is asked
+ * of whoever turns the request down.
+ */
+export const formatRejectedGuestEmail = (input: {
+  serviceName: string;
+  startTime: string;
+  staffName?: string;
+  bookingUrl?: string;
+  salonPhone?: string;
+}) => {
+  const lines = [
+    "Nažalost, salon ne može da prihvati Vaš zahtev za ovaj termin.",
+    "",
+    `Usluga: ${input.serviceName}`,
+    `Termin: ${formatVisitWhen(input.startTime)}`,
+  ];
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  const bookingUrl = input.bookingUrl?.trim();
+  if (bookingUrl) lines.push("", "Izaberite drugi termin:", bookingUrl);
+  const phone = input.salonPhone?.trim();
+  if (phone) lines.push("", `Telefon salona: ${phone}`);
+  return lines.join("\n");
+};
+
 export const formatReminderGuestEmail = (input: {
   serviceName: string;
   startTime: string;

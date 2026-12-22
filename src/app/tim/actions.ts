@@ -10,7 +10,10 @@ import {
   setAppointmentStatus,
 } from "@/lib/appointments-write";
 import { writeClientNote } from "@/lib/client-notes";
-import { confirmPendingAppointment } from "@/lib/confirm-appointment";
+import {
+  confirmPendingAppointment,
+  rejectPendingAppointment,
+} from "@/lib/confirm-appointment";
 import { saveEmployeeHours } from "@/lib/employee-hours";
 import { workspaceCacheTag } from "@/lib/public-cache";
 import {
@@ -192,13 +195,17 @@ export const staffRejectRequest = async (appointmentId: string) =>
     const request = await waitingRequest(scope, appointmentId, false);
     if (!request) return fail(NOT_FOUND);
     if (request.status !== "pending") return fail(NO_LONGER_WAITING);
-    return setAppointmentStatus(
+    const result = await rejectPendingAppointment(
       scope.supabase,
       scope.workspaceId,
       request.id,
-      "cancelled",
-      scope.employeeName,
+      {
+        // Demo salons and guests' copies of them email nobody.
+        sendEmail: scope.isClientSalon,
+        actorName: scope.employeeName,
+      },
     );
+    return result.ok ? result : fail(NO_LONGER_WAITING);
   });
 
 /** One day of the move dialog: the employee's own other appointments. */

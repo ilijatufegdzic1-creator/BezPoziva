@@ -5,9 +5,9 @@ import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services"
 import {
   confirmPendingAppointment,
   NOT_PENDING_ERROR,
+  rejectPendingAppointment,
 } from "@/lib/confirm-appointment";
 import { formatTelegramBooking } from "@/lib/notify";
-import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { salonHasTelegramChat } from "@/lib/salon-notify";
 import {
   assignAppointmentStaff,
@@ -188,23 +188,20 @@ export const handleAppointmentTap = async (
   }
 
   if (action === "cancel-yes") {
-    const { data, error } = await supabase
-      .from("appointments")
-      .update({ status: "cancelled", client_reschedule_requested: false })
-      .eq("id", appointmentId)
-      .eq("workspace_id", workspaceId)
-      .eq("status", "pending")
-      .select("id");
-    if (error) return current("Otkazivanje nije uspelo. Pokušajte ponovo.", true);
-    if (data?.length) {
-      await recordAppointmentEvent(
-        supabase,
-        workspaceId,
-        appointmentId,
-        "salon_cancelled",
+    const rejected = await rejectPendingAppointment(
+      supabase,
+      workspaceId,
+      appointmentId,
+      { sendEmail: true, origin },
+    );
+    if (rejected.ok) {
+      return current(
+        row.email?.trim() ? "Otkazano. Klijent dobija email." : "Otkazano.",
       );
     }
-    return current(data?.length ? "Otkazano." : NOT_PENDING_ERROR);
+    return rejected.error === NOT_PENDING_ERROR
+      ? current(NOT_PENDING_ERROR)
+      : current("Otkazivanje nije uspelo. Pokušajte ponovo.", true);
   }
 
   const result = await confirmPendingAppointment(
