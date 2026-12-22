@@ -11,6 +11,7 @@ import {
 import {
   refreshStaffHome,
   staffCancel,
+  staffClientHistory,
   staffConfirmRequest,
   staffCreateAppointment,
   staffMarkNoShow,
@@ -29,6 +30,7 @@ import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { Dialog } from "@/components/Dialog";
 import { HoursDayRows, useSavedHours } from "@/components/HoursDayRows";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
+import { PendingBadge } from "@/components/PendingBadge";
 import { RatingStars } from "@/components/RatingStars";
 import { RescheduleModal } from "@/components/RescheduleModal";
 import { SaveButton } from "@/components/SaveButton";
@@ -56,6 +58,7 @@ import {
 import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
 import { timeOffLabel } from "@/lib/time-off";
 // Types only: the module itself stays on the server.
+import type { StaffClientHistory } from "@/lib/staff/client-history";
 import type { StaffHome } from "@/lib/staff/data";
 import {
   STAFF_DAYS_AHEAD,
@@ -625,7 +628,20 @@ export function StaffApp({
                   : "text-muted hover:text-foreground"
               }`}
             >
-              {item.label}
+              {/* The requests are answered on "Danas"; the count is seen from
+                  every tab. */}
+              {item.id === "day" && home.requests.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  {item.label}
+                  <span className="sr-only">, čeka potvrdu:</span>
+                  <PendingBadge
+                    count={home.requests.length}
+                    className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-on-accent"
+                  />
+                </span>
+              ) : (
+                item.label
+              )}
             </button>
           ))}
         </div>
@@ -678,6 +694,10 @@ export function StaffApp({
                 void refresh();
               }}
             />
+          ) : null}
+
+          {permissions.clientHistory ? (
+            <ClientHistory key={`history-${opened.id}`} appointmentId={opened.id} />
           ) : null}
 
           <div className="mt-5 flex flex-wrap gap-2">
@@ -1219,6 +1239,70 @@ function MeTab({
           Odjavi se sa ovog telefona
         </button>
       ) : null}
+    </section>
+  );
+}
+
+/** When else the client came, for what and to whom; read once it is opened. */
+function ClientHistory({ appointmentId }: { appointmentId: string }) {
+  // Undefined while it is being read; null when there is no phone to go by.
+  const [history, setHistory] = useState<StaffClientHistory | null>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let closed = false;
+    void staffClientHistory(appointmentId)
+      .catch(() => null)
+      .then((result) => {
+        if (closed) return;
+        if (result?.ok) setHistory(result.history);
+        else setFailed(true);
+      });
+    return () => {
+      closed = true;
+    };
+  }, [appointmentId]);
+
+  if (history === null) return null;
+  return (
+    <section
+      aria-labelledby="staff-client-history-title"
+      className="mt-3 rounded-xl bg-background px-3 py-2 text-sm"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id="staff-client-history-title" className="text-muted">
+          Istorija klijenta
+        </h3>
+        {history && (history.total > 0 || history.noShow > 0) ? (
+          <p className="text-xs text-muted">
+            dolazaka: {history.total}
+            {history.noShow > 0 ? ` · nije došao: ${history.noShow}` : ""}
+          </p>
+        ) : null}
+      </div>
+      {failed ? (
+        <p>Istorija nije učitana.</p>
+      ) : history === undefined ? (
+        <p role="status">Učitavanje…</p>
+      ) : history.visits.length === 0 ? (
+        <p>Nema drugih dolazaka.</p>
+      ) : (
+        <ul className="mt-1 grid gap-1">
+          {history.visits.map((visit) => (
+            <li key={visit.id} className="flex gap-3">
+              <span className="w-20 shrink-0 text-muted tabular-nums">
+                {visit.day}
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {visit.service}
+                {visit.employee ? (
+                  <span className="text-muted"> · {visit.employee}</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

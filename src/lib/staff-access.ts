@@ -18,6 +18,11 @@ export type StaffPermissions = {
   clientPhone: boolean;
   /** See and change the salon's note about the client of an own appointment. */
   clientNote: boolean;
+  /**
+   * See when the client of an own appointment came before, for what and to
+   * whom.
+   */
+  clientHistory: boolean;
   markNoShow: boolean;
   /** Write in a new appointment, for themselves only. */
   book: boolean;
@@ -44,6 +49,7 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     teamHours: false,
     clientPhone: true,
     clientNote: false,
+    clientHistory: false,
     markNoShow: true,
     book: false,
     cancelMove: false,
@@ -58,6 +64,7 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     teamHours: true,
     clientPhone: true,
     clientNote: false,
+    clientHistory: false,
     markNoShow: true,
     book: true,
     cancelMove: false,
@@ -72,6 +79,7 @@ export const STAFF_PRESETS: Record<StaffPresetId, StaffPermissions> = {
     teamHours: true,
     clientPhone: true,
     clientNote: true,
+    clientHistory: true,
     markNoShow: true,
     book: true,
     cancelMove: true,
@@ -101,7 +109,7 @@ export const STAFF_PRESET_OPTIONS: Array<{
   {
     id: "trust",
     label: "Puno poverenje",
-    hint: "Vidi sve termine kolega, potvrđuje i odbija zahteve, otkazuje i pomera svoje termine, menja svoje radno vreme.",
+    hint: "Vidi sve termine kolega, istoriju svojih klijenata, potvrđuje i odbija zahteve, otkazuje i pomera svoje termine, menja svoje radno vreme.",
   },
 ];
 
@@ -120,6 +128,7 @@ const FLAGS = [
   "teamHours",
   "clientPhone",
   "clientNote",
+  "clientHistory",
   "markNoShow",
   "book",
   "cancelMove",

@@ -167,15 +167,18 @@ describe("requestsForStaff", () => {
   });
 });
 
-describe("request permissions", () => {
+describe("later permissions", () => {
   it("stay closed for a salon that stored its choice before they existed", () => {
-    const { confirmRequests, rejectRequests, ...stored } = STAFF_PRESETS.trust;
+    const { confirmRequests, rejectRequests, clientHistory, ...stored } =
+      STAFF_PRESETS.trust;
     void confirmRequests;
     void rejectRequests;
+    void clientHistory;
     const parsed = parseStaffPermissions(stored);
     expect(parsed.confirmRequests).toBe(false);
     expect(parsed.rejectRequests).toBe(false);
     expect(handlesRequests(parsed)).toBe(false);
+    expect(parsed.clientHistory).toBe(false);
   });
 });
 

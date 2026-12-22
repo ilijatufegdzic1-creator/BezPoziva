@@ -166,6 +166,11 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
         "Beleška o klijentu",
         "Vidi belešku koju salon vodi o klijentu i može da je menja.",
       )}
+      {flag(
+        "clientHistory",
+        "Istorija klijenta",
+        "Na svom terminu vidi kad je taj klijent ranije dolazio, na šta i kod koga.",
+      )}
 
       <GroupTitle>TERMINI</GroupTitle>
       {flag(

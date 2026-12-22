@@ -21,6 +21,7 @@ import {
   mayMoveAsStaff,
   ownAppointmentForStaff,
 } from "@/lib/staff-access";
+import { readClientVisitsForStaff } from "@/lib/staff/client-history";
 import { loadStaffHome } from "@/lib/staff/data";
 import { type StaffScope, staffScope } from "@/lib/staff/scope";
 import { clearStaffCookie } from "@/lib/staff-session";
@@ -126,6 +127,20 @@ export const staffSaveClientNote = async (
       own.phone,
       note,
     );
+  });
+
+/**
+ * Earlier visits of the client of the employee's own appointment; null when
+ * it has no phone to find them by.
+ */
+export const staffClientHistory = async (appointmentId: string) =>
+  withStaff("clientHistory", async (scope) => {
+    const own = await ownAppointment(scope, appointmentId);
+    if (!own) return fail(NOT_FOUND);
+    return {
+      ok: true as const,
+      history: await readClientVisitsForStaff(scope, own),
+    };
   });
 
 export const staffCancel = async (appointmentId: string) =>
