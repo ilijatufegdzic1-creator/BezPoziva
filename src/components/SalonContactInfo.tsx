@@ -1,9 +1,11 @@
 import { mapsUrl } from "@/lib/maps";
+import { instagramName } from "@/lib/salon-links";
 
 type SalonContactInfoProps = {
   contactPhone?: string;
   address?: string;
   salonName?: string;
+  instagramUrl?: string;
   className?: string;
 };
 
@@ -11,11 +13,12 @@ export function SalonContactInfo({
   contactPhone = "",
   address = "",
   salonName = "",
+  instagramUrl = "",
   className = "space-y-2 px-1 py-1 text-sm",
 }: SalonContactInfoProps) {
   const phone = contactPhone.trim();
   const place = address.trim();
-  if (!phone && !place) return null;
+  if (!phone && !place && !instagramUrl) return null;
 
   return (
     <section className={className}>
@@ -68,6 +71,31 @@ export function SalonContactInfo({
             className="text-accent-text underline-offset-2 hover:underline"
           >
             {place}
+          </a>
+        </p>
+      ) : null}
+      {instagramUrl ? (
+        <p className="flex items-center gap-2.5">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 shrink-0 text-accent-text"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden
+          >
+            <rect x="4" y="4" width="16" height="16" rx="4.5" />
+            <circle cx="12" cy="12" r="3.6" />
+            <path strokeLinecap="round" d="M16.6 7.4h.01" />
+          </svg>
+          <a
+            href={instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Instagram: ${instagramName(instagramUrl)}`}
+            className="text-accent-text underline-offset-2 hover:underline"
+          >
+            {instagramName(instagramUrl)}
           </a>
         </p>
       ) : null}

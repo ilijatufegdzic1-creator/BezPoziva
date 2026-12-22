@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOOKING_HORIZON_MONTHS,
   INITIAL_HOURS,
   addCalendarDays,
   bookingHorizonDays,
@@ -36,12 +35,15 @@ describe("booking dates & horizon", () => {
     expect(addCalendarDays("2026-01-31", 1)).toBe("2026-02-01");
   });
 
-  it(`lastBookableDate is ${BOOKING_HORIZON_MONTHS} months ahead (clamped)`, () => {
+  it("lastBookableDate is as far ahead as the salon chose (clamped)", () => {
     expect(lastBookableDate("2026-03-15")).toBe("2026-05-15");
     // Jan 31 + 2 months → Mar 31
     expect(lastBookableDate("2026-01-31")).toBe("2026-03-31");
     // Mar 31 + 2 months → May 31
     expect(lastBookableDate("2026-03-31")).toBe("2026-05-31");
+    expect(lastBookableDate("2026-01-31", "1m")).toBe("2026-02-28");
+    expect(lastBookableDate("2026-11-30", "3m")).toBe("2027-02-28");
+    expect(lastBookableDate("2026-12-22", "2w")).toBe("2027-01-05");
   });
 
   it("isWithinBookingHorizon includes today and last day, excludes past and beyond", () => {

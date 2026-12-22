@@ -18,12 +18,14 @@ export function ReviewPage({
   initialError = "",
   salonName,
   salonPhone,
+  googleReviewUrl = "",
 }: {
   token: string;
   initial: ReviewView | null;
   initialError?: string;
   salonName: string;
   salonPhone: string;
+  googleReviewUrl?: string;
 }) {
   const [saved, setSaved] = useState(initial?.rating ?? null);
   const [rating, setRating] = useState(initial?.rating ?? 0);
@@ -85,6 +87,23 @@ export function ReviewPage({
             <p className="mt-1 text-sm [overflow-wrap:anywhere]">
               „{comment.trim()}“
             </p>
+          ) : null}
+          {/* Shown whatever the rating: Google does not allow inviting only
+              the clients who were satisfied. */}
+          {googleReviewUrl ? (
+            <div className="mt-4 grid w-full justify-items-center gap-3 border-t border-accent-muted/20 pt-4">
+              <p className="text-sm text-muted">
+                Ako želite, podelite utisak i javno.
+              </p>
+              <a
+                href={googleReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-accent px-5 py-2.5 text-sm font-medium text-accent-text transition hover:bg-accent-tint"
+              >
+                Ocenite nas na Google-u
+              </a>
+            </div>
           ) : null}
         </div>
       ) : initial.closedReason ? (

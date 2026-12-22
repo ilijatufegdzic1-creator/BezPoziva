@@ -1,3 +1,13 @@
+import {
+  type BookingHorizon,
+  type SlotRules,
+  DEFAULT_SLOT_RULES,
+  employeeStarts,
+  horizonLabel,
+  isPlainGrid,
+  thinStarts,
+} from "@/lib/slot-rules";
+
 export type Service = {
   id: string;
   name: string;
@@ -617,30 +627,41 @@ export const dateKeyFromDmy = (day: string, month: string, year: string) => {
 export const isClosedDay = (dateKey: string, closedDays: string[]) =>
   closedDays.includes(dateKey);
 
-export const BOOKING_HORIZON_MONTHS = 2;
-
-export const BOOKING_HORIZON_MESSAGE =
-  "Rezervacije su moguće najviše 2 meseca unapred.";
+export const bookingHorizonMessage = (horizon: BookingHorizon) =>
+  `Rezervacije su moguće najviše ${horizonLabel(horizon)} unapred.`;
 
 const utcFromDateKey = (dateKey: string) => {
   const [year, month, day] = dateKey.split("-").map(Number);
   return Date.UTC(year, month - 1, day);
 };
 
-/** Same day of month, BOOKING_HORIZON_MONTHS later (clamped to month end). */
-export const lastBookableDate = (today = todayInSalon()) => {
+/**
+ * The last day a client can book: two weeks from today, or the same day of a
+ * later month (clamped to month end), as the salon chose.
+ */
+export const lastBookableDate = (
+  today = todayInSalon(),
+  horizon: BookingHorizon = DEFAULT_SLOT_RULES.horizon,
+) => {
+  if (horizon === "2w") return addCalendarDays(today, 14);
   const [year, month, day] = today.split("-").map(Number);
-  const targetMonth = month - 1 + BOOKING_HORIZON_MONTHS;
+  const targetMonth = month - 1 + Number(horizon[0]);
   const monthLength = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
   const target = new Date(Date.UTC(year, targetMonth, Math.min(day, monthLength)));
   return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, "0")}-${String(target.getUTCDate()).padStart(2, "0")}`;
 };
 
-export const bookingHorizonDays = (today = todayInSalon()) =>
-  Math.round((utcFromDateKey(lastBookableDate(today)) - utcFromDateKey(today)) / 86_400_000) + 1;
+export const bookingHorizonDays = (
+  today = todayInSalon(),
+  horizon: BookingHorizon = DEFAULT_SLOT_RULES.horizon,
+) =>
+  Math.round((utcFromDateKey(lastBookableDate(today, horizon)) - utcFromDateKey(today)) / 86_400_000) + 1;
 
-export const isWithinBookingHorizon = (dateKey: string, today = todayInSalon()) =>
-  dateKey >= today && dateKey <= lastBookableDate(today);
+export const isWithinBookingHorizon = (
+  dateKey: string,
+  today = todayInSalon(),
+  horizon: BookingHorizon = DEFAULT_SLOT_RULES.horizon,
+) => dateKey >= today && dateKey <= lastBookableDate(today, horizon);
 
 export const getUpcomingDates = (count: number, fromDate = new Date()) => {
   const dates: string[] = [];
@@ -1019,6 +1040,27 @@ export const hasCapacity = ({
   return true;
 };
 
+/** Longer than any pause between appointments. */
+const DAY_MARGIN_MS = 60 * 60_000;
+
+/** Appointments with the salon's pause around each of them. */
+const withBuffer = (appointments: BusyInterval[], minutes: number) =>
+  minutes === 0
+    ? appointments
+    : appointments.map((item) => ({
+        ...item,
+        startTime: new Date(
+          new Date(item.startTime).getTime() - minutes * 60_000,
+        ).toISOString(),
+        endTime: new Date(
+          new Date(item.endTime).getTime() + minutes * 60_000,
+        ).toISOString(),
+      }));
+
+/**
+ * The start times offered on one day. `rules` are the salon's own; without
+ * them the plain half hours are offered.
+ */
 export const getAvailableSlots = ({
   service,
   date,
@@ -1027,6 +1069,9 @@ export const getAvailableSlots = ({
   staffId,
   closedDays = [],
   requiredServiceIds,
+  services = [],
+  rules = DEFAULT_SLOT_RULES,
+  now = Date.now(),
 }: {
   service: Service | undefined;
   date: string;
@@ -1035,6 +1080,10 @@ export const getAvailableSlots = ({
   staffId: string | null;
   closedDays?: string[];
   requiredServiceIds?: string[];
+  /** All of the salon's services, for the shortest one an employee does. */
+  services?: Service[];
+  rules?: SlotRules;
+  now?: number;
 }) => {
   if (!service || !date || employees.length === 0) return [];
   if (isClosedDay(date, closedDays)) return [];
@@ -1067,21 +1116,85 @@ export const getAvailableSlots = ({
     dayHours[0].end,
   );
 
-  const stepMinutes = 30;
   const startDate = toDateTime(date, windowStart);
   const endDate = toDateTime(date, windowEnd);
   const slots: string[] = [];
+  const earliest = Math.max(now + 1, now + rules.minNoticeMinutes * 60_000);
+
+  if (!isPlainGrid(rules)) {
+    const dayFrom = startDate.getTime();
+    const dayTo = endDate.getTime();
+    const buffered = withBuffer(
+      appointments.filter(
+        (item) =>
+          occupiesSlot(item.status) &&
+          new Date(item.endTime).getTime() > dayFrom - DAY_MARGIN_MS &&
+          new Date(item.startTime).getTime() < dayTo + DAY_MARGIN_MS,
+      ),
+      rules.bufferMinutes,
+    );
+    const starts = selected.flatMap((employee) => {
+      if (isOnTimeOff(date, employee.timeOff)) return [];
+      const hours = employee.hours.find((entry) => entry.day === day);
+      if (!hours?.enabled) return [];
+      const durations = services
+        .filter((item) => employee.serviceIds.includes(item.id))
+        .map((item) => item.duration)
+        .filter((minutes) => minutes > 0);
+      return employeeStarts({
+        open: toDateTime(date, hours.start).getTime(),
+        close: toDateTime(date, hours.end).getTime(),
+        blocks: [
+          ...dayBreaks(hours).map((pause) => ({
+            start: toDateTime(date, pause.start).getTime(),
+            end: toDateTime(date, pause.end).getTime(),
+            appointment: false,
+          })),
+          ...appointments
+            .filter(
+              (item) =>
+                item.staffId === employee.id && occupiesSlot(item.status),
+            )
+            .map((item) => ({
+              start: new Date(item.startTime).getTime(),
+              end: new Date(item.endTime).getTime(),
+              appointment: true,
+            })),
+        ],
+        anchor: dayFrom,
+        earliest,
+        durationMinutes: service.duration,
+        shortestMinutes: Math.min(service.duration, ...durations),
+        fill: rules,
+      });
+    });
+    // Reservations nobody is assigned to yet take someone's time as well,
+    // which only the count of free employees knows.
+    const free = starts.filter(({ at }) =>
+      hasCapacity({
+        employees: offering,
+        appointments: buffered,
+        staffId,
+        date,
+        start: new Date(at),
+        end: new Date(at + service.duration * 60_000),
+      }),
+    );
+    return thinStarts(free, dayFrom, rules.stepMinutes).map((at) =>
+      formatTime(new Date(at)),
+    );
+  }
 
   for (
     let cursor = new Date(startDate);
     cursor < endDate;
-    cursor = new Date(cursor.getTime() + stepMinutes * 60 * 1000)
+    cursor = new Date(cursor.getTime() + rules.stepMinutes * 60 * 1000)
   ) {
     const appointmentEnd = new Date(
       cursor.getTime() + service.duration * 60 * 1000,
     );
     if (appointmentEnd > endDate) continue;
-    if (cursor.getTime() <= Date.now()) continue;
+    if (cursor.getTime() < earliest) continue;
 
     if (
       hasCapacity({
@@ -1105,8 +1218,9 @@ export const getAvailableSlots = ({
  * or null when nothing is free in it.
  */
 export const findFirstAvailable = ({
+  rules = DEFAULT_SLOT_RULES,
   fromDate = todayInSalon(),
-  lastDate = lastBookableDate(fromDate),
+  lastDate = lastBookableDate(fromDate, rules.horizon),
   ...options
 }: Omit<Parameters<typeof getAvailableSlots>[0], "date"> & {
   fromDate?: string;
@@ -1117,7 +1231,7 @@ export const findFirstAvailable = ({
     date <= lastDate;
     date = addCalendarDays(date, 1)
   ) {
-    const [slot] = getAvailableSlots({ ...options, date });
+    const [slot] = getAvailableSlots({ ...options, rules, date });
     if (slot) return { date, slot };
   }
   return null;

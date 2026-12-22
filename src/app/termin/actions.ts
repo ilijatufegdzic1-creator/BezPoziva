@@ -4,7 +4,7 @@ import { after } from "next/server";
 import {
   type Appointment,
   type AppointmentStatus,
-  BOOKING_HORIZON_MESSAGE,
+  bookingHorizonMessage,
   isWithinBookingHorizon,
   normalizeDateKey,
   toDateTime,
@@ -19,6 +19,9 @@ import {
   formatTelegramBooking,
 } from "@/lib/notify";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
+import { readSalonOptions } from "@/lib/salon-options-data";
+import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
+import { cancelNoticeMessage, withinCancelNotice } from "@/lib/slot-rules";
 import { notifySalonTelegram } from "@/lib/salon-notify";
 import type { TelegramKind } from "@/lib/telegram-notify";
 import { isRealSalon, staffChoicesFor } from "@/lib/staff-choice";
@@ -130,6 +133,20 @@ const loadRowByToken = async (token: string) => {
   return { supabase, row: data as ManageRow };
 };
 
+/**
+ * The salon's rules, and why they no longer let this confirmed appointment
+ * be cancelled or changed online; empty while they do. A request the salon
+ * has not answered yet can always be taken back.
+ */
+const rulesFor = async (row: ManageRow) => {
+  const { rules } = await readSalonOptions(row.workspace_id);
+  if (row.status !== "confirmed" || withinCancelNotice(rules, row.start_time)) {
+    return { rules, tooLate: "" };
+  }
+  const { contactPhone } = await fetchSiteAppearanceByWorkspace(row.workspace_id);
+  return { rules, tooLate: cancelNoticeMessage(rules, contactPhone) };
+};
+
 const notifyOwner = (
   workspaceId: string,
   kind: TelegramKind,
@@ -189,7 +206,9 @@ export const cancelByManageToken = async (token: string) => {
         error: "Ovaj termin više nije moguće otkazati.",
       };
     }
-    // Cancelling is always open, except past the salon's monthly limit.
+    const { tooLate } = await rulesFor(row);
+    if (tooLate) return { ok: false as const, error: tooLate };
+    // Otherwise it is open, except past the salon's monthly limit.
     const blocked = await cancelBlockFor(supabase, {
       workspaceId: row.workspace_id,
       phoneKey: row.phone_key ?? "",
@@ -257,9 +276,6 @@ export const getChangeSlots = async (token: string, date: string) => {
   try {
     const dateKey = normalizeDateKey(date);
     if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-    if (!isWithinBookingHorizon(dateKey)) {
-      return { ok: false as const, error: BOOKING_HORIZON_MESSAGE };
-    }
     const loaded = await loadRowByToken(token);
     if (!loaded) return { ok: false as const, error: "Link nije važeći." };
     const { supabase, row } = loaded;
@@ -268,6 +284,11 @@ export const getChangeSlots = async (token: string, date: string) => {
         ok: false as const,
         error: "Promena nije dostupna za ovaj termin.",
       };
+    }
+    const { rules, tooLate } = await rulesFor(row);
+    if (tooLate) return { ok: false as const, error: tooLate };
+    if (!isWithinBookingHorizon(dateKey, undefined, rules.horizon)) {
+      return { ok: false as const, error: bookingHorizonMessage(rules.horizon) };
     }
     await expireUnconfirmedAppointments(row.workspace_id, supabase);
     const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
@@ -282,7 +303,7 @@ export const getChangeSlots = async (token: string, date: string) => {
     );
     return {
       ok: true as const,
-      slots: slotsForAppointment(appointment, dateKey, catalog),
+      slots: slotsForAppointment(appointment, dateKey, catalog, { rules }),
     };
   } catch (error) {
     return failure("slots", error, "Greška pri učitavanju termina.");
@@ -297,9 +318,6 @@ export const requestChangeByManageToken = async (
   try {
     const dateKey = normalizeDateKey(date);
     if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
-    if (!isWithinBookingHorizon(dateKey)) {
-      return { ok: false as const, error: BOOKING_HORIZON_MESSAGE };
-    }
     const slotValue = slot.trim();
     if (!slotValue) return { ok: false as const, error: "Izaberite termin." };
     if (!(await consumeRateLimit("manage", 20, 60 * 60))) {
@@ -315,6 +333,11 @@ export const requestChangeByManageToken = async (
         error: "Promena nije dostupna za ovaj termin.",
       };
     }
+    const { rules, tooLate } = await rulesFor(row);
+    if (tooLate) return { ok: false as const, error: tooLate };
+    if (!isWithinBookingHorizon(dateKey, undefined, rules.horizon)) {
+      return { ok: false as const, error: bookingHorizonMessage(rules.horizon) };
+    }
     await expireUnconfirmedAppointments(row.workspace_id, supabase);
     const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
     const appointment: Appointment = {
@@ -326,7 +349,9 @@ export const requestChangeByManageToken = async (
       row.workspace_id,
       dateKey,
     );
-    const available = slotsForAppointment(appointment, dateKey, catalog);
+    const available = slotsForAppointment(appointment, dateKey, catalog, {
+      rules,
+    });
     if (!available.includes(slotValue)) {
       return { ok: false as const, error: "Termin više nije slobodan." };
     }

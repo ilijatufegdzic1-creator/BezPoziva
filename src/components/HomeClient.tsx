@@ -203,6 +203,8 @@ export function HomeClient({
             contactPhone={data.contactPhone}
             address={data.address}
             allowMultiService={data.allowMultiService}
+            slotRules={data.slotRules}
+            instagramUrl={data.instagramUrl}
             loyalty={data.loyalty}
             onCreateAppointment={handleCreateAppointment}
             onVisitDays={() => ensureFresh()}

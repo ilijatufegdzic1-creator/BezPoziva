@@ -7,6 +7,7 @@ import type { SettingsAdminData } from "@/app/admin/actions/settings";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { PendingLink } from "@/components/PendingLink";
 import { reviewSettingsSummary } from "@/lib/booking-rules";
+import { slotRulesSummary } from "@/lib/slot-rules";
 import { staffPermissionsSummary } from "@/lib/staff-access";
 import { clientReminderLabel } from "@/lib/client-reminder";
 
@@ -107,6 +108,11 @@ export function SettingsPage({
                 [contact.salonName, contact.contactPhone]
                   .filter(Boolean)
                   .join(" · ") || "Naziv, telefon, email, adresa",
+            },
+            {
+              href: "/admin/podesavanja/pravila-zakazivanja",
+              label: "Pravila zakazivanja",
+              detail: slotRulesSummary(initial.slotRules),
             },
           ]}
         />

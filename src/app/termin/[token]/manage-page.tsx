@@ -111,7 +111,7 @@ export function ManageAppointmentPage({
   const [saving, setSaving] = useState(false);
 
   const cells = useMemo(() => monthCells(year, month), [year, month]);
-  const lastDate = lastBookableDate(today);
+  const lastDate = lastBookableDate(today, appointment?.horizon);
   const atCurrentMonth = `${year}-${pad(month + 1)}` === today.slice(0, 7);
   const atLastMonth = `${year}-${pad(month + 1)}` >= lastDate.slice(0, 7);
   const loadingSlots = showChange && slotsForDate !== selectedDate;

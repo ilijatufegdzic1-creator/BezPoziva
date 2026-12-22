@@ -36,6 +36,7 @@ type ServiceStepProps = {
   contactPhone?: string;
   address?: string;
   salonName?: string;
+  instagramUrl?: string;
   onSelectCategory: (key: string) => void;
   onToggleService: (id: string) => void;
   onOpenDetails: (service: Service) => void;
@@ -63,6 +64,7 @@ export function ServiceStep({
   contactPhone = "",
   address = "",
   salonName = "",
+  instagramUrl = "",
   onSelectCategory,
   onToggleService,
   onOpenDetails,
@@ -217,6 +219,7 @@ export function ServiceStep({
           contactPhone={contactPhone}
           address={address}
           salonName={salonName}
+          instagramUrl={instagramUrl}
         />
       </div>
 

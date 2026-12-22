@@ -6,7 +6,7 @@ import {
   type BusyInterval,
   type Employee,
   BOOKING_FIELD_LIMITS,
-  BOOKING_HORIZON_MESSAGE,
+  bookingHorizonMessage,
   combinedDuration,
   combinedServiceName,
   employeesOfferingAll,
@@ -41,6 +41,7 @@ import {
   STAFF_SCHEDULE_COLUMNS,
 } from "@/lib/scheduling";
 import { cachedForWorkspace } from "@/lib/public-cache";
+import { fetchSalonOptions, readSalonOptions } from "@/lib/salon-options-data";
 import {
   fetchPublicSiteAppearance,
   fetchPublicSiteRows,
@@ -64,14 +65,17 @@ import {
 import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
+/** How long a chosen time stays good while the visitor fills in the form. */
+const SLOT_GRACE_MS = 10 * 60_000;
+
 const APPOINTMENT_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 /**
- * Busy intervals from now to the end of the booking horizon, or of one day
- * only.
+ * Busy intervals from now to the last day the salon lets clients book, or of
+ * one day only.
  */
 const loadBusyIntervals = async (
   admin: AdminClient,
@@ -82,7 +86,12 @@ const loadBusyIntervals = async (
     ? dayWindow(onlyDay)
     : {
         from: new Date().toISOString(),
-        to: dayWindow(lastBookableDate()).to,
+        to: dayWindow(
+          lastBookableDate(
+            undefined,
+            (await fetchSalonOptions(workspaceId)).rules.horizon,
+          ),
+        ).to,
       };
   const rows = await fetchAllPages((from, to) =>
     admin
@@ -232,8 +241,14 @@ export const getBookingSnapshot = async ({
 }: { withAvailability?: boolean } = {}) => {
   const workspaceId = await getPublicWorkspaceId();
   const today = todayInSalon();
-  const [site, { salonHours, ...catalog }, appearance, siteRows, closedToday] =
-    await Promise.all([
+  const [
+    site,
+    { salonHours, ...catalog },
+    appearance,
+    siteRows,
+    closedToday,
+    options,
+  ] = await Promise.all([
       getSiteWorkspace(),
       loadBookingCatalog(workspaceId, {
         cached: true,
@@ -247,6 +262,7 @@ export const getBookingSnapshot = async ({
       withAvailability
         ? null
         : isClosedOn(workspaceId, today).catch(() => false),
+      fetchSalonOptions(workspaceId),
     ]);
 
   const loyaltySettings = siteRows
@@ -281,6 +297,9 @@ export const getBookingSnapshot = async ({
     ),
     salonName: appearance.salonName,
     allowMultiService: appearance.allowMultiService,
+    /** Which times are offered, and how far ahead. */
+    slotRules: options.rules,
+    instagramUrl: options.links.instagramUrl,
     heroUrl: appearance.heroUrl,
     aboutVisible: appearance.aboutVisible,
     loyalty,
@@ -355,9 +374,6 @@ export const createAppointment = async (input: {
   if (start.getTime() <= Date.now()) {
     return { ok: false as const, error: "Termin više nije dostupan." };
   }
-  if (!isWithinBookingHorizon(toDateKey(start))) {
-    return { ok: false as const, error: BOOKING_HORIZON_MESSAGE };
-  }
 
   // The rate limit check and the catalog load are independent, so they run
   // side by side; the booking itself is written only after both pass.
@@ -365,11 +381,13 @@ export const createAppointment = async (input: {
     try {
       const id = await getPublicWorkspaceId();
       await expireUnconfirmedAppointments(id);
-      const [catalog, paused] = await Promise.all([
+      const [catalog, paused, { rules }] = await Promise.all([
+
         loadBookingCatalog(id, { cached: false, onlyDay: toDateKey(start) }),
         pausedForNoShows(id, phone),
+        readSalonOptions(id),
       ]);
-      return { workspaceId: id, catalog, paused };
+      return { workspaceId: id, catalog, paused, rules };
     } catch (error) {
       console.error("[createAppointment] catalog", error);
       return null;
@@ -387,7 +405,10 @@ export const createAppointment = async (input: {
   if (!loaded?.workspaceId) {
     return { ok: false as const, error: "Greška pri proveri termina." };
   }
-  const { workspaceId, catalog } = loaded;
+  const { workspaceId, catalog, rules } = loaded;
+  if (!isWithinBookingHorizon(toDateKey(start), undefined, rules.horizon)) {
+    return { ok: false as const, error: bookingHorizonMessage(rules.horizon) };
+  }
   if (loaded.paused) {
     return { ok: false as const, error: BOOKING_PAUSED_FOR_CLIENT_MESSAGE };
   }
@@ -438,17 +459,24 @@ export const createAppointment = async (input: {
   const end = new Date(start.getTime() + duration * 60 * 1000);
   const date = toDateKey(start);
   const slot = formatTime(start);
-  const available = getAvailableSlots({
-    service: bookingService,
-    date,
-    employees: catalog.employees,
-    appointments: catalog.appointments,
-    staffId,
-    closedDays: catalog.closedDays,
-    requiredServiceIds: requestedIds,
-  });
+  const isOffered = (now: number) =>
+    getAvailableSlots({
+      service: bookingService,
+      date,
+      employees: catalog.employees,
+      appointments: catalog.appointments,
+      staffId,
+      closedDays: catalog.closedDays,
+      requiredServiceIds: requestedIds,
+      services: catalog.services,
+      rules,
+      now,
+    }).includes(slot);
 
-  if (!available.includes(slot)) {
+  // Also as it was a few minutes ago: the time was still offered when it was
+  // chosen, and the details take a while to fill in. That it has not begun
+  // is checked above.
+  if (!isOffered(Date.now()) && !isOffered(Date.now() - SLOT_GRACE_MS)) {
     return { ok: false as const, error: "Termin više nije slobodan." };
   }
 

@@ -18,6 +18,17 @@ import {
 } from "@/lib/staff-access";
 import { type ClientReminder, parseClientReminder } from "@/lib/client-reminder";
 import {
+  normalizeGoogleReview,
+  normalizeInstagram,
+} from "@/lib/salon-links";
+import { readSalonOptions } from "@/lib/salon-options-data";
+import {
+  SLOT_RULES_COLUMNS,
+  type SlotRules,
+  slotRulesFromRow,
+  slotRulesToRow,
+} from "@/lib/slot-rules";
+import {
   adminScope,
   adminWriteScope,
 } from "@/lib/admin/scope";
@@ -65,8 +76,9 @@ const readSalonAccess = async () => {
  */
 export const getSettingsAdmin = async () => {
   const { supabase, workspaceId, isOwner, isDemo } = await adminScope();
-  const [settings, access, services, categories, aboutImages] =
+  const [settings, access, services, categories, aboutImages, options] =
     await Promise.all([
+
       supabase
         .from("site_settings")
         .select(
@@ -87,6 +99,7 @@ export const getSettingsAdmin = async () => {
         .from("site_about_images")
         .select("id", { count: "exact", head: true })
         .eq("workspace_id", workspaceId),
+      readSalonOptions(workspaceId),
     ]);
   if (settings.error) throw new Error(settings.error.message);
   return {
@@ -98,7 +111,10 @@ export const getSettingsAdmin = async () => {
       contactPhone: settings.data?.contact_phone?.trim() ?? "",
       contactEmail: settings.data?.contact_email?.trim() ?? "",
       address: settings.data?.address?.trim() ?? "",
+      instagramUrl: options.links.instagramUrl,
     },
+    googleReviewUrl: options.links.googleReviewUrl,
+    slotRules: options.rules,
     clientReminder: parseClientReminder(settings.data?.client_reminder),
     reviews: reviewSettingsFromRow(settings.data),
     staffPermissions: parseStaffPermissions(
@@ -217,7 +233,15 @@ export const updateSalonContact = async (
   phone: string,
   address: string,
   email: string,
+  instagram: string,
 ) => {
+  const instagramUrl = normalizeInstagram(instagram);
+  if (instagramUrl === null) {
+    return {
+      ok: false as const,
+      error: "Upišite Instagram ime, na primer @salon, ili link profila.",
+    };
+  }
   const { supabase, workspaceId } = await adminWriteScope();
   const { error } = await supabase
     .from("site_settings")
@@ -226,12 +250,68 @@ export const updateSalonContact = async (
       contact_phone: phone.trim(),
       address: address.trim(),
       contact_email: email.trim(),
+      instagram_url: instagramUrl,
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
 
   if (error) return { ok: false as const, error: error.message };
-  return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
+  return {
+    ok: true as const,
+    appearance: await readSiteAppearance(workspaceId),
+    instagramUrl,
+  };
+};
+
+/** Where clients can leave a public review after they rate their visit. */
+export const updateGoogleReviewLink = async (value: string) => {
+  const googleReviewUrl = normalizeGoogleReview(value);
+  if (googleReviewUrl === null) {
+    return {
+      ok: false as const,
+      error: "Ovo nije Google link. Kopirajte ga sa svog Google profila.",
+    };
+  }
+  const { supabase, workspaceId } = await adminWriteScope();
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({
+      google_review_url: googleReviewUrl,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", workspaceId)
+    .select("workspace_id")
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return settingsNotFound;
+  return { ok: true as const, googleReviewUrl };
+};
+
+/** „Pravila zakazivanja“: only the rules that are passed change. */
+export const updateSlotRules = async (input: Partial<SlotRules>) => {
+  const patch = slotRulesToRow(input);
+  const keys = Object.keys(patch);
+  if (keys.length === 0) {
+    return { ok: false as const, error: "Nema šta da se sačuva." };
+  }
+  // Reading a value back gives the same one only when it is a known choice.
+  const known = slotRulesToRow(slotRulesFromRow(patch));
+  if (keys.some((key) => known[key] !== patch[key])) {
+    return { ok: false as const, error: "Nepoznato pravilo zakazivanja." };
+  }
+  const { supabase, workspaceId } = await adminWriteScope();
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .select(SLOT_RULES_COLUMNS)
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return settingsNotFound;
+  return {
+    ok: true as const,
+    rules: slotRulesFromRow(data as unknown as Record<string, unknown>),
+  };
 };
 
 export const updateClientReminder = async (value: ClientReminder) => {

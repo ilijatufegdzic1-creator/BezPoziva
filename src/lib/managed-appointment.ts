@@ -6,6 +6,12 @@ import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { readBookingAutomation } from "@/lib/booking-automation";
 import { cancelBlockFor, readBookingRules } from "@/lib/booking-rules-data";
 import { rebookPath } from "@/lib/rebook";
+import { fetchSalonOptions } from "@/lib/salon-options-data";
+import {
+  type BookingHorizon,
+  cancelNoticeMessage,
+  withinCancelNotice,
+} from "@/lib/slot-rules";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,8 +30,8 @@ export type ManagedAppointmentView = {
   canRequestChange: boolean;
   /**
    * Why the cancel button is missing although the appointment is still
-   * ahead: the salon's monthly limit, as a sentence for the client. Empty
-   * when nothing is held back.
+   * ahead: too little time is left, or the salon's monthly limit, as a
+   * sentence for the client. Empty when nothing is held back.
    */
   manageNotice: string;
   /** The salon confirms at once: a new time holds without waiting for it. */
@@ -34,6 +40,8 @@ export type ManagedAppointmentView = {
   rebookPath: string;
   /** Confirmed and still ahead. */
   canAddToCalendar: boolean;
+  /** How far ahead it can be moved. */
+  horizon: BookingHorizon;
 };
 
 // The appointment with everything the page names, in one request: its linked
@@ -125,23 +133,30 @@ export const loadManagedAppointment = async (
   }
   const status = (lapsed ? "cancelled" : row.status) as AppointmentStatus;
 
-  const [appearance, automation, rules] = await Promise.all([
+  const [appearance, automation, rules, options] = await Promise.all([
     fetchSiteAppearanceByWorkspace(row.workspace_id),
     readBookingAutomation(supabase, row.workspace_id),
     readBookingRules(supabase, row.workspace_id),
+    fetchSalonOptions(row.workspace_id),
   ]);
 
-  // What the appointment itself allows; only the monthly limit of
-  // cancellations can still hold the cancel button back.
+  // What the appointment itself allows; the salon's notice holds back both
+  // buttons, its monthly limit of cancellations only one.
   const cancellable = future && (status === "confirmed" || status === "pending");
   const changeable = future && status === "confirmed";
-  const cancelNotice = cancellable
-    ? await cancelBlockFor(
-        supabase,
-        { workspaceId: row.workspace_id, phoneKey: row.phone_key ?? "" },
-        rules,
-      )
-    : null;
+  const tooLate =
+    changeable && !withinCancelNotice(options.rules, row.start_time)
+      ? cancelNoticeMessage(options.rules, appearance.contactPhone)
+      : null;
+  const cancelNotice =
+    tooLate ??
+    (cancellable
+      ? await cancelBlockFor(
+          supabase,
+          { workspaceId: row.workspace_id, phoneKey: row.phone_key ?? "" },
+          rules,
+        )
+      : null);
 
   return {
     ok: true,
@@ -158,13 +173,14 @@ export const loadManagedAppointment = async (
       clientRescheduleRequested: Boolean(row.client_reschedule_requested),
       salonName: appearance.salonName.trim() || "Salon",
       canCancel: cancellable && !cancelNotice,
-      canRequestChange: changeable,
+      canRequestChange: changeable && !tooLate,
       manageNotice: cancelNotice ?? "",
       autoConfirm: automation.autoConfirm,
       rebookPath: cancellable
         ? ""
         : rebookPath(serviceIdsOf(row), row.staff_id),
       canAddToCalendar: changeable,
+      horizon: options.rules.horizon,
     },
   };
 };

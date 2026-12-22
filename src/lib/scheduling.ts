@@ -22,6 +22,7 @@ import {
   type TimeOffRow,
   toDateTime,
 } from "@/lib/booking";
+import type { SlotRules } from "@/lib/slot-rules";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -177,12 +178,15 @@ export const appointmentDuration = (
     : combinedDuration(selectedServices(appointment, catalog));
 };
 
-/** Free start times for moving an appointment; `minutes` replaces its length. */
+/**
+ * Free start times for moving an appointment; `minutes` replaces its length,
+ * and `rules` are the salon's own for what a client is offered.
+ */
 export const slotsForAppointment = (
   appointment: Appointment,
   dateKey: string,
   catalog: SchedulingCatalog,
-  options: { minutes?: number } = {},
+  options: { minutes?: number; rules?: SlotRules } = {},
 ) => {
   const primary = selectedServices(appointment, catalog)[0];
   if (!primary) return [] as string[];
@@ -197,6 +201,8 @@ export const slotsForAppointment = (
     staffId: appointment.staffId,
     closedDays: catalog.closedDays,
     requiredServiceIds: appointmentServiceIds(appointment),
+    services: catalog.services,
+    rules: options.rules,
   });
 };
 

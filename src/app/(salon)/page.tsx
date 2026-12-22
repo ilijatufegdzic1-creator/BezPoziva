@@ -25,6 +25,7 @@ const loadStructuredData = async (salon: BookingSnapshot) => {
     imageUrl: salon.heroUrl,
     hours: salonHours,
     services: salon.services,
+    profiles: salon.instagramUrl ? [salon.instagramUrl] : [],
   });
 };
 

@@ -5,7 +5,13 @@ import { HoursSummaryList } from "@/components/HoursSummaryList";
 import { SalonContactInfo } from "@/components/SalonContactInfo";
 import type { AboutPageData } from "@/lib/about-page";
 
-export function AboutPageView({ data }: { data: AboutPageData }) {
+export function AboutPageView({
+  data,
+  instagramUrl = "",
+}: {
+  data: AboutPageData;
+  instagramUrl?: string;
+}) {
   const brand = data.salonName.trim() || "Demo";
   const hasGallery = data.images.length > 0;
   const hasText = Boolean(data.aboutText.trim());
@@ -95,6 +101,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
           contactPhone={data.contactPhone}
           address={data.address}
           salonName={data.salonName}
+          instagramUrl={instagramUrl}
           className="mb-6 space-y-2 px-1 py-1 text-sm"
         />
 

@@ -46,6 +46,8 @@ export const salonStructuredData = (salon: {
   imageUrl: string;
   hours: BusinessHours[];
   services: Service[];
+  /** Its profiles elsewhere, such as Instagram. */
+  profiles?: string[];
 }) => {
   const url = salon.url.replace(/\/+$/, "");
   const open = salon.hours.filter(
@@ -85,6 +87,7 @@ export const salonStructuredData = (salon: {
     ...(salon.services.length > 0
       ? { makesOffer: salon.services.map(offerFor) }
       : {}),
+    ...(salon.profiles?.length ? { sameAs: salon.profiles } : {}),
     potentialAction: {
       "@type": "ReserveAction",
       target: `${url}/?rezervisi=1`,

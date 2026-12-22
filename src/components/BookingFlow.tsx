@@ -39,6 +39,7 @@ import {
 } from "@/lib/client-details";
 import { type LoyaltySettings } from "@/lib/loyalty";
 import type { BookingPreselect } from "@/lib/rebook";
+import { DEFAULT_SLOT_RULES, type SlotRules } from "@/lib/slot-rules";
 import { useBackStep } from "@/lib/use-back-step";
 import { DetailsForm } from "@/components/DetailsForm";
 import { FinalConfirmModal } from "@/components/FinalConfirmModal";
@@ -69,6 +70,8 @@ type BookingFlowProps = {
   contactPhone?: string;
   address?: string;
   allowMultiService?: boolean;
+  slotRules?: SlotRules;
+  instagramUrl?: string;
   loyalty?: LoyaltySettings | null;
   onCreateAppointment: (
     appointment: Appointment,
@@ -106,6 +109,8 @@ export function BookingFlow({
   contactPhone = "",
   address = "",
   allowMultiService = true,
+  slotRules = DEFAULT_SLOT_RULES,
+  instagramUrl = "",
   loyalty = null,
   onCreateAppointment,
   onVisitDays,
@@ -256,11 +261,14 @@ export function BookingFlow({
   }, [activeSelectedIds, promoActive, promoDeals]);
 
   const lastDateLabel = useMemo(() => {
-    const last = formatDayLabel(lastBookableDate());
+    const last = formatDayLabel(lastBookableDate(undefined, slotRules.horizon));
     return `${last.day}. ${last.month}`;
-  }, []);
+  }, [slotRules.horizon]);
   // Every day that can be booked: the strip scrolls, nothing is held back.
-  const visibleDays = useMemo(() => getUpcomingDates(bookingHorizonDays()), []);
+  const visibleDays = useMemo(
+    () => getUpcomingDates(bookingHorizonDays(undefined, slotRules.horizon)),
+    [slotRules.horizon],
+  );
 
   // Today with no time left (late in the day, or full) is not offered.
   const today = visibleDays[0] ?? "";
@@ -276,8 +284,12 @@ export function BookingFlow({
         staffId: selectedStaffId,
         closedDays,
         requiredServiceIds: activeSelectedIds,
+        services,
+        rules: slotRules,
       }).length === 0,
     [
+      services,
+      slotRules,
       activeSelectedIds,
       appointments,
       bookingService,
@@ -299,8 +311,12 @@ export function BookingFlow({
         staffId: selectedStaffId,
         closedDays,
         requiredServiceIds: activeSelectedIds,
+        services,
+        rules: slotRules,
       }),
     [
+      services,
+      slotRules,
       appointments,
       bookingService,
       closedDays,
@@ -326,9 +342,13 @@ export function BookingFlow({
             staffId: selectedStaffId,
             closedDays,
             requiredServiceIds: activeSelectedIds,
+            services,
+            rules: slotRules,
           })
         : null,
     [
+      services,
+      slotRules,
       activeSelectedIds,
       appointments,
       bookingService,
@@ -357,9 +377,13 @@ export function BookingFlow({
             staffId: selectedStaffId,
             closedDays,
             requiredServiceIds: activeSelectedIds,
+            services,
+            rules: slotRules,
           })
         : null,
     [
+      services,
+      slotRules,
       activeSelectedIds,
       appointments,
       availableSlots.length,
@@ -672,6 +696,7 @@ export function BookingFlow({
           contactPhone={contactPhone}
           address={address}
           salonName={salonName}
+          instagramUrl={instagramUrl}
           onSelectCategory={(key) => {
             setCategory(key);
             setComboError("");

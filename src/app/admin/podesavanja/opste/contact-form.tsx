@@ -6,6 +6,7 @@ import {
   updateSalonContact,
 } from "@/app/admin/actions/settings";
 import { SaveButton } from "@/components/SaveButton";
+import { instagramName } from "@/lib/salon-links";
 
 const inputClass = "rounded-xl border border-accent-muted/30 bg-background p-3";
 
@@ -18,6 +19,9 @@ export function ContactForm({
   const [contactPhone, setContactPhone] = useState(initial.contactPhone);
   const [contactEmail, setContactEmail] = useState(initial.contactEmail);
   const [address, setAddress] = useState(initial.address);
+  const [instagram, setInstagram] = useState(
+    initial.instagramUrl ? instagramName(initial.instagramUrl) : "",
+  );
   const [error, setError] = useState("");
 
   const save = async () => {
@@ -26,6 +30,7 @@ export function ContactForm({
       contactPhone,
       address,
       contactEmail,
+      instagram,
     );
     if (!result.ok) {
       setError(result.error);
@@ -35,6 +40,7 @@ export function ContactForm({
     setContactPhone(result.appearance.contactPhone);
     setAddress(result.appearance.address);
     setContactEmail(result.appearance.contactEmail);
+    setInstagram(result.instagramUrl ? instagramName(result.instagramUrl) : "");
     setError("");
     return true;
   };
@@ -74,6 +80,19 @@ export function ContactForm({
           type="text"
           value={address}
           onChange={(event) => setAddress(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="grid gap-1 text-sm">
+        <span className="text-muted">Instagram (nije obavezno)</span>
+        <input
+          type="text"
+          value={instagram}
+          onChange={(event) => setInstagram(event.target.value)}
+          placeholder="@salon"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className={inputClass}
         />
       </label>
