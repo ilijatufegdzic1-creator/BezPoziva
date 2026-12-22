@@ -423,11 +423,33 @@ export function ServicesPage({
     index: number,
   ) => {
     const promo = promoIds.includes(item.id);
+    // While prices are changed the old one stands under the name, not beside
+    // the field: on a phone there is no room for both, and the name would be
+    // cut the moment a price changes. The name may take a second line there.
+    const oldAmount =
+      mode === "prices" &&
+      (priceDrafts[item.id] ?? "").trim() !== amountOf(item)
+        ? amountOf(item)
+        : "";
     const name = (
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{item.name}</span>
+        <span
+          className={`block font-medium ${
+            mode === "prices"
+              ? "line-clamp-2 [overflow-wrap:anywhere]"
+              : "truncate"
+          }`}
+        >
+          {item.name}
+        </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
           {item.duration} min
+          {oldAmount ? (
+            <span className="tabular-nums">
+              <span className="sr-only">stara cena </span>
+              <s>{oldAmount}</s>
+            </span>
+          ) : null}
           {promo ? (
             <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">
               Promocija
@@ -444,13 +466,8 @@ export function ServicesPage({
       return (
         <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
           {name}
-          {changed ? (
-            <span className="shrink-0 text-xs text-muted line-through">
-              {amountOf(item)}
-            </span>
-          ) : null}
           <label
-            className={`flex w-32 shrink-0 items-center rounded-lg border bg-background pr-2 ${
+            className={`flex w-28 shrink-0 sm:w-32 items-center rounded-lg border bg-background pr-2 ${
               changed
                 ? "border-accent ring-1 ring-accent"
                 : "border-accent-muted/30"

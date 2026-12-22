@@ -108,21 +108,6 @@ export function SettingsPage({
                   .filter(Boolean)
                   .join(" · ") || "Naziv, telefon, email, adresa",
             },
-            {
-              href: "/admin/usluge",
-              label: "Usluge",
-              detail:
-                summary.services === 0
-                  ? "Još nema usluga"
-                  : [
-                      countLabel(summary.services, "usluga", "usluge", "usluga"),
-                      summary.categories > 0
-                        ? countLabel(summary.categories, "tip", "tipa", "tipova")
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-            },
           ]}
         />
 
