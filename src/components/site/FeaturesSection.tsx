@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
-import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
+import { BrowserFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
+import { About } from "@/components/site/play/about/About";
 import { ChangeTime } from "@/components/site/play/change-time/ChangeTime";
 import { Clients } from "@/components/site/play/clients/Clients";
+import { Domain } from "@/components/site/play/domain/Domain";
 import { Events } from "@/components/site/play/events/Events";
 import { Looks } from "@/components/site/play/looks/Looks";
 import { Loyalty } from "@/components/site/play/loyalty/Loyalty";
@@ -15,9 +16,6 @@ import { StaffPage } from "@/components/site/play/staff-page/StaffPage";
 import { StatsExplainer } from "@/components/site/play/stats/StatsExplainer";
 import { TimeOff } from "@/components/site/play/time-off/TimeOff";
 import { WalkIn } from "@/components/site/play/walk-in/WalkIn";
-import { SHOTS } from "@/components/site/shots";
-import salonPage from "@/components/site/play/looks/shots/bordo-siroki.png";
-import salonPhone from "@/components/site/play/looks/shots/bordo-uski.png";
 import { Section, SectionHeading } from "@/components/site/Section";
 import {
   MARKETING_EXTRA_GROUPS,
@@ -88,24 +86,9 @@ function Feature({ feature, flip }: { feature: MarketingFeature; flip: boolean }
   );
 }
 
-/** From md up: a picture that stands still and rises out of the card's bottom edge. */
-const Peek = ({ shot, alt }: { shot: "o-nama"; alt: string }) => (
-  <div className="hidden justify-center px-6 md:flex">
-    <PhoneFrame
-      shot={shot}
-      alt={alt}
-      sizes="(max-width: 64rem) 55vw, 260px"
-      crop="900 / 720"
-      className="site-phone-peek w-[72%] max-w-[17rem]"
-    />
-  </div>
-);
-
 const Inset = ({ children }: { children: ReactNode }) => (
   <div className="px-5 pb-5 md:px-7 md:pb-7">{children}</div>
 );
-
-const ABOUT_ALT = "Stranica O nama sa galerijom i tekstom o salonu";
 
 const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
   "klijent-menja": <Inset><ChangeTime /></Inset>,
@@ -119,48 +102,8 @@ const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
   obavestenja: <Inset><Events /></Inset>,
   izgled: <Inset><Looks /></Inset>,
   promocije: <Inset><Promo /></Inset>,
-  "o-nama": (
-    <>
-      <div className="relative mx-5 min-h-56 grow overflow-hidden rounded-t-2xl border border-b-0 border-accent-muted/45 md:hidden">
-        <Image
-          src={SHOTS["o-nama"]}
-          alt={ABOUT_ALT}
-          fill
-          sizes="74vw"
-          className="object-cover object-top"
-        />
-      </div>
-      <Peek shot="o-nama" alt={ABOUT_ALT} />
-    </>
-  ),
-  domen: (
-    <div
-      aria-hidden="true"
-      className="mx-5 flex grow flex-col overflow-hidden rounded-t-2xl border border-b-0 border-accent-muted/45 md:mx-7"
-    >
-      <div className="flex justify-center bg-surface px-4 py-2.5">
-        <span className="flex items-center gap-2 rounded-full bg-background/15 px-5 py-1.5 text-base font-medium text-background">
-          <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none">
-            <rect x="4" y="9" width="12" height="8" rx="2" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M7 9V6.5a3 3 0 0 1 6 0V9" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-          mojsalon.rs
-        </span>
-      </div>
-      <Image
-        src={salonPhone}
-        alt=""
-        sizes="74vw"
-        className="h-0 min-h-44 w-full grow bg-[#F5E8CC] object-contain object-top md:hidden"
-      />
-      <Image
-        src={salonPage}
-        alt=""
-        sizes="480px"
-        className="hidden h-0 min-h-44 w-full grow object-cover object-top md:block"
-      />
-    </div>
-  ),
+  "o-nama": <About />,
+  domen: <Domain />,
 };
 
 /** Of six columns; a card takes two unless it is listed here. */

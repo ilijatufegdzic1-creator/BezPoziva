@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-/** How long a small animation rests on its last picture before the next play. */
-const REST_MS = 6000;
+/** From one start of a small animation to the next, the rest on its last picture included. */
+const ROUND_MS = 6000;
+/** A longer animation still rests this much. */
+const MIN_REST_MS = 1200;
 const FADE_MS = 300;
 
 /** The CSS animations inside an element; none when less motion is asked for. */
@@ -16,20 +18,27 @@ export const cssAnimations = (node: Element) =>
  * on screen, so nothing repeats unseen. Returns what stops it.
  */
 const repeat = (node: HTMLElement) => {
-  // The panel stays; what is on it fades.
-  const content = [...(node.querySelector("[aria-hidden] > *")?.children ?? [])];
+  // The panel stays; what is on it fades, or only the parts that say so.
+  const marked = [...node.querySelectorAll("[data-play-fade]")];
+  const content =
+    marked.length > 0 ? marked : [...(node.querySelector("[aria-hidden] > *")?.children ?? [])];
   let timer = 0;
+  let restMs = MIN_REST_MS;
   let onScreen = false;
   let resting = false;
   let stopped = false;
 
   const rest = () => {
     window.clearTimeout(timer);
-    if (resting && onScreen) timer = window.setTimeout(again, REST_MS);
+    if (resting && onScreen) timer = window.setTimeout(again, restMs);
   };
   const play = async () => {
     const animations = cssAnimations(node);
     if (animations.length === 0) return;
+    const playMs = Math.max(
+      ...animations.map((item) => Number(item.effect?.getComputedTiming().endTime)),
+    );
+    restMs = Math.max(MIN_REST_MS, ROUND_MS - playMs - FADE_MS);
     // Rejected when the animations are taken away; then there is no next play.
     const ended = await Promise.all(animations.map((item) => item.finished)).then(
       () => true,
@@ -73,9 +82,9 @@ const repeat = (node: HTMLElement) => {
 };
 
 /**
- * Starts the CSS animations inside it when it reaches the middle of the
- * screen, so nobody lands halfway through a story, and holds a loop while it
- * is out of sight. What the states mean is in site.css, under [data-play].
+ * Starts the CSS animations inside it when it comes into view, a loop only in
+ * the middle of the screen, so nobody lands halfway through a story, and holds
+ * a loop while it is out of sight. What the states mean is in site.css, under [data-play].
  * Until script runs the state is "idle": nothing moves and the picture is
  * complete.
  */
@@ -111,8 +120,8 @@ export function PlayOnView({
           setState((current) => (current === "run" || current === "hold" ? "hold" : "wait"));
         }
       },
-      // A card waits until half of it shows, also in a row that is swiped.
-      loop ? { rootMargin: "-30% 0px -30% 0px" } : { rootMargin: "-15% 0px -15% 0px", threshold: 0.5 },
+      // A card starts once half of it shows, also in a row that is swiped.
+      loop ? { rootMargin: "-30% 0px -30% 0px" } : { threshold: 0.5 },
     );
     observer.observe(node);
     return () => observer.disconnect();

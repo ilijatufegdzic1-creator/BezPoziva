@@ -1,6 +1,6 @@
 /* One play: the button opens the form, the name is typed and saved, the
    appointment drops into the free hour. */
-.root { --mini-time: 5.6s; }
+.root { --mini-time: 4.8s; }
 
 .button { animation-name: button; }
 .form { animation-name: form; }

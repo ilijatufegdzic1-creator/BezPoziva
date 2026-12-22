@@ -1,5 +1,5 @@
 /* One play: the mark moves to the next name and that look takes the page. */
-.root { --mini-time: 5s; }
+.root { --mini-time: 4.6s; }
 
 /* The mark lies on the last of three names, side by side or one under another. */
 .marker {

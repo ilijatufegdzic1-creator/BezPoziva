@@ -1,0 +1,16 @@
+/* One play: the address is typed, then the site opens under it. */
+.root { --mini-time: 3.6s; }
+
+.address { animation-name: address; }
+.page { animation-name: page; }
+
+/* A letter at a time. */
+@keyframes address {
+  0%, 14% { clip-path: inset(0 100% 0 0); animation-timing-function: steps(11); }
+  50%, 100% { clip-path: inset(0); }
+}
+
+@keyframes page {
+  0%, 60% { opacity: 0; transform: translateY(1.25rem); }
+  76%, 100% { opacity: 1; transform: none; }
+}
