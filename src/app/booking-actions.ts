@@ -48,12 +48,12 @@ import {
 } from "@/lib/site-appearance";
 import { siteAssetUrl } from "@/lib/theme";
 import { getPublicWorkspaceId } from "@/lib/workspace";
+import { demoVisitorContact } from "@/lib/demo-booking";
 import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { createManageToken, getAppOrigin } from "@/lib/manage-token";
 import { formatTelegramBooking } from "@/lib/notify";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { notifySalonTelegram } from "@/lib/salon-notify";
-import { isRealSalon } from "@/lib/staff-choice";
 import {
   calendarLinkKeyboard,
   CONFIRMED_BOOKING_TITLE,
@@ -61,6 +61,7 @@ import {
   pendingKeyboard,
   PICK_STAFF_TITLE,
   staffChoiceKeyboard,
+  type TelegramKeyboard,
 } from "@/lib/telegram-actions";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
@@ -488,12 +489,18 @@ export const createAppointment = async (input: {
   const candidates = offering.filter((employee) =>
     employeeCanTake(employee, date, start, end),
   );
+  // Anyone can open a demo's admin, so a demo never keeps the real contact
+  // and nobody is told about the booking.
+  const isDemo = site.kind === "canonical";
+  const contact = isDemo
+    ? demoVisitorContact(appointmentId)
+    : { phone: normalizePhone(phone) || phone, email };
   const { error } = await admin.rpc("book_appointment", {
     p_id: appointmentId,
     p_workspace_id: workspaceId,
     p_client_name: clientName,
-    p_phone: normalizePhone(phone) || phone,
-    p_email: email,
+    p_phone: contact.phone,
+    p_email: contact.email,
     p_service_id: primary.id,
     p_service_ids: selectedServices.map((item) => item.id),
     p_staff_id: staffId,
@@ -548,15 +555,18 @@ export const createAppointment = async (input: {
     note,
   };
 
+  const tellSalon = async (text: string, keyboard: TelegramKeyboard) => {
+    if (!isDemo) {
+      await notifySalonTelegram(workspaceId, "bookings", text, keyboard);
+    }
+  };
+
   if (!confirmed) {
     // The owner confirms or cancels with the buttons under the message.
-    // A guest's sandbox has nobody to notify; notifySalonTelegram skips it.
     after(() =>
       Promise.all([
         recordAppointmentEvent(admin, workspaceId, appointmentId, "booked"),
-        notifySalonTelegram(
-          workspaceId,
-          "bookings",
+        tellSalon(
           formatTelegramBooking(NEW_BOOKING_TITLE, {
             ...notice,
             staffName: savedStaffName ?? "Prvi slobodni",
@@ -611,9 +621,7 @@ export const createAppointment = async (input: {
         appointmentId,
         "booked_confirmed",
       ),
-      notifySalonTelegram(
-        workspaceId,
-        "bookings",
+      tellSalon(
         formatTelegramBooking(
           savedStaffId ? CONFIRMED_BOOKING_TITLE : PICK_STAFF_TITLE,
           { ...notice, staffName: savedStaffName },
@@ -622,8 +630,7 @@ export const createAppointment = async (input: {
           ? calendarLinkKeyboard(origin)
           : staffChoiceKeyboard(appointmentId, choices, origin),
       ),
-      // A visitor's sandbox holds made-up addresses; nobody is emailed.
-      manageToken && (await isRealSalon(admin, workspaceId))
+      manageToken && !isDemo
         ? sendConfirmedEmail(admin, workspaceId, {
             appointmentId,
             staffId: savedStaffId,

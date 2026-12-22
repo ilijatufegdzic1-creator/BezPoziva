@@ -72,7 +72,7 @@ export function DetailsForm({
   summary,
 }: DetailsFormProps) {
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       {summary ? (
         <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface px-3 py-2.5 text-sm">
           <p className="font-medium [overflow-wrap:anywhere]">{summary.title}</p>
@@ -82,7 +82,7 @@ export function DetailsForm({
       {onFillExample ? (
         <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface p-3 text-sm">
           <p className="text-muted">
-            Ovo je demo: niko Vas neće zvati i ništa se ne naplaćuje.
+            Ovo je demo: niko Vas neće zvati, email ne stiže i ništa se ne naplaćuje.
           </p>
           <button
             type="button"
@@ -157,9 +157,13 @@ export function DetailsForm({
             {...wrongProps("email", fieldErrors.email)}
           />
         </Field>
-        <p className="-mt-1.5 px-1 text-xs text-muted">
-          Na email Vam stiže link preko kog možete da pomerite ili otkažete termin.
-        </p>
+        {/* Not on a demo: nothing is sent from there. */}
+        {onFillExample ? null : (
+          <p className="-mt-1.5 px-1 text-xs text-muted">
+            Na email Vam stiže link preko kog možete da pomerite ili otkažete
+            termin.
+          </p>
+        )}
         <textarea
           name="note"
           placeholder="Napomena (opciono)"

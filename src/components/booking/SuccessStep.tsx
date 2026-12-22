@@ -61,9 +61,14 @@ export function SuccessStep({
         />
       </svg>
       <p className="text-muted">
-        {confirmed
-          ? "Termin je potvrđen. Potvrda Vam stiže na email."
-          : "Salon će potvrditi termin. Kad ga potvrdi, stiže Vam email."}
+        {/* On a demo no email is sent, so it says what a salon's site does. */}
+        {adminHref
+          ? confirmed
+            ? "Termin je potvrđen. Na sajtu pravog salona klijentu sada stiže email."
+            : "Salon će potvrditi termin. Na sajtu pravog salona klijentu tada stiže email."
+          : confirmed
+            ? "Termin je potvrđen. Potvrda Vam stiže na email."
+            : "Salon će potvrditi termin. Kad ga potvrdi, stiže Vam email."}
       </p>
       <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface px-4 py-4 text-left text-sm">
         {selectedName ? (
