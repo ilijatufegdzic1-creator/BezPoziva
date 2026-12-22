@@ -35,6 +35,11 @@ import {
   useNarrowScreen,
   useSavedCalendarView,
 } from "@/lib/calendar-view-store";
+import {
+  type CalendarDayState,
+  type CalendarRange,
+  weekRange,
+} from "@/lib/calendar-range";
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import {
@@ -50,6 +55,7 @@ import {
 } from "@/components/AdminCalendarPicker";
 import { AdminDayAgenda } from "@/components/AdminDayAgenda";
 import { AdminDayGrid } from "@/components/AdminDayGrid";
+import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { onIdle } from "@/lib/idle";
 
@@ -96,6 +102,10 @@ type AdminReservationsCalendarProps = {
     staffId: string,
     allowOverlap: boolean,
   ) => Promise<AssignStaffResult>;
+  /** Whether `appointments` holds a day already. */
+  dayState: (dateKey: string) => CalendarDayState;
+  /** Days about to be shown, to be read if they are not here yet. */
+  onNeedDays: (days: CalendarRange) => void;
 };
 
 /** "list" and "grid" are the user's pick; "auto" follows the space there is. */
@@ -133,6 +143,8 @@ export function AdminReservationsCalendar({
   employeeServices = [],
   onCreate,
   onAssignStaff,
+  dayState,
+  onNeedDays,
 }: AdminReservationsCalendarProps) {
   const today = todayInSalon();
   const now = useSalonNow();
@@ -211,6 +223,7 @@ export function AdminReservationsCalendar({
   // The form picks its own day, so the button is always there; free stretches
   // offer a new appointment only where one can still go.
   const canAdd = Boolean(onCreate) && selectedDate >= today && !closed;
+  const selectedState = dayState(selectedDate);
 
   /** Opens the new-appointment form, from the button or a free stretch. */
   const openNew = (range: MinuteRange | null, columnId: string | null) => {
@@ -261,6 +274,7 @@ export function AdminReservationsCalendar({
     if (dateKey < earliestKey) return;
     setSelectedDate(dateKey);
     setDetailsId(null);
+    onNeedDays(weekRange(dateKey));
   };
 
   const canGoBack = (days: number) =>
@@ -288,7 +302,7 @@ export function AdminReservationsCalendar({
       : multi
         ? ` · na odmoru: ${away.map((column) => column.name).join(", ")}`
         : " · na odmoru";
-  const summaryText = closed
+  const loadedText = closed
     ? "Salon ne radi ovaj dan"
     : `${
         !summary || summary.appointments === 0
@@ -299,6 +313,13 @@ export function AdminReservationsCalendar({
                 : ""
             }`
       }${awayText}`;
+  // An empty day is called empty only once its appointments are here.
+  const summaryText =
+    selectedState === "ready"
+      ? loadedText
+      : selectedState === "loading"
+        ? "Učitavam termine…"
+        : "";
 
   return (
     <div className="@container/cal min-w-0">
@@ -311,6 +332,7 @@ export function AdminReservationsCalendar({
             counts={counts}
             wideMonth={false}
             onSelect={selectDate}
+            onShowDays={onNeedDays}
           />
         </section>
 
@@ -378,7 +400,9 @@ export function AdminReservationsCalendar({
           </div>
 
           <div className="mt-2 flex min-h-9 items-center justify-between gap-3">
-            <p className="min-w-0 text-sm text-muted">{summaryText}</p>
+            <p role="status" className="min-w-0 text-sm text-muted">
+              {summaryText}
+            </p>
             {grid ? (
               <div
                 role="group"
@@ -455,7 +479,20 @@ export function AdminReservationsCalendar({
           ) : null}
 
           <div className="mt-4">
-            {grid ? (
+            {selectedState === "loading" ? (
+              <AdminSkeleton rows={3} />
+            ) : selectedState === "failed" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-tint px-4 py-3 text-sm text-danger">
+                <p>Termini za ovaj dan nisu učitani.</p>
+                <button
+                  type="button"
+                  onClick={() => onNeedDays(weekRange(selectedDate))}
+                  className="h-9 rounded-lg border border-current px-3 transition hover:opacity-80"
+                >
+                  Pokušaj ponovo
+                </button>
+              </div>
+            ) : grid ? (
               <>
                 {showList ? (
                   <div>
@@ -587,6 +624,8 @@ export function AdminReservationsCalendar({
           employeeServices={employeeServices}
           schedule={schedule}
           appointments={appointments}
+          dayState={dayState}
+          onNeedDays={onNeedDays}
           colorFor={colorFor}
           onSearchClients={searchClients}
           onSave={async (input) => {

@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createAdminAppointment,
-  getCalendarAppointmentsOnly,
   getRescheduleDay,
   type NewAppointmentInput,
   rescheduleAppointment,
@@ -22,12 +21,9 @@ import {
   withMovedAppointment,
   withoutAppointment,
 } from "@/lib/appointments-local";
-import {
-  type Appointment,
-  formatDayLabel,
-  type Service,
-} from "@/lib/booking";
+import { formatDayLabel, type Service } from "@/lib/booking";
 import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
+import { useCalendarAppointments } from "@/lib/use-calendar-appointments";
 
 const dateButtonClass = (active: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${
@@ -164,38 +160,12 @@ export function EmployeeAppointmentsPage({
   const services: Service[] = initial?.services ?? [];
   const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;
   const employeeServices = initial?.employeeServices ?? [];
-  const [appointments, setAppointments] = useState<Appointment[]>(
-    initial?.appointments ?? [],
-  );
-  // The appointments follow a page sent anew, so they change ids together
-  // with the employees and services above.
-  const [seenInitial, setSeenInitial] = useState(initial);
-  if (seenInitial !== initial) {
-    setSeenInitial(initial);
-    if (initial) setAppointments(initial.appointments);
-  }
   const [message, setMessage] = useState(loadError);
   const missing = initial === null && !loadError;
-  const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
-
-  const loadSeq = useRef(0);
-
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    try {
-      // Only the appointments: the change is already on screen, and nothing
-      // here edits the employee, the services or the working hours.
-      const next = await getCalendarAppointmentsOnly(employeeId);
-      // A newer reload started meanwhile; its result wins.
-      if (seq !== loadSeq.current) return;
-      setAppointments(next);
-      setLoaded(true);
-    } catch (error) {
-      if (seq !== loadSeq.current) return;
-      setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
-      setLoaded(true);
-    }
-  }, [employeeId]);
+  // Only the appointments are read again: the change is already on screen,
+  // and nothing here edits the employee, the services or the working hours.
+  const { appointments, setAppointments, refresh, needDays, dayState } =
+    useCalendarAppointments({ initial, employeeId, onError: setMessage });
 
   const handleCancel = async (id: string) => {
     const result = await updateAppointmentStatus(id, "cancelled");
@@ -205,7 +175,7 @@ export function EmployeeAppointmentsPage({
     }
     setMessage("");
     setAppointments((current) => withoutAppointment(current, id));
-    void load();
+    void refresh();
   };
 
   const handleNoShow = async (id: string) => {
@@ -216,7 +186,7 @@ export function EmployeeAppointmentsPage({
     }
     setMessage("");
     setAppointments((current) => withoutAppointment(current, id));
-    void load();
+    void refresh();
   };
 
   const handleReschedule = async (
@@ -231,7 +201,7 @@ export function EmployeeAppointmentsPage({
     setAppointments((current) =>
       withMovedAppointment(current, id, dateKey, slot, options.minutes),
     );
-    void load();
+    void refresh();
     return { ok: true as const };
   };
 
@@ -240,7 +210,7 @@ export function EmployeeAppointmentsPage({
     if (!result.ok) return result;
     setMessage("");
     setAppointments((current) => [...current, result.appointment]);
-    void load();
+    void refresh();
     return { ok: true as const };
   };
 
@@ -272,8 +242,8 @@ export function EmployeeAppointmentsPage({
       <EmployeePeriodStats employeeId={employeeId} />
 
       <div className="mt-8">
-        {!loaded && !message ? (
-          <AdminSkeleton rows={5} />
+        {!initial ? (
+          loadError ? null : <AdminSkeleton rows={5} />
         ) : (
           <AdminReservationsCalendar
             appointments={appointments}
@@ -287,6 +257,8 @@ export function EmployeeAppointmentsPage({
             onReschedule={handleReschedule}
             employeeServices={employeeServices}
             onCreate={handleCreate}
+            dayState={dayState}
+            onNeedDays={needDays}
           />
         )}
       </div>

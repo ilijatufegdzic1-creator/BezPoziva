@@ -21,6 +21,11 @@ import {
   minutesToTime,
   timeToMinutes,
 } from "@/lib/day-grid";
+import {
+  type CalendarDayState,
+  type CalendarRange,
+  weekRange,
+} from "@/lib/calendar-range";
 import type { StaffColorFor } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import { AdminCalendarPicker } from "@/components/AdminCalendarPicker";
@@ -145,6 +150,8 @@ export function AdminNewAppointmentDialog({
   employeeServices,
   schedule,
   appointments,
+  dayState,
+  onNeedDays,
   colorFor,
   onSave,
   onClose,
@@ -160,6 +167,13 @@ export function AdminNewAppointmentDialog({
   schedule: StaffSchedule;
   /** What is already booked: counts per day, free time and the overlap warning. */
   appointments: Appointment[];
+  /**
+   * Whether `appointments` holds a day already. Left out where every day on
+   * offer was loaded with the page.
+   */
+  dayState?: (dateKey: string) => CalendarDayState;
+  /** Days about to be shown, to be read if they are not here yet. */
+  onNeedDays?: (days: CalendarRange) => void;
   colorFor: StaffColorFor;
   onSave: (input: NewAppointmentInput) => Promise<NewAppointmentResult>;
   onClose: () => void;
@@ -233,6 +247,8 @@ export function AdminNewAppointmentDialog({
   );
   /** Set once a time was typed or picked: changing the day keeps it then. */
   const [startTouched, setStartTouched] = useState(initialStart !== null);
+  // Until the day's appointments are here nothing may be read as free.
+  const state = dayState?.(date) ?? "ready";
   const [minutesText, setMinutesText] = useState("");
   const [minutesTouched, setMinutesTouched] = useState(false);
   const [clientName, setClientName] = useState("");
@@ -312,7 +328,17 @@ export function AdminNewAppointmentDialog({
     edited();
   };
 
+  // The start suggested before the day arrived did not know what is booked.
+  const [seenState, setSeenState] = useState(state);
+  if (seenState !== state) {
+    setSeenState(state);
+    if (state === "ready" && !startTouched) {
+      setStartText(suggestedStart(date, staffId, neededFor(serviceIds)));
+    }
+  }
+
   const pickDay = (day: string) => {
+    onNeedDays?.(weekRange(day));
     setDate(day);
     if (!startTouched) {
       setStartText(suggestedStart(day, staffId, neededFor(serviceIds)));
@@ -347,7 +373,7 @@ export function AdminNewAppointmentDialog({
 
   /** The chosen employee's free time that day, listed under the start field. */
   const free = useMemo(() => {
-    if (!staffId) return null;
+    if (!staffId || state !== "ready") return null;
     const working = closed ? null : workingRange(schedule, staffId, date);
     if (!working) return { working: null, gaps: [] };
     const booked = appointments
@@ -358,7 +384,7 @@ export function AdminNewAppointmentDialog({
     const from = nowMinutes === null ? 0 : Math.ceil(nowMinutes / 5) * 5;
     const pauses = pauseRanges(schedule, staffId, date);
     return { working, gaps: freeStretches(working, [...booked, ...pauses], from) };
-  }, [appointments, closed, date, nowMinutes, schedule, staffId]);
+  }, [appointments, closed, date, nowMinutes, schedule, staffId, state]);
 
   // Clients the salon knows, looked up a moment after the typing stops.
   const [suggestions, setSuggestions] = useState<ClientSuggestion[]>([]);
@@ -437,6 +463,10 @@ export function AdminNewAppointmentDialog({
 
   let blocker = "";
   if (closed) blocker = "Salon ne radi ovog dana.";
+  else if (state === "loading") blocker = "Učitavam termine za taj dan…";
+  else if (state === "failed") {
+    blocker = "Termini za taj dan nisu učitani. Izaberite dan ponovo.";
+  }
   else if (!staffId) blocker = "Izaberite zaposlenog.";
   else if (offered.length === 0) blocker = "Ovaj zaposleni nema dodeljene usluge.";
   else if (chosen.length === 0) blocker = "Izaberite uslugu.";
@@ -523,6 +553,7 @@ export function AdminNewAppointmentDialog({
           counts={counts}
           wideMonth={false}
           onSelect={pickDay}
+          onShowDays={onNeedDays}
         />
       </section>
 

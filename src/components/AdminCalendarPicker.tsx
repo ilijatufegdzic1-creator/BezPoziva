@@ -10,6 +10,7 @@ import {
   weekdayInSalon,
   weekStartMonday,
 } from "@/lib/booking";
+import type { CalendarRange } from "@/lib/calendar-range";
 import { termsLabel } from "@/lib/day-grid";
 
 const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
@@ -160,6 +161,7 @@ export function AdminCalendarPicker({
   counts,
   wideMonth = true,
   onSelect,
+  onShowDays,
 }: {
   today: string;
   selectedDate: string;
@@ -170,6 +172,8 @@ export function AdminCalendarPicker({
   /** Show the whole month in a wide container; false keeps the week. */
   wideMonth?: boolean;
   onSelect: (dateKey: string) => void;
+  /** A month was opened: its days are about to show their counts. */
+  onShowDays?: (days: CalendarRange) => void;
 }) {
   const [{ year, month }, setView] = useState(() =>
     monthPartsFromDateKey(selectedDate),
@@ -196,19 +200,27 @@ export function AdminCalendarPicker({
     [weekStart],
   );
 
+  const showMonth = (shownYear: number, shownMonth: number) => {
+    const days = monthCells(shownYear, shownMonth).filter(
+      (dateKey): dateKey is string => Boolean(dateKey) && dateKey! >= minDate,
+    );
+    const from = days[0];
+    const to = days[days.length - 1];
+    if (from && to) onShowDays?.({ from, to });
+  };
+
   const shiftMonth = (delta: number) => {
-    setView((current) => {
-      const next = new Date(Date.UTC(current.year, current.month + delta, 1));
-      const nextYear = next.getUTCFullYear();
-      const nextMonth = next.getUTCMonth();
-      if (
-        delta < 0 &&
-        isMonthBefore(nextYear, nextMonth, earliestMonth.year, earliestMonth.month)
-      ) {
-        return current;
-      }
-      return { year: nextYear, month: nextMonth };
-    });
+    const next = new Date(Date.UTC(year, month + delta, 1));
+    const nextYear = next.getUTCFullYear();
+    const nextMonth = next.getUTCMonth();
+    if (
+      delta < 0 &&
+      isMonthBefore(nextYear, nextMonth, earliestMonth.year, earliestMonth.month)
+    ) {
+      return;
+    }
+    setView({ year: nextYear, month: nextMonth });
+    showMonth(nextYear, nextMonth);
   };
 
   const pick = (dateKey: string) => {
@@ -251,7 +263,10 @@ export function AdminCalendarPicker({
           <h3 className="min-w-0 text-center text-sm font-medium">
             <button
               type="button"
-              onClick={() => setMonthOpen(true)}
+              onClick={() => {
+                setMonthOpen(true);
+                showMonth(year, month);
+              }}
               aria-expanded={false}
               className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 transition hover:bg-accent-muted/20"
             >

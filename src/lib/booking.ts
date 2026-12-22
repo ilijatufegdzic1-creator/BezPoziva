@@ -432,9 +432,6 @@ export const isMonthBefore = (
   minMonth: number,
 ) => year < minYear || (year === minYear && month < minMonth);
 
-export const earliestCalendarMonthStartIso = () =>
-  toDateTime(earliestCalendarMonthStart(), "00:00").toISOString();
-
 export type PromoDeal = {
   serviceId: string;
   price: string;

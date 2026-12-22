@@ -2,9 +2,11 @@
 
 import {
   type AppointmentStatus,
-  earliestCalendarMonthStartIso,
+  addCalendarDays,
+  earliestCalendarMonthStart,
   employeeCanTake,
   hasCapacity,
+  normalizeDateKey,
   todayInSalon,
   toDateKey,
   toDateTime,
@@ -34,6 +36,10 @@ import {
   getServices,
   readStaffSchedule,
 } from "@/lib/admin/catalog";
+import {
+  type CalendarRange,
+  openingCalendarRange,
+} from "@/lib/calendar-range";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import {
   busyExcept,
@@ -73,10 +79,15 @@ const getAppointmentsByStatus = async (
 
 const getCalendarAppointments = async (
   workspaceId: string,
+  range: CalendarRange,
   staffId?: string,
 ) => {
   const supabase = createAdminClient();
-  const fromIso = earliestCalendarMonthStartIso();
+  const fromIso = toDateTime(range.from, "00:00").toISOString();
+  const untilIso = toDateTime(
+    addCalendarDays(range.to, 1),
+    "00:00",
+  ).toISOString();
   const rows = await fetchAllPages((from, to) => {
     let query = supabase
       .from("appointments")
@@ -84,6 +95,7 @@ const getCalendarAppointments = async (
       .eq("workspace_id", workspaceId)
       .in("status", ["confirmed", "completed"])
       .gte("start_time", fromIso)
+      .lt("start_time", untilIso)
       .order("start_time", { ascending: true })
       .order("id");
     if (staffId) query = query.eq("staff_id", staffId);
@@ -172,27 +184,45 @@ const getEmployeeServiceLinks = async (workspaceId: string) => {
 
 export const getReservationsCalendar = async () => {
   const { workspaceId } = await adminScope();
+  const range = openingCalendarRange(todayInSalon());
   const [employees, services, appointments, schedule, employeeServices] =
     await Promise.all([
       getEmployees(workspaceId),
       getServices(workspaceId),
-      getCalendarAppointments(workspaceId),
+      getCalendarAppointments(workspaceId, range),
       readStaffSchedule(workspaceId),
       getEmployeeServiceLinks(workspaceId),
     ]);
 
-  return { employees, services, appointments, schedule, employeeServices };
+  return {
+    employees,
+    services,
+    appointments,
+    /** The days those appointments cover; see useCalendarAppointments. */
+    range,
+    schedule,
+    employeeServices,
+  };
 };
 
 /**
- * Only the appointments of the calendar. The pages call this after a change:
- * employees, services and working hours stay as loaded, so one query
- * replaces the five of a full reload.
+ * Only the appointments of the calendar, for the days asked for. The pages
+ * call this after a change and when other days are opened: employees,
+ * services and working hours stay as loaded, so one query replaces the five
+ * of a full reload.
  */
-export const getCalendarAppointmentsOnly = async (employeeId?: string) => {
+export const getCalendarAppointmentsOnly = async (
+  range: CalendarRange,
+  employeeId?: string,
+) => {
   const { workspaceId, remapEmployee } = await adminScope();
+  const from = normalizeDateKey(range?.from);
+  const to = normalizeDateKey(range?.to);
+  if (!from || !to || to < from) throw new Error("Nepoznat period.");
+  const earliest = earliestCalendarMonthStart();
   return getCalendarAppointments(
     workspaceId,
+    { from: from < earliest ? earliest : from, to },
     employeeId ? remapEmployee(employeeId) : undefined,
   );
 };
@@ -240,11 +270,12 @@ export const getPendingAppointmentsOnly = async () => {
 export const getEmployeeAppointments = async (employeeId: string) => {
   const { workspaceId, remapEmployee } = await adminScope();
   const id = remapEmployee(employeeId);
+  const range = openingCalendarRange(todayInSalon());
   const [employees, services, appointments, schedule, employeeServices] =
     await Promise.all([
       getEmployees(workspaceId),
       getServices(workspaceId),
-      getCalendarAppointments(workspaceId, id),
+      getCalendarAppointments(workspaceId, range, id),
       readStaffSchedule(workspaceId),
       getEmployeeServiceLinks(workspaceId),
     ]);
@@ -256,6 +287,7 @@ export const getEmployeeAppointments = async (employeeId: string) => {
     employees,
     services,
     appointments,
+    range,
     schedule,
     employeeServices,
   };

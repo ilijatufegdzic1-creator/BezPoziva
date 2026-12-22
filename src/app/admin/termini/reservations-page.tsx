@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   assignReservationStaff,
   createAdminAppointment,
-  getCalendarAppointmentsOnly,
   getRescheduleDay,
   type NewAppointmentInput,
   rescheduleAppointment,
@@ -20,8 +19,9 @@ import {
   withMovedAppointment,
   withoutAppointment,
 } from "@/lib/appointments-local";
-import { type Appointment, type Service } from "@/lib/booking";
+import type { Service } from "@/lib/booking";
 import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
+import { useCalendarAppointments } from "@/lib/use-calendar-appointments";
 
 export function ReservationsPage({
   initial = null,
@@ -31,9 +31,6 @@ export function ReservationsPage({
   loadError?: string;
 }) {
   const router = useRouter();
-  const [appointments, setAppointments] = useState<Appointment[]>(
-    initial?.appointments ?? [],
-  );
   // Nothing on this page changes these, so they are read straight from what
   // the server sent. It sends the page anew when a demo guest's first change
   // moves them to their own copy of the salon, where every id is new.
@@ -42,40 +39,18 @@ export function ReservationsPage({
   const services: Service[] = initial?.services ?? [];
   const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;
   const employeeServices = initial?.employeeServices ?? [];
-  // The appointments follow a page sent anew, so they change ids together
-  // with the employees and services above.
-  const [seenInitial, setSeenInitial] = useState(initial);
-  if (seenInitial !== initial) {
-    setSeenInitial(initial);
-    if (initial) setAppointments(initial.appointments);
-  }
   const [message, setMessage] = useState(loadError);
   const [messageTone, setMessageTone] = useState<"error" | "success">(
     loadError ? "error" : "success",
   );
-  const [loaded, setLoaded] = useState(Boolean(initial) || Boolean(loadError));
-
-  const loadSeq = useRef(0);
-
+  const showError = useCallback((text: string) => {
+    setMessageTone("error");
+    setMessage(text);
+  }, []);
   // After a change only the appointments are read again: the change is
   // already on screen, this picks up what happened elsewhere meanwhile.
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    try {
-      const next = await getCalendarAppointmentsOnly();
-      // A newer reload started meanwhile; its result wins.
-      if (seq !== loadSeq.current) return;
-      setAppointments(next);
-      setLoaded(true);
-    } catch (error) {
-      if (seq !== loadSeq.current) return;
-      setMessageTone("error");
-      setMessage(
-        error instanceof Error ? error.message : "Greška pri učitavanju.",
-      );
-      setLoaded(true);
-    }
-  }, []);
+  const { appointments, setAppointments, refresh, needDays, dayState } =
+    useCalendarAppointments({ initial, onError: showError });
 
   const handleCancel = async (id: string) => {
     const result = await updateAppointmentStatus(id, "cancelled");
@@ -87,7 +62,7 @@ export function ReservationsPage({
     setMessageTone("success");
     setMessage("Termin je otkazan.");
     setAppointments((current) => withoutAppointment(current, id));
-    void load();
+    void refresh();
   };
 
   const handleNoShow = async (id: string) => {
@@ -100,7 +75,7 @@ export function ReservationsPage({
     setMessageTone("success");
     setMessage("Označeno: nije se pojavio.");
     setAppointments((current) => withoutAppointment(current, id));
-    void load();
+    void refresh();
   };
 
   const handleReschedule = async (
@@ -116,7 +91,7 @@ export function ReservationsPage({
     setAppointments((current) =>
       withMovedAppointment(current, id, dateKey, slot, options.minutes),
     );
-    void load();
+    void refresh();
     return { ok: true as const };
   };
 
@@ -138,7 +113,7 @@ export function ReservationsPage({
     setAppointments((current) =>
       current.map((item) => (item.id === id ? { ...item, staffId } : item)),
     );
-    void load();
+    void refresh();
     // The menu counts it until an employee is picked.
     router.refresh();
     return { ok: true as const };
@@ -150,14 +125,14 @@ export function ReservationsPage({
     setMessageTone("success");
     setMessage("Termin je upisan.");
     setAppointments((current) => [...current, result.appointment]);
-    void load();
+    void refresh();
     return { ok: true as const };
   };
 
   return (
     <AdminPageFrame title="Rezervisani termini">
-      {!loaded && !message ? (
-        <AdminSkeleton rows={5} />
+      {!initial ? (
+        loadError ? null : <AdminSkeleton rows={5} />
       ) : (
         <AdminReservationsCalendar
           appointments={appointments}
@@ -171,6 +146,8 @@ export function ReservationsPage({
           employeeServices={employeeServices}
           onCreate={handleCreate}
           onAssignStaff={handleAssignStaff}
+          dayState={dayState}
+          onNeedDays={needDays}
         />
       )}
 
