@@ -38,6 +38,7 @@ const recordVisit = () => {
 };
 import { type Appointment } from "@/lib/booking";
 import { lockPageScroll, unlockPageScroll } from "@/lib/page-scroll-lock";
+import { useBackStep } from "@/lib/use-back-step";
 
 type Screen = "landing" | "booking";
 type Direction = "forward" | "back";
@@ -164,6 +165,7 @@ export function HomeClient({
 
   const openOffer = useCallback(() => setOfferOpen(true), []);
   const closeOffer = useCallback(() => setOfferOpen(false), []);
+  useBackStep(offerOpen, closeOffer);
 
   return (
     <>

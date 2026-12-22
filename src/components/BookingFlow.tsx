@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   type Appointment,
   type BusyInterval,
@@ -18,8 +19,6 @@ import {
   formatDayLabel,
   getAvailableSlots,
   getUpcomingDates,
-  isValidEmail,
-  isValidPhone,
   lastBookableDate,
   promoPriceFor,
   promoWeekdayHintForServices,
@@ -30,7 +29,16 @@ import {
   toDateTime,
   uniqueCategories,
 } from "@/lib/booking";
+import {
+  CLIENT_DETAILS_FIELDS,
+  clientDetailsErrors,
+  forgetClientDetails,
+  readClientDetails,
+  saveClientDetails,
+  type ClientDetailsErrors,
+} from "@/lib/client-details";
 import { type LoyaltySettings } from "@/lib/loyalty";
+import { useBackStep } from "@/lib/use-back-step";
 import { DetailsForm } from "@/components/DetailsForm";
 import { FinalConfirmModal } from "@/components/FinalConfirmModal";
 import { ServiceDetailsModal } from "@/components/ServiceDetailsModal";
@@ -124,10 +132,15 @@ export function BookingFlow({
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [finalConfirmed, setFinalConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ClientDetailsErrors>({});
   const [daysError, setDaysError] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  // From this visitor's last booking here, kept in their own browser.
+  const [remembered, setRemembered] = useState(() =>
+    demo ? null : readClientDetails(),
+  );
+  const [clientName, setClientName] = useState(remembered?.clientName ?? "");
+  const [phone, setPhone] = useState(remembered?.phone ?? "");
+  const [email, setEmail] = useState(remembered?.email ?? "");
   const [note, setNote] = useState("");
   const [website, setWebsite] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -375,6 +388,19 @@ export function BookingFlow({
     }
   };
 
+  const closeFinalModal = () => {
+    if (submittingRef.current || finalConfirmed) return;
+    setShowFinalModal(false);
+  };
+
+  // The phone's back button goes one step back, like „Nazad“, and closes an
+  // open window first; what was chosen and typed stays.
+  useBackStep(true, onExit);
+  useBackStep(step === "days" || step === "form", goBack);
+  useBackStep(step === "form", goBack);
+  useBackStep(detailsService !== null, () => setDetailsService(null));
+  useBackStep(showFinalModal, closeFinalModal);
+
   const toggleService = (id: string) => {
     setComboError("");
     setStaffNotice("");
@@ -446,27 +472,21 @@ export function BookingFlow({
     setComboError("");
     setFormError("");
     setDaysError("");
-    setClientName("");
-    setPhone("");
-    setEmail("");
     setNote("");
     goToStep("service", "forward");
   };
 
   const openFinalModal = () => {
-    if (!clientName.trim() || !phone.trim() || !email.trim()) {
-      setFormError("Popunite ime, telefon i email.");
-      return;
-    }
-    if (!isValidPhone(phone)) {
-      setFormError("Unesite ispravan broj telefona.");
-      return;
-    }
-    if (!isValidEmail(email.trim())) {
-      setFormError("Unesite ispravan email.");
-      return;
-    }
+    const errors = clientDetailsErrors({ clientName, phone, email });
+    const firstWrong = CLIENT_DETAILS_FIELDS.find((field) => errors[field]);
     setFormError("");
+    if (firstWrong) {
+      // Written first, so the message is read out together with the field.
+      flushSync(() => setFieldErrors(errors));
+      document.getElementById(firstWrong)?.focus();
+      return;
+    }
+    setFieldErrors({});
     setFinalConfirmed(false);
     requestIdRef.current = crypto.randomUUID();
     setShowFinalModal(true);
@@ -527,9 +547,16 @@ export function BookingFlow({
     setShowFinalModal(false);
     setFinalConfirmed(false);
     submittingRef.current = false;
-    setClientName("");
-    setPhone("");
-    setEmail("");
+    if (!demo) {
+      // For the next booking here; the form is filled with it from now on.
+      const details = {
+        clientName: clientName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+      };
+      saveClientDetails(details);
+      setRemembered(details);
+    }
     setNote("");
     goToStep("success", "forward");
   };
@@ -694,7 +721,23 @@ export function BookingFlow({
             note={note}
             website={website}
             error={formError}
+            fieldErrors={fieldErrors}
+            onForget={
+              remembered
+                ? () => {
+                    forgetClientDetails();
+                    setRemembered(null);
+                    setClientName("");
+                    setPhone("");
+                    setEmail("");
+                    setFieldErrors({});
+                  }
+                : undefined
+            }
             onChange={(field, value) => {
+              if (field in fieldErrors) {
+                setFieldErrors((current) => ({ ...current, [field]: undefined }));
+              }
               if (field === "clientName") setClientName(value);
               if (field === "phone") setPhone(value);
               if (field === "email") setEmail(value);
@@ -722,6 +765,7 @@ export function BookingFlow({
                     setPhone(DEMO_EXAMPLE.phone);
                     setEmail(DEMO_EXAMPLE.email);
                     setFormError("");
+                    setFieldErrors({});
                   }
                 : undefined
             }
@@ -783,10 +827,7 @@ export function BookingFlow({
           submitting={submitting}
           confirmed={finalConfirmed}
           onConfirm={() => void submitAppointment()}
-          onCancel={() => {
-            if (submittingRef.current || finalConfirmed) return;
-            setShowFinalModal(false);
-          }}
+          onCancel={closeFinalModal}
         />
       ) : null}
     </>
