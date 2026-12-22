@@ -8,6 +8,7 @@ import {
   type PromoDeal,
   type Service,
   FIRST_AVAILABLE_ID,
+  addCalendarDays,
   bookingHorizonDays,
   combinedDuration,
   combinedServiceName,
@@ -302,6 +303,40 @@ export function BookingFlow({
     ],
   );
 
+  // On a chosen day with no time left: the first free time after it.
+  const lastVisibleDay = visibleDays[visibleDays.length - 1] ?? "";
+  const nextAvailable = useMemo(
+    () =>
+      step === "days" &&
+      !refreshing &&
+      Boolean(selectedDate) &&
+      availableSlots.length === 0
+        ? findFirstAvailable({
+            fromDate: addCalendarDays(selectedDate, 1),
+            lastDate: lastVisibleDay,
+            service: bookingService,
+            employees,
+            appointments,
+            staffId: selectedStaffId,
+            closedDays,
+            requiredServiceIds: activeSelectedIds,
+          })
+        : null,
+    [
+      activeSelectedIds,
+      appointments,
+      availableSlots.length,
+      bookingService,
+      closedDays,
+      employees,
+      lastVisibleDay,
+      refreshing,
+      selectedDate,
+      selectedStaffId,
+      step,
+    ],
+  );
+
   const hasPromo = Boolean(promoUrl || promoText);
 
   const goToStep = (next: Step, dir: Direction) => {
@@ -367,6 +402,12 @@ export function BookingFlow({
     if (!firstAvailable) return;
     if (firstAvailable.date !== selectedDate) selectDay(firstAvailable.date);
     setSuggestedSlot(firstAvailable.slot);
+  };
+
+  const goToNextAvailable = () => {
+    if (!nextAvailable) return;
+    selectDay(nextAvailable.date);
+    setSuggestedSlot(nextAvailable.slot);
   };
 
   const selectDay = (dateKey: string) => {
@@ -611,6 +652,8 @@ export function BookingFlow({
           suggestedSlot={suggestedSlot}
           firstAvailableDate={firstAvailable?.date ?? ""}
           onFirstAvailable={goToFirstAvailable}
+          hasNextAvailable={Boolean(nextAvailable)}
+          onNextAvailable={goToNextAvailable}
           onSelectDay={selectDay}
           onSelectSlot={selectSlot}
         />

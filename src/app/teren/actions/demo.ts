@@ -3,18 +3,20 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isOwnerDemo, signOwnerLink } from "@/lib/demo-entry";
-import { getFieldRole } from "@/lib/field-session";
+import { requireOwnerPage } from "@/lib/field-session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { salonOriginFrom } from "@/lib/tenant-host";
 
 /**
- * „Uđi kao šef“: sends whoever is signed in to /teren (the owner, or an
- * agent with the field code) into a demo's admin as its owner, with no
- * password typed on the demo. Only the two demos: a client's salon is never
- * opened this way. Anyone not signed in lands on the field login.
+ * „Uđi kao šef“: sends the owner, signed in to /teren with the owner's
+ * password, into a demo's admin as its owner, with no password typed on the
+ * demo. An agent's field code does not open it. Only the two demos: a
+ * client's salon is never opened this way. Anyone else lands on the field
+ * login.
  */
 export const openDemoAsOwner = async (workspaceId: string) => {
-  if (!(await getFieldRole()) || !isOwnerDemo(workspaceId)) redirect("/teren");
+  await requireOwnerPage();
+  if (!isOwnerDemo(workspaceId)) redirect("/teren");
 
   const { data, error } = await createAdminClient()
     .from("workspace_hosts")

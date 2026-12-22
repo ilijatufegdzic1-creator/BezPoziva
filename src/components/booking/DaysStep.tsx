@@ -34,6 +34,9 @@ type DaysStepProps = {
   /** The first day with a free time; empty when there is none. */
   firstAvailableDate: string;
   onFirstAvailable: () => void;
+  /** The chosen day is full and a later one has a free time. */
+  hasNextAvailable?: boolean;
+  onNextAvailable?: () => void;
   onSelectDay: (dateKey: string) => void;
   onSelectSlot: (slot: string) => void;
 };
@@ -58,6 +61,8 @@ export function DaysStep({
   suggestedSlot,
   firstAvailableDate,
   onFirstAvailable,
+  hasNextAvailable = false,
+  onNextAvailable,
   onSelectDay,
   onSelectSlot,
 }: DaysStepProps) {
@@ -74,10 +79,8 @@ export function DaysStep({
     });
   }, [selectedDate]);
 
-  // Offered until the visitor stands on that day with its time marked.
-  const offerFirst =
-    Boolean(firstAvailableDate) &&
-    !(selectedDate === firstAvailableDate && suggestedSlot);
+  // Always at hand while any time is free: one tap to the earliest one.
+  const offerFirst = Boolean(firstAvailableDate);
 
   return (
     <>
@@ -179,15 +182,20 @@ export function DaysStep({
               <p>
                 Trenutno nema slobodnih termina za ovaj dan i izabrane usluge.
               </p>
-              {offerFirst ? (
+              {/* The way on from a full day: the first free time after it. */}
+              {hasNextAvailable ? (
                 <button
                   type="button"
-                  onClick={onFirstAvailable}
+                  onClick={onNextAvailable}
                   className="mt-3 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
                 >
-                  Prvi slobodan termin ›
+                  Prvi naredni slobodan termin ›
                 </button>
-              ) : null}
+              ) : (
+                <p className="mt-2 text-muted">
+                  Ni posle ovog dana nema slobodnih termina.
+                </p>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

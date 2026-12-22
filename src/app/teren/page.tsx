@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { listFieldWorkers } from "@/app/teren/actions/visits";
 import { FieldLogin } from "@/components/site/FieldLogin";
-import { DemoOwnerLinks } from "@/components/teren/DemoOwnerLinks";
 import { Overview } from "@/components/teren/Overview";
 import { getBusinessOverview } from "@/lib/business-data";
 import { getFieldRole } from "@/lib/field-session";
@@ -30,13 +29,6 @@ export default async function TerenPage() {
           </Link>
         ))}
       </div>
-
-      <h2 className="mt-10 font-display text-xl font-bold">Demo saloni</h2>
-      <p className="mt-1 mb-3 text-sm text-muted">
-        Ulazite kao šef, bez lozinke. Izmene idu pravo na demo koji posetioci
-        vide.
-      </p>
-      <DemoOwnerLinks />
     </main>
   );
 }
