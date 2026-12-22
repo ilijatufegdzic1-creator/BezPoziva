@@ -93,7 +93,7 @@ export function DaysStep({
       </p>
 
       <div className="w-full min-w-0 shrink-0">
-        <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
+        <div className="-mx-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto pr-7 pb-1 pl-1 scroll-strip">
           {visibleDays.map((dateKey) => {
             const label = formatDayLabel(dateKey);
             const working =
@@ -164,7 +164,7 @@ export function DaysStep({
       {selectedDate ? (
         <div
           key={selectedDate}
-          className={`animate-view-in min-h-0 flex-1 overflow-y-auto ${
+          className={`animate-view-in scroll-quiet min-h-0 flex-1 overflow-y-auto ${
             showFirst ? "mt-3" : "mt-5"
           }`}
         >

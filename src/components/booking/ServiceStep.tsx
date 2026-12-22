@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   type PromoDeal,
   type Service,
@@ -10,7 +9,7 @@ import {
   selectedUslugaLabel,
 } from "@/lib/booking";
 import type { LoyaltySettings } from "@/lib/loyalty";
-import { LoyaltyCard } from "@/components/LoyaltyCard";
+import { LoyaltyRow, PromoRow } from "@/components/booking/OfferRows";
 import { SalonContactInfo } from "@/components/SalonContactInfo";
 import { ServicePrice } from "@/components/ServicePrice";
 
@@ -69,39 +68,17 @@ export function ServiceStep({
 }: ServiceStepProps) {
   return (
     <>
-      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto pb-3">
-        {loyalty ? (
-          <LoyaltyCard
-            settings={loyalty}
-            className="rounded-3xl border border-accent-muted/30 bg-surface p-5"
-          />
-        ) : null}
-        {hasPromo ? (
-          <section className="overflow-hidden rounded-3xl border border-accent-muted/30 bg-surface">
-            {promoUrl ? (
-              <Image
-                src={promoUrl}
-                alt="Promocija"
-                width={768}
-                height={768}
-                sizes="(max-width: 32rem) 100vw, 32rem"
-                unoptimized={
-                  promoUrl.startsWith("data:") || /\.svg(?:$|\?)/i.test(promoUrl)
-                }
-                className="mx-auto block h-auto w-auto max-h-[min(52dvh,24rem)] max-w-full object-contain"
-              />
-            ) : null}
-            {promoText ? (
-              <p className="whitespace-pre-wrap p-5 text-sm leading-relaxed text-foreground">
-                {promoText}
-              </p>
-            ) : null}
-          </section>
+      <div className="scroll-quiet min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto pb-3">
+        {loyalty || hasPromo ? (
+          <div className="grid gap-2">
+            {loyalty ? <LoyaltyRow settings={loyalty} /> : null}
+            {hasPromo ? <PromoRow imageUrl={promoUrl} text={promoText} /> : null}
+          </div>
         ) : null}
 
         <section>
           {showCategoryChips ? (
-            <div className="-mx-1 mb-4 flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1 pb-3 touch-pan-x [scrollbar-width:thin]">
+            <div className="-mx-1 mb-4 flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain pr-7 pb-1 pl-1 touch-pan-x scroll-strip">
               {categoryKeys.map((key) => {
                 const selected = key === activeCategory;
                 // A dot on a type that holds a chosen service, so a choice
@@ -260,7 +237,9 @@ export function ServiceStep({
         {allowMultiService ? (
           <div className="mb-1.5 flex items-center justify-between gap-3">
             <p className="text-xs text-muted">
-              {selectedUslugaLabel(activeSelectedIds.length)}
+              {activeSelectedIds.length === 0
+                ? "Možete izabrati više usluga"
+                : selectedUslugaLabel(activeSelectedIds.length)}
             </p>
             {activeSelectedIds.length > 0 ? (
               // Keyed by the total, so a changed sum pops in.

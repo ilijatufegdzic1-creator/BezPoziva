@@ -200,6 +200,29 @@ h3,
   animation: offer-strike-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---- Scroll areas on the salon's pages ----
+   The browser's own bars (grey, with arrows on Windows) do not belong to a
+   salon's colours. */
+
+/* A strip that scrolls sideways (days, service types, photos): no bar, and
+   the far edge fades out, which says there is more. Give the strip about
+   1.75rem of padding at its end, so the last item comes clear of the fade. */
+@utility scroll-strip {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A list that scrolls down: a thin bar in the salon's colour, no track. */
+@utility scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent-muted) 55%, transparent)
+    transparent;
+}
+
 /* The marketing site's own rules (site-*) live in app/site/site.css. */
 
 /* ---- Salon pages and admin: small motion ----

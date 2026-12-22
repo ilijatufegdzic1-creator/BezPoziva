@@ -82,7 +82,7 @@ export function StaffSelect({
             id={listId}
             role="listbox"
             aria-labelledby={labelId}
-            className="max-h-60 overflow-y-auto rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
+            className="scroll-quiet max-h-60 overflow-y-auto rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
           >
             {options.map((item) => {
               const isSelected = item.id === selected?.id;

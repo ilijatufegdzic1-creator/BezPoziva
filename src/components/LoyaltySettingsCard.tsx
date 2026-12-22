@@ -393,7 +393,7 @@ export function LoyaltySettingsCard({
 
             <div>
               <p className="mb-2 text-xs text-muted">
-                Ovako klijent vidi program pri zakazivanju
+                Ovo klijent vidi kad pri zakazivanju otvori program
               </p>
               <LoyaltyCard
                 settings={next}

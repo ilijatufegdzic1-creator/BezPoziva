@@ -13,6 +13,8 @@ type DetailsFormProps = {
   onSubmit: () => void;
   /** Demo only: fills the fields with an example nobody has to make up. */
   onFillExample?: () => void;
+  /** What is being booked, so it is in sight while the fields are filled. */
+  summary?: { title: string; detail: string };
 };
 
 export function DetailsForm({
@@ -25,9 +27,16 @@ export function DetailsForm({
   onChange,
   onSubmit,
   onFillExample,
+  summary,
 }: DetailsFormProps) {
   return (
     <div className="flex h-full flex-col">
+      {summary ? (
+        <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface px-3 py-2.5 text-sm">
+          <p className="font-medium [overflow-wrap:anywhere]">{summary.title}</p>
+          <p className="mt-0.5 text-muted">{summary.detail}</p>
+        </div>
+      ) : null}
       {onFillExample ? (
         <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface p-3 text-sm">
           <p className="text-muted">
@@ -83,7 +92,7 @@ export function DetailsForm({
             className="rounded-xl border border-accent-muted/30 bg-background p-3"
           />
           <p className="px-1 text-xs text-muted">
-            Na email Vam stiže link preko kog možete da pomerite/otkažete termin.
+            Na email Vam stiže link preko kog možete da pomerite ili otkažete termin.
           </p>
         </div>
         <textarea
@@ -93,7 +102,7 @@ export function DetailsForm({
           value={note}
           maxLength={BOOKING_FIELD_LIMITS.note}
           onChange={(event) => onChange("note", event.target.value)}
-          className="min-h-24 rounded-xl border border-accent-muted/30 bg-background p-3"
+          className="min-h-24 resize-none rounded-xl border border-accent-muted/30 bg-background p-3"
         />
         <input
           type="text"

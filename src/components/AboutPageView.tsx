@@ -30,7 +30,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
 
         {hasGallery ? (
           <section className="mb-8 lg:mb-12">
-            <div className="-mx-6 flex gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:thin] lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
+            <div className="-mx-6 flex gap-3 overflow-x-auto px-6 pb-2 max-lg:scroll-strip lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
               {data.images.map((image) => {
                 const unoptimized =
                   image.url.startsWith("data:") ||

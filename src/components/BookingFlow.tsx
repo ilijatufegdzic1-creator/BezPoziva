@@ -12,6 +12,7 @@ import {
   bookingHorizonDays,
   combinedDuration,
   combinedServiceName,
+  displayPrice,
   employeesOfferingAll,
   findFirstAvailable,
   formatDayLabel,
@@ -681,7 +682,7 @@ export function BookingFlow({
         direction={direction}
         salonName={salonName}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
           <DetailsForm
             clientName={clientName}
             phone={phone}
@@ -697,6 +698,19 @@ export function BookingFlow({
               if (field === "website") setWebsite(value);
             }}
             onSubmit={openFinalModal}
+            summary={{
+              title: selectedName,
+              detail: [
+                selectedDateLabel,
+                confirmedSlot,
+                showStaffPicker ? selectedStaffLabel : "",
+                selectedTotals.current
+                  ? displayPrice(selectedTotals.current)
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }}
             onFillExample={
               demo
                 ? () => {

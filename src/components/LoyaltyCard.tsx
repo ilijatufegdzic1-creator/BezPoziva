@@ -5,7 +5,7 @@ import {
   stampsWord,
 } from "@/lib/loyalty";
 
-function GiftIcon() {
+export function GiftIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -23,9 +23,10 @@ function GiftIcon() {
 }
 
 /**
- * The program as clients see it while booking, and as the preview in the
- * admin. The salon's title and text appear only when it wrote them; the
- * stamps, the reward and the phone note are always there.
+ * The program in full: what a client opens from its row while booking (see
+ * booking/OfferRows), and the preview in the admin. The salon's title and
+ * text appear only when it wrote them; the stamps, the reward and the phone
+ * note are always there.
  */
 export function LoyaltyCard({
   settings,
