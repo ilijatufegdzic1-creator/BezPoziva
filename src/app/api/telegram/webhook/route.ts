@@ -48,11 +48,12 @@ const connectChat = async (code: string, chatId: string) => {
   if (!account) return "Link nije važeći. Zatražite novi od BezPoziva.";
 
   const workspaceId = account.workspace_id as string;
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from("site_settings")
     .select("salon_name")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (settingsError) throw new Error(settingsError.message);
   const salon = (settings?.salon_name as string | undefined)?.trim() || "salon";
 
   const chats = (account.telegram_chat_ids as string[] | null) ?? [];

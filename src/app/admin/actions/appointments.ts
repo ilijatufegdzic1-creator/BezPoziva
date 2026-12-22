@@ -41,6 +41,7 @@ import {
   openingCalendarRange,
 } from "@/lib/calendar-range";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { reportError } from "@/lib/report-error";
 import {
   busyExcept,
   candidateIdsFor,
@@ -157,7 +158,8 @@ export const getAdminNavPendingCount = async () => {
   try {
     const { workspaceId } = await adminScope();
     return await getPendingCount(workspaceId);
-  } catch {
+  } catch (error) {
+    reportError("[admin nav] waiting count", error);
     return 0;
   }
 };

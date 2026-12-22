@@ -45,6 +45,7 @@ import {
 } from "@/lib/booking-rules";
 import { countNoShows, readBookingRules } from "@/lib/booking-rules-data";
 import { writeClientNote } from "@/lib/client-notes";
+import { refused } from "@/lib/refused";
 import { reportError } from "@/lib/report-error";
 
 export type ClientSummary = {
@@ -442,7 +443,7 @@ export const allowClientBooking = async (phone: string) => {
     },
     { onConflict: "workspace_id,phone_key" },
   );
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[clients] allowClientBooking", error);
   return { ok: true as const };
 };
 
@@ -576,7 +577,7 @@ export const saveLoyaltySettings = async (input: {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[clients] saveLoyaltySettings", error);
   return {
     ok: true as const,
     settings: await readLoyaltySettings(supabase, workspaceId),
@@ -591,7 +592,7 @@ export const redeemLoyaltyReward = async (phone: string) => {
     p_workspace_id: workspaceId,
     p_phone_key: phoneKey,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[clients] redeemLoyaltyReward", error);
   if (data !== true) {
     return { ok: false as const, error: "Klijent još nema dovoljno pečata." };
   }
@@ -642,7 +643,7 @@ export const updateBookingRules = async (input: Partial<BookingRules>) => {
     .eq("workspace_id", workspaceId)
     .select(BOOKING_RULES_COLUMNS)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[clients] updateBookingRules", error);
   if (!data) {
     return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
   }

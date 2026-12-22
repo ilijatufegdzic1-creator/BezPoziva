@@ -26,6 +26,7 @@ import {
   snapPick,
   timeToMinutes,
 } from "@/lib/day-grid";
+import { errorText } from "@/lib/error-text";
 import { staffColorResolver } from "@/lib/staff-colors";
 import { useSalonNow } from "@/lib/use-salon-now";
 import { AdminCalendarPicker, dayTitle } from "@/components/AdminCalendarPicker";
@@ -157,7 +158,7 @@ export function RescheduleModal({
         if (cancelled) return;
         setLoadError({
           date: selectedDate,
-          text: error instanceof Error ? error.message : "Greška pri učitavanju dana.",
+          text: errorText(error, "Greška pri učitavanju dana."),
         });
       });
     return () => {

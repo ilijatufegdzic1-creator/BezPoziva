@@ -135,6 +135,9 @@ export const cancelBlockFor = async (
   if (!isCancelLimitReached(current, cancelsThisMonth)) return null;
   const appearance = await fetchSiteAppearanceByWorkspace(
     appointment.workspaceId,
-  ).catch(() => null);
+  ).catch((error) => {
+    reportError("[booking rules] salon phone", error);
+    return null;
+  });
   return cancelLimitMessage(current, appearance?.contactPhone);
 };

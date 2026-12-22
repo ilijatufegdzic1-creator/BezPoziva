@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { updateStaffPermissions } from "@/app/admin/actions/settings";
 import { PendingLink } from "@/components/PendingLink";
 import { RuleSwitchCard } from "@/components/RuleSwitchCard";
+import { errorText, ShownError } from "@/lib/error-text";
 import {
   type StaffPermissions,
   type TeamCalendar,
@@ -52,14 +53,14 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
     setMessage("");
     void updateStaffPermissions(next)
       .then((result) => {
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) throw new ShownError(result.error);
         saved.current = result.permissions;
       })
       .catch((error: unknown) => {
         if (request !== latest.current) return;
         setPermissions(saved.current);
         setMessage(
-          error instanceof Error ? error.message : "Čuvanje nije uspelo.",
+          errorText(error, "Čuvanje nije uspelo."),
         );
       });
   };

@@ -26,6 +26,7 @@ import {
   freeFrom,
   nextWorkingDay,
 } from "@/lib/employee-load";
+import { ADD_FAILED, refused } from "@/lib/refused";
 import { reportError } from "@/lib/report-error";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { siteAssetUrl } from "@/lib/theme";
@@ -268,7 +269,7 @@ export const renameEmployee = async (employeeId: string, name: string) => {
     .eq("workspace_id", workspaceId)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] renameEmployee", error);
   if (!data) return { ok: false as const, error: "Nepoznat zaposleni." };
   return { ok: true as const, name: trimmed };
 };
@@ -291,12 +292,15 @@ export const createEmployee = async (name: string) => {
     .single();
 
   if (error || !data) {
-    return { ok: false as const, error: error?.message ?? "Neuspelo dodavanje." };
+    return refused("[employees] createEmployee", error, ADD_FAILED);
   }
 
   // A new employee starts with the salon's hours (the salon's pause holds for
   // everyone anyway, so it is not copied).
-  const salonHours = await readSalonHours(workspaceId).catch(() => INITIAL_HOURS);
+  const salonHours = await readSalonHours(workspaceId).catch((readError) => {
+    reportError("[employees] salon hours", readError);
+    return INITIAL_HOURS;
+  });
   const { error: hoursError } = await supabase.from("employee_hours").insert(
     (salonHours.length > 0 ? salonHours : INITIAL_HOURS).map((item) => ({
       employee_id: data.id,
@@ -308,7 +312,7 @@ export const createEmployee = async (name: string) => {
   );
 
   if (hoursError) {
-    return { ok: false as const, error: hoursError.message };
+    return refused("[employees] createEmployee", hoursError, ADD_FAILED);
   }
 
   const { data: services, error: servicesError } = await supabase
@@ -317,7 +321,7 @@ export const createEmployee = async (name: string) => {
     .eq("workspace_id", workspaceId);
 
   if (servicesError) {
-    return { ok: false as const, error: servicesError.message };
+    return refused("[employees] createEmployee", servicesError, ADD_FAILED);
   }
 
   if ((services ?? []).length > 0) {
@@ -327,7 +331,7 @@ export const createEmployee = async (name: string) => {
         service_id: item.id,
       })),
     );
-    if (linkError) return { ok: false as const, error: linkError.message };
+    if (linkError) return refused("[employees] createEmployee", linkError, ADD_FAILED);
   }
 
   return { ok: true as const, id: data.id as string };
@@ -349,7 +353,7 @@ export const createEmployeeAccess = async (id: string) => {
     .eq("workspace_id", workspaceId)
     .is("archived_at", null)
     .maybeSingle();
-  if (employeeError) return { ok: false as const, error: employeeError.message };
+  if (employeeError) return refused("[employees] createEmployeeAccess", employeeError);
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   const row = { token: createManageToken(), last_seen_at: null };
@@ -362,7 +366,7 @@ export const createEmployeeAccess = async (id: string) => {
     },
     { onConflict: "employee_id" },
   );
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] createEmployeeAccess", error);
   const access = await accessView(row);
   if (!access) return { ok: false as const, error: "Link nije napravljen." };
   return { ok: true as const, access };
@@ -378,7 +382,7 @@ export const revokeEmployeeAccess = async (id: string) => {
     .delete()
     .eq("employee_id", remapEmployee(id))
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] revokeEmployeeAccess", error);
   return { ok: true as const };
 };
 
@@ -392,7 +396,7 @@ export const archiveEmployee = async (id: string) => {
     p_workspace_id: workspaceId,
     p_employee_id: remapEmployee(id),
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] archiveEmployee", error);
   if (outcome === "last") {
     return { ok: false as const, error: "Mora ostati bar jedan zaposleni." };
   }
@@ -412,7 +416,7 @@ export const restoreEmployee = async (id: string) => {
     .eq("workspace_id", workspaceId)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] restoreEmployee", error);
   if (!data) return { ok: false as const, error: "Nepoznat zaposleni." };
   return { ok: true as const };
 };
@@ -507,7 +511,7 @@ export const setEmployeeService = async (
     await adminWriteScope();
   const nextEmployeeId = remapEmployee(employeeId);
   const nextServiceId = remapService(serviceId);
-  const [{ data: employee }, { data: service }] = await Promise.all([
+  const [employee, service] = await Promise.all([
     supabase
       .from("employees")
       .select("id")
@@ -521,7 +525,9 @@ export const setEmployeeService = async (
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
   ]);
-  if (!employee || !service) {
+  const readError = employee.error ?? service.error;
+  if (readError) return refused("[employees] setEmployeeService", readError);
+  if (!employee.data || !service.data) {
     return { ok: false as const, error: "Nepoznat zaposleni ili usluga." };
   }
 
@@ -529,7 +535,7 @@ export const setEmployeeService = async (
     const { error } = await supabase
       .from("employee_services")
       .upsert({ employee_id: nextEmployeeId, service_id: nextServiceId });
-    if (error) return { ok: false as const, error: error.message };
+    if (error) return refused("[employees] setEmployeeService", error);
     return { ok: true as const };
   }
 
@@ -539,7 +545,7 @@ export const setEmployeeService = async (
     .eq("employee_id", nextEmployeeId)
     .eq("service_id", nextServiceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[employees] setEmployeeService", error);
   return { ok: true as const };
 };
 

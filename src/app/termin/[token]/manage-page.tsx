@@ -11,6 +11,7 @@ import {
 } from "@/app/termin/actions";
 // The type comes straight from its module: re-exported from the actions file
 // it is taken for a server action and every action there fails to load.
+import { errorText } from "@/lib/error-text";
 import type { ManagedAppointmentView } from "@/lib/managed-appointment";
 import { formatEventWhen } from "@/lib/salon-events";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
@@ -151,9 +152,7 @@ export function ManageAppointmentPage({
         setSlots([]);
         setSlotsForDate(selectedDate);
         setMessage(
-          loadError instanceof Error
-            ? loadError.message
-            : "Greška pri učitavanju termina.",
+          errorText(loadError, "Greška pri učitavanju termina."),
         );
       });
     return () => {

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import {
   type AboutEmployee,
@@ -6,6 +7,7 @@ import {
 } from "@/lib/about-page";
 import { hoursFromRows } from "@/lib/booking";
 import { cachedForWorkspace } from "@/lib/public-cache";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublicWorkspaceId } from "@/lib/workspace";
 import { siteAssetUrl } from "@/lib/theme";
@@ -128,7 +130,8 @@ export const fetchAboutPageFresh = async (
 ): Promise<AboutPageData> => {
   try {
     return await loadAboutPage(workspaceId);
-  } catch {
+  } catch (error) {
+    reportError("[about page] read", error);
     return emptyAbout();
   }
 };
@@ -139,7 +142,8 @@ export const fetchAboutPageByWorkspace = cache(
       return await cachedForWorkspace("about-page", workspaceId, () =>
         loadAboutPage(workspaceId),
       );
-    } catch {
+    } catch (error) {
+      reportError("[about page] read", error);
       return emptyAbout();
     }
   },
@@ -147,8 +151,10 @@ export const fetchAboutPageByWorkspace = cache(
 
 export const fetchPublicAboutPage = cache(async (): Promise<AboutPageData> => {
   try {
-    return fetchAboutPageByWorkspace(await getPublicWorkspaceId());
-  } catch {
+    return await fetchAboutPageByWorkspace(await getPublicWorkspaceId());
+  } catch (error) {
+    unstable_rethrow(error);
+    reportError("[about page] salon", error);
     return emptyAbout();
   }
 });

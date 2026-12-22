@@ -13,6 +13,7 @@ import {
   type FieldRole,
 } from "@/lib/field-session";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
+import { ADD_FAILED, refused } from "@/lib/refused";
 import { reportError } from "@/lib/report-error";
 import { safeEqual } from "@/lib/signed-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -287,6 +288,6 @@ export const addFieldVisit = async (input: {
     purchased,
     plan,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[visits] addFieldVisit", error, ADD_FAILED);
   return { ok: true as const };
 };

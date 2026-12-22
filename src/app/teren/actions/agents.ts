@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { todayInSalon } from "@/lib/booking";
 import { isDateKey } from "@/lib/business";
 import { requireFieldRole } from "@/lib/field-session";
+import { ADD_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isWorkspaceId } from "@/lib/tenant-host";
 
@@ -29,17 +30,18 @@ export const addAgent = async (name: string) => {
   if (!supabase) return fail(SESSION_EXPIRED);
   const trimmed = name.trim().slice(0, 60);
   if (!trimmed) return fail("Unesite ime agenta.");
-  const { data: last } = await supabase
+  const { data: last, error: lastError } = await supabase
     .from("field_workers")
     .select("sort_order")
     .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (lastError) return refused("[agents] addAgent", lastError, ADD_FAILED);
   const { error } = await supabase.from("field_workers").insert({
     name: trimmed,
     sort_order: Number(last?.sort_order ?? 0) + 1,
   });
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] addAgent", error, ADD_FAILED);
   return done();
 };
 
@@ -51,7 +53,7 @@ export const setAgentActive = async (agentId: string, active: boolean) => {
     .from("field_workers")
     .update({ active })
     .eq("id", agentId);
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] setAgentActive", error);
   return done();
 };
 
@@ -83,7 +85,7 @@ export const addCommission = async (input: {
     earned_on: input.earnedOn,
     note: input.note.trim().slice(0, 300),
   });
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] addCommission", error, ADD_FAILED);
   return done();
 };
 
@@ -94,7 +96,7 @@ export const setCommissionPaid = async (commissionId: string, paid: boolean) => 
     .from("agent_commissions")
     .update({ paid_on: paid ? todayInSalon() : null })
     .eq("id", commissionId);
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] setCommissionPaid", error);
   return done();
 };
 
@@ -107,7 +109,7 @@ export const payAgentInFull = async (agentId: string) => {
     .update({ paid_on: todayInSalon() })
     .eq("agent_id", agentId)
     .is("paid_on", null);
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] payAgentInFull", error);
   return done();
 };
 
@@ -118,6 +120,6 @@ export const deleteCommission = async (commissionId: string) => {
     .from("agent_commissions")
     .delete()
     .eq("id", commissionId);
-  if (error) return fail(error.message);
+  if (error) return refused("[agents] deleteCommission", error, REMOVE_FAILED);
   return done();
 };

@@ -8,6 +8,7 @@ import {
   type ReviewDelayHours,
   type ReviewSettings,
 } from "@/lib/booking-rules";
+import { errorText, ShownError } from "@/lib/error-text";
 
 /** Whether clients are asked to rate their visit, and how long after it. */
 export function ReviewsSection({
@@ -29,14 +30,14 @@ export function ReviewsSection({
     setMessage("");
     void updateReviewSettings(patch)
       .then((result) => {
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) throw new ShownError(result.error);
         saved.current = { ...saved.current, ...patch };
       })
       .catch((error: unknown) => {
         if (request !== latest.current) return;
         setSettings(saved.current);
         setMessage(
-          error instanceof Error ? error.message : "Čuvanje nije uspelo.",
+          errorText(error, "Čuvanje nije uspelo."),
         );
       });
   };

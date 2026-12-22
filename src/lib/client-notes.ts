@@ -2,6 +2,7 @@ import "server-only";
 
 import { MAX_CLIENT_NOTE } from "@/app/admin/klijenti/client-text";
 import { clientPhoneKey } from "@/lib/booking-rules";
+import { refused } from "@/lib/refused";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_CLIENT_KEY_LENGTH = 60;
@@ -44,6 +45,6 @@ export const writeClientNote = async (
         .update({ note: "", updated_at: new Date().toISOString() })
         .eq("workspace_id", workspaceId)
         .eq("phone_key", phoneKey);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[client-notes] writeClientNote", error);
   return { ok: true as const, note: text };
 };

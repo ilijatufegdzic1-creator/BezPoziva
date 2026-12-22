@@ -13,6 +13,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { StatsBreakdownCard } from "@/components/StatsBreakdownCard";
 import { StatsComparisonCard } from "@/components/StatsComparisonCard";
+import { errorText } from "@/lib/error-text";
 import { onIdle } from "@/lib/idle";
 import { StatsDayPickerDialog } from "@/components/StatsDayPickerDialog";
 import {
@@ -80,7 +81,7 @@ const dayRequest = (day: string, staffId: string | null): StatsRequest => ({
 const hasPreviousPeriod = (key: string) => !key.startsWith("r:all:");
 
 const fetchMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Greška pri učitavanju.";
+  errorText(error, "Greška pri učitavanju.");
 
 /** Answers kept by key, so a period seen once shows at once the next time. */
 function useKeyedLoader<Value>(

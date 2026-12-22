@@ -3,6 +3,7 @@
 import { normalizeDateKey, todayInSalon } from "@/lib/booking";
 import { adminWriteScope } from "@/lib/admin/scope";
 import { readTimeOff } from "@/lib/admin/catalog";
+import { ADD_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 import { timeOffProblem } from "@/lib/time-off";
 
 /** Periods one salon may keep at a time; far more than a real team needs. */
@@ -51,9 +52,9 @@ export const addEmployeeTimeOff = async (
       .select("id", { count: "exact", head: true })
       .eq("workspace_id", workspaceId),
   ]);
-  if (employee.error) return { ok: false as const, error: employee.error.message };
+  if (employee.error) return refused("[time-off] addEmployeeTimeOff", employee.error, ADD_FAILED);
   if (!employee.data) return { ok: false as const, error: "Nepoznat zaposleni." };
-  if (overlap.error) return { ok: false as const, error: overlap.error.message };
+  if (overlap.error) return refused("[time-off] addEmployeeTimeOff", overlap.error, ADD_FAILED);
   if ((overlap.data ?? []).length > 0) {
     return {
       ok: false as const,
@@ -73,7 +74,7 @@ export const addEmployeeTimeOff = async (
     start_date: startKey,
     end_date: endKey,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[time-off] addEmployeeTimeOff", error, ADD_FAILED);
   return {
     ok: true as const,
     timeOff: await readTimeOff(workspaceId, onlyEmployee ? id : undefined),
@@ -91,7 +92,7 @@ export const deleteEmployeeTimeOff = async (
     .delete()
     .eq("id", timeOffId)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[time-off] deleteEmployeeTimeOff", error, REMOVE_FAILED);
   return {
     ok: true as const,
     timeOff: await readTimeOff(

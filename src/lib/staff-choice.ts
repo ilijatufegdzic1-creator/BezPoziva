@@ -13,6 +13,8 @@ import {
   staffWriteError,
   staffConflict,
 } from "@/lib/confirm-appointment";
+import { refused } from "@/lib/refused";
+import { reportError } from "@/lib/report-error";
 import { loadSchedulingCatalog } from "@/lib/scheduling";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -30,7 +32,10 @@ export const salonOrigin = async (supabase: AdminClient, workspaceId: string) =>
     .from("workspace_hosts")
     .select("host, is_primary")
     .eq("workspace_id", workspaceId);
-  if (error) return "";
+  if (error) {
+    reportError("[salon origin]", error);
+    return "";
+  }
   const rows = data ?? [];
   const host = String(
     (rows.find((row) => row.is_primary === true) ?? rows[0])?.host ?? "",
@@ -168,7 +173,7 @@ export const assignAppointmentStaff = async (
     .eq("id", appointmentId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (loadError) return { ok: false as const, error: loadError.message };
+  if (loadError) return refused("[staff-choice] assignAppointmentStaff", loadError, "Dodela nije uspela. Pokušajte ponovo.");
   if (!row) return { ok: false as const, error: "Termin nije pronađen." };
   if (row.staff_id) {
     return { ok: false as const, error: STAFF_ALREADY_CHOSEN_ERROR };
@@ -183,7 +188,7 @@ export const assignAppointmentStaff = async (
     .eq("id", nextStaffId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (employeeError) return { ok: false as const, error: employeeError.message };
+  if (employeeError) return refused("[staff-choice] assignAppointmentStaff", employeeError, "Dodela nije uspela. Pokušajte ponovo.");
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   try {
@@ -200,10 +205,7 @@ export const assignAppointmentStaff = async (
       };
     }
   } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri proveri usluga.",
-    };
+    return refused("[staff-choice] assignAppointmentStaff", error, "Dodela nije uspela. Pokušajte ponovo.");
   }
 
   const place = {

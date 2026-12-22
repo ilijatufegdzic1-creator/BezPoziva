@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { getAdminRole } from "@/lib/admin-session";
+import { reportError } from "@/lib/report-error";
 import { signValue, verifyValue } from "@/lib/signed-cookie";
 import { cachedForWorkspace } from "@/lib/public-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -55,12 +56,14 @@ export const setWorkspaceCookie = async (workspaceId: string) => {
 
 const sandboxExists = async (workspaceId: string) => {
   const supabase = createAdminClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("demo_workspaces")
     .select("id")
     .eq("id", workspaceId)
     .eq("kind", "sandbox")
     .maybeSingle();
+  // Not the same as a copy that is gone: the guest would lose their edits.
+  if (error) throw new Error(error.message);
   return Boolean(data?.id);
 };
 
@@ -68,10 +71,10 @@ const sandboxExists = async (workspaceId: string) => {
 export const copyClonedAssets = async (destId: string, srcId: string) => {
   const supabase = createAdminClient();
   const [
-    { data: src },
-    { data: dest },
-    { data: srcAbout },
-    { data: destAbout },
+    { data: src, error: srcError },
+    { data: dest, error: destError },
+    { data: srcAbout, error: srcAboutError },
+    { data: destAbout, error: destAboutError },
   ] = await Promise.all([
     supabase
       .from("site_settings")
@@ -95,9 +98,15 @@ export const copyClonedAssets = async (destId: string, srcId: string) => {
       .order("sort_order"),
   ]);
 
+  const readError = srcError ?? destError ?? srcAboutError ?? destAboutError;
+  if (readError) throw new Error(readError.message);
+
   const copy = async (fromPath: string | null, toPath: string | null) => {
     if (!fromPath || !toPath || fromPath === toPath) return;
-    await supabase.storage.from(SITE_ASSETS_BUCKET).copy(fromPath, toPath);
+    const { error } = await supabase.storage
+      .from(SITE_ASSETS_BUCKET)
+      .copy(fromPath, toPath);
+    if (error) reportError("[workspace] copy image", error);
   };
 
   await copy(src?.hero_path ?? null, dest?.hero_path ?? null);
@@ -126,7 +135,10 @@ export const copyClonedAssets = async (destId: string, srcId: string) => {
  */
 const copyStaffPhotos = async (destId: string, srcId: string) => {
   const supabase = createAdminClient();
-  const [{ data: srcStaff }, { data: destStaff }] = await Promise.all([
+  const [
+    { data: srcStaff, error: srcError },
+    { data: destStaff, error: destError },
+  ] = await Promise.all([
     supabase
       .from("employees")
       .select("name, photo_path")
@@ -136,6 +148,8 @@ const copyStaffPhotos = async (destId: string, srcId: string) => {
       .select("id, name, photo_path")
       .eq("workspace_id", destId),
   ]);
+  const readError = srcError ?? destError;
+  if (readError) throw new Error(readError.message);
   const photoByName = new Map<string, string | null>();
   for (const row of srcStaff ?? []) {
     const name = String(row.name ?? "");
@@ -153,7 +167,10 @@ const copyStaffPhotos = async (destId: string, srcId: string) => {
       const { error } = await supabase.storage
         .from(SITE_ASSETS_BUCKET)
         .copy(from, to);
-      if (error) return;
+      if (error) {
+        reportError("[workspace] copy photo", error);
+        return;
+      }
       await supabase
         .from("employees")
         .update({ photo_path: to })
@@ -165,13 +182,15 @@ const copyStaffPhotos = async (destId: string, srcId: string) => {
 
 const deleteSandboxAssets = async (workspaceId: string) => {
   const supabase = createAdminClient();
-  const { data: files } = await supabase.storage
+  const { data: files, error } = await supabase.storage
     .from(SITE_ASSETS_BUCKET)
     .list(workspaceId);
+  if (error) throw new Error(error.message);
   if (files && files.length > 0) {
-    await supabase.storage
+    const { error: removeError } = await supabase.storage
       .from(SITE_ASSETS_BUCKET)
       .remove(files.map((file) => `${workspaceId}/${file.name}`));
+    if (removeError) throw new Error(removeError.message);
   }
 };
 
@@ -179,8 +198,9 @@ const deleteSandbox = async (workspaceId: string | null) => {
   if (!workspaceId || !isWorkspaceId(workspaceId)) return;
   try {
     await deleteSandboxAssets(workspaceId);
-  } catch {
-    // Row delete still proceeds if storage is empty.
+  } catch (error) {
+    reportError("[workspace] delete images", error);
+    // The rows are deleted all the same.
   }
   const { error } = await createAdminClient().rpc("delete_sandbox_workspace", {
     p_id: workspaceId,

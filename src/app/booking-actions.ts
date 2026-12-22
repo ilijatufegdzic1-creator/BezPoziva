@@ -249,12 +249,18 @@ export const getBookingSnapshot = async ({
       }),
       fetchPublicSiteAppearance(),
       // Same cached row the appearance comes from, so loyalty costs no query.
-      fetchPublicSiteRows(workspaceId).catch(() => null),
+      fetchPublicSiteRows(workspaceId).catch((error) => {
+        reportError("[booking] site rows", error);
+        return null;
+      }),
       // With availability the closed days are read anyway; the landing view
       // asks only about today, for its line under the salon's name.
       withAvailability
         ? null
-        : isClosedOn(workspaceId, today).catch(() => false),
+        : isClosedOn(workspaceId, today).catch((error) => {
+            reportError("[booking] closed today", error);
+            return false;
+          }),
       fetchSalonOptions(workspaceId),
     ]);
 
@@ -513,12 +519,13 @@ export const createAppointment = async (input: {
   }
 
   // A salon with „Uvek potvrdi“ on had it confirmed by the database.
-  const { data: saved } = await admin
+  const { data: saved, error: savedError } = await admin
     .from("appointments")
     .select("status")
     .eq("id", appointmentId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (savedError) reportError("[createAppointment] read back", savedError);
   const confirmed = saved?.status === "confirmed";
   const origin = await getAppOrigin();
   const about = { workspaceId, appointmentId, origin };
@@ -535,7 +542,8 @@ export const createAppointment = async (input: {
         : [
             // With buttons to confirm it, or to pick the employee.
             deliverMessage(admin, { kind: "telegram_booking", data: {}, ...about }),
-            ...(confirmed
+            // Dropped by itself if it turns out to be waiting after all.
+            ...(confirmed || savedError
               ? [deliverMessage(admin, { kind: "email_confirmed", data: {}, ...about })]
               : []),
           ]),

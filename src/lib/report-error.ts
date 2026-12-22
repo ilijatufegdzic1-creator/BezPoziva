@@ -89,9 +89,10 @@ export const sendErrorAlert = async (
 /**
  * For a failure the code goes on from: writes it to the log, and tells us
  * after the response, so nobody waits for it. `scope` says where it happened,
- * as in "[cron] reminders".
+ * as in "[cron] reminders". What is no failure of ours is left out.
  */
 export const reportError = (scope: string, error: unknown) => {
+  if (isExpectedError(error)) return;
   console.error(scope, error);
   if (process.env.VERCEL_ENV !== "production") return;
   const send = () => sendErrorAlert(scope, error);

@@ -19,6 +19,7 @@ import {
   toDateTime,
   todayInSalon,
 } from "@/lib/booking";
+import { refused } from "@/lib/refused";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import {
   type ClientLoyalty,
@@ -121,7 +122,9 @@ export const getServiceCategories = async (workspaceId: string) => {
 };
 
 export const categoryNameError = (error: { code?: string; message: string }) =>
-  error.code === "23505" ? "Tip sa tim imenom već postoji." : error.message;
+  error.code === "23505"
+    ? "Tip sa tim imenom već postoji."
+    : refused("[services] category", error).error;
 
 export const assertKnownCategory = async (
   supabase: AdminClient,
@@ -137,7 +140,7 @@ export const assertKnownCategory = async (
     .eq("workspace_id", workspaceId)
     .eq("name", category)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[catalog] assertKnownCategory", error);
   if (!data) return { ok: false as const, error: "Izaberite tip iz liste." };
   return { ok: true as const };
 };

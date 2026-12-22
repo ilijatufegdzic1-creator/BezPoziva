@@ -4,6 +4,7 @@ import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
 import { getAdminNavEventsCount } from "@/app/admin/actions/events";
 import { adminScope } from "@/lib/admin/scope";
 import { getEmployees, readClosedDays, readSalonHours } from "@/lib/admin/catalog";
+import { reportError } from "@/lib/report-error";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { EMPTY_ADMIN_NAV_STATUS, type AdminNavStatus } from "@/lib/admin-nav";
 import { isClosedDay, todayInSalon, weekdayInSalon } from "@/lib/booking";
@@ -43,7 +44,8 @@ export const getAdminNavStatus = async (): Promise<AdminNavStatus> => {
           : "Danas zatvoreno",
       hasTeam: employees.length > 1,
     };
-  } catch {
+  } catch (error) {
+    reportError("[admin nav] status", error);
     return EMPTY_ADMIN_NAV_STATUS;
   }
 };

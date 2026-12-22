@@ -13,6 +13,7 @@ import { LoyaltySettingsCard } from "@/components/LoyaltySettingsCard";
 import { PendingLink } from "@/components/PendingLink";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import type { BookingRules } from "@/lib/booking-rules";
+import { errorText } from "@/lib/error-text";
 import type { ClientLoyalty, LoyaltySettings } from "@/lib/loyalty";
 import { clientCardPath } from "./client-path";
 import { RulesSection } from "./rules-section";
@@ -51,7 +52,7 @@ const tabFromParam = (value: string | null): Tab =>
       : "clients";
 
 const loadMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Greška pri učitavanju.";
+  errorText(error, "Greška pri učitavanju.");
 
 const sortButtonClass = (active: boolean) =>
   `rounded-full border px-3 py-1.5 text-[13px] transition ${

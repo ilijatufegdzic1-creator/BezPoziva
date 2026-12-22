@@ -37,6 +37,7 @@ const recordVisit = () => {
   }
 };
 import { type Appointment } from "@/lib/booking";
+import { errorText, ShownError } from "@/lib/error-text";
 import { lockPageScroll, unlockPageScroll } from "@/lib/page-scroll-lock";
 import type { BookingPreselect } from "@/lib/rebook";
 import { useBackStep } from "@/lib/use-back-step";
@@ -78,7 +79,7 @@ export function HomeClient({
       setLoadError("");
     } catch (error) {
       setLoadError(
-        error instanceof Error ? error.message : "Greška pri učitavanju.",
+        errorText(error, "Greška pri učitavanju."),
       );
     } finally {
       setRefreshing(false);
@@ -96,7 +97,7 @@ export function HomeClient({
       setLoadError("");
     } catch (error) {
       setLoadError(
-        error instanceof Error ? error.message : "Greška pri učitavanju.",
+        errorText(error, "Greška pri učitavanju."),
       );
     } finally {
       setRefreshing(false);
@@ -159,7 +160,7 @@ export function HomeClient({
       website: options.website,
     });
     if (!result.ok) {
-      throw new Error(result.error);
+      throw new ShownError(result.error);
     }
     // The success screen does not need fresh slots, so do not wait for them.
     void refreshAvailability();

@@ -19,6 +19,7 @@ import { PendingLink } from "@/components/PendingLink";
 import { displayPrice } from "@/lib/booking";
 import { contactLinks } from "@/lib/contact-links";
 import { noShowsLabel } from "@/lib/booking-rules";
+import { errorText } from "@/lib/error-text";
 import { type ClientLoyalty, stampsWord } from "@/lib/loyalty";
 import { CLIENTS_PATH } from "../client-path";
 import { SaveButton } from "@/components/SaveButton";
@@ -533,7 +534,7 @@ function ClientHistoryCard({
       setError("");
     } catch (error) {
       setError(
-        error instanceof Error ? error.message : "Greška pri učitavanju.",
+        errorText(error, "Greška pri učitavanju."),
       );
     }
   };

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import {
   getStatsInsights,
   getWeekStats,
@@ -8,6 +8,8 @@ import {
 } from "@/app/admin/actions/stats";
 import { isAdminAuthenticated } from "@/lib/admin-session";
 import { StatsPage } from "./stats-page";
+import { LOAD_FAILED } from "@/lib/refused";
+import { reportError } from "@/lib/report-error";
 
 export default async function Page() {
   const authed = await isAdminAuthenticated();
@@ -22,13 +24,18 @@ export default async function Page() {
       getWeekStats({ range: "7" }),
       listAdminEmployees(),
       // The page works without them: the browser asks again if this fails.
-      getStatsInsights({ range: "7" }).catch(() => null),
+      getStatsInsights({ range: "7" }).catch((error) => {
+        reportError("[page] statistika insights", error);
+        return null;
+      }),
     ]);
     stats = weekStats;
     employees = staff;
     insights = weekInsights;
   } catch (error) {
-    loadError = error instanceof Error ? error.message : "Greška pri učitavanju.";
+    unstable_rethrow(error);
+    reportError("[page] statistika", error);
+    loadError = LOAD_FAILED;
     try {
       employees = await listAdminEmployees();
     } catch {

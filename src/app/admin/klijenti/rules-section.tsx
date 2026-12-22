@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { updateBookingRules } from "@/app/admin/actions/clients";
 import { RuleSwitchCard } from "@/components/RuleSwitchCard";
 import { type BookingRules, BOOKING_RULE_LIMITS } from "@/lib/booking-rules";
+import { errorText, ShownError } from "@/lib/error-text";
 
 /**
  * The salon's rules for its clients' cancellations and missed appointments.
@@ -24,14 +25,14 @@ export function RulesSection({ initial }: { initial: BookingRules }) {
     setMessage("");
     void updateBookingRules(patch)
       .then((result) => {
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) throw new ShownError(result.error);
         saved.current = { ...saved.current, ...patch };
       })
       .catch((error: unknown) => {
         if (request !== latest.current) return;
         setRules(saved.current);
         setMessage(
-          error instanceof Error ? error.message : "Čuvanje nije uspelo.",
+          errorText(error, "Čuvanje nije uspelo."),
         );
       });
   };

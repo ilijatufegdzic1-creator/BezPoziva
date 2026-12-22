@@ -23,6 +23,7 @@ import {
 } from "@/lib/appointments-local";
 import { formatDayLabel, type Service } from "@/lib/booking";
 import { EMPTY_STAFF_SCHEDULE, type StaffSchedule } from "@/lib/day-grid";
+import { errorText } from "@/lib/error-text";
 import { useCalendarAppointments } from "@/lib/use-calendar-appointments";
 
 const dateButtonClass = (active: boolean) =>
@@ -75,7 +76,7 @@ function EmployeePeriodStats({ employeeId }: { employeeId: string }) {
         setResult({
           key: requestKey,
           stats: null,
-          error: error instanceof Error ? error.message : "Greška pri učitavanju.",
+          error: errorText(error, "Greška pri učitavanju."),
         });
       });
     return () => {

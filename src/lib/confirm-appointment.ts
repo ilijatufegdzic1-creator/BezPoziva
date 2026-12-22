@@ -8,6 +8,7 @@ import { APPOINTMENT_COLUMNS } from "@/lib/appointments-data";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createManageToken } from "@/lib/manage-token";
 import { deliverMessage, queueMessage } from "@/lib/outbox";
+import { refused } from "@/lib/refused";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -28,7 +29,7 @@ export const staffWriteError = (error: { code?: string; message: string }) => {
   if (error.message.includes("slot_taken")) {
     return "Taj zaposleni više nije u salonu. Izaberite drugog.";
   }
-  return error.message;
+  return refused("[appointments] staff write", error).error;
 };
 
 /** Employees who do every one of the given services, archived ones aside. */
@@ -89,7 +90,7 @@ export const staffConflict = async (
     .order("start_time")
     .limit(5);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[confirm-appointment] staffConflict", error, "Provera termina nije uspela. Pokušajte ponovo.");
   if (!conflicts || conflicts.length === 0) return null;
 
   const ownStart = new Date(input.startTime).getTime();
@@ -174,7 +175,7 @@ export const confirmPendingAppointment = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  if (loadError) return { ok: false as const, error: loadError.message };
+  if (loadError) return refused("[confirm-appointment] confirmPendingAppointment", loadError, "Potvrda nije uspela. Pokušajte ponovo.");
   if (!row) return { ok: false as const, error: "Rezervacija nije pronađena." };
   if (row.status !== "pending") {
     return { ok: false as const, error: NOT_PENDING_ERROR };
@@ -206,7 +207,7 @@ export const confirmPendingAppointment = async (
       .eq("id", changeOf)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
-    if (error) return { ok: false as const, error: error.message };
+    if (error) return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušajte ponovo.");
     if (!data) return { ok: false as const, error: NOT_PENDING_ERROR };
     originalStaffId = (data.staff_id as string | null) ?? null;
     savedToken = data.manage_token;
@@ -222,10 +223,7 @@ export const confirmPendingAppointment = async (
     );
     offeringIds = await employeeIdsOfferingAll(supabase, serviceIds);
   } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri proveri usluga.",
-    };
+    return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušajte ponovo.");
   }
 
   // An employee may have been picked for the appointment since the request.
@@ -253,7 +251,7 @@ export const confirmPendingAppointment = async (
         .maybeSingle();
 
       if (employeeError) {
-        return { ok: false as const, error: employeeError.message };
+        return refused("[confirm-appointment] confirmPendingAppointment", employeeError, "Potvrda nije uspela. Pokušajte ponovo.");
       }
       if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
       if (!offeringIds.includes(nextStaffId)) {
@@ -413,10 +411,7 @@ export const rejectPendingAppointment = async (
       return { ok: true as const };
     }
   } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Odbijanje nije uspelo.",
-    };
+    return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušajte ponovo.");
   }
 
   const { data, error } = await supabase
@@ -426,7 +421,7 @@ export const rejectPendingAppointment = async (
     .eq("workspace_id", workspaceId)
     .eq("status", "pending")
     .select("id, email");
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušajte ponovo.");
   const row = data?.[0];
   if (!row) return { ok: false as const, error: NOT_PENDING_ERROR };
 

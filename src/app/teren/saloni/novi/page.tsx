@@ -5,6 +5,7 @@ import {
 import { PageHeader } from "@/components/teren/ui";
 import { listAgents } from "@/lib/business-data";
 import { requireOwnerPage } from "@/lib/field-session";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isWorkspaceId } from "@/lib/tenant-host";
 
@@ -29,11 +30,12 @@ const loadPrefill = async (
 ): Promise<NewSalonPrefill> => {
   const supabase = createAdminClient();
   if (isWorkspaceId(visitId)) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("field_visits")
       .select("id, salon_name, worker_id, plan, location_label")
       .eq("id", visitId)
       .maybeSingle();
+    if (error) reportError("[teren] new salon prefill", error);
     if (data) {
       return {
         ...EMPTY,
@@ -47,11 +49,12 @@ const loadPrefill = async (
     }
   }
   if (isWorkspaceId(leadId)) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("leads")
       .select("id, name, salon, phone")
       .eq("id", leadId)
       .maybeSingle();
+    if (error) reportError("[teren] new salon prefill", error);
     if (data) {
       return {
         ...EMPTY,

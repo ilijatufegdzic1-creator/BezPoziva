@@ -16,6 +16,7 @@ import {
   manageAppointmentPath,
 } from "@/lib/manage-token";
 import { formatConfirmedGuestEmail, sendGuestEmail } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -32,7 +33,9 @@ const guestEmailLoyalty = async (
     if (!loyaltyActiveOn(settings, todayInSalon())) return null;
     const loyalty = await fetchClientLoyalty(supabase, workspaceId, [phoneKey]);
     return loyalty.get(phoneKey) ?? null;
-  } catch {
+  } catch (error) {
+    // The email goes without the line about rewards.
+    reportError("[confirmed email] loyalty", error);
     return null;
   }
 };

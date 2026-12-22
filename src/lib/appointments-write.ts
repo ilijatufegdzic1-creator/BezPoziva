@@ -37,6 +37,7 @@ import {
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createManageToken } from "@/lib/manage-token";
 import { deliverMessage } from "@/lib/outbox";
+import { ADD_FAILED, LOAD_FAILED, refused } from "@/lib/refused";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import {
   appointmentDuration,
@@ -76,7 +77,7 @@ export const setAppointmentStatus = async (
       .eq("id", appointmentId)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
-    if (loadError) return { ok: false as const, error: loadError.message };
+    if (loadError) return refused("[appointments-write] setAppointmentStatus", loadError);
     if (
       !row ||
       !canMarkNoShow(row.start_time as string, row.status as AppointmentStatus)
@@ -100,7 +101,7 @@ export const setAppointmentStatus = async (
   // records it nor emails the client again.
   if (status === "cancelled") query = query.neq("status", "cancelled");
   const { data, error } = await query.select("id, start_time");
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[appointments-write] setAppointmentStatus", error);
   if (!data?.length) {
     if (status === "cancelled") {
       const { data: row, error: loadError } = await supabase
@@ -109,7 +110,7 @@ export const setAppointmentStatus = async (
         .eq("id", appointmentId)
         .eq("workspace_id", workspaceId)
         .maybeSingle();
-      if (loadError) return { ok: false as const, error: loadError.message };
+      if (loadError) return refused("[appointments-write] setAppointmentStatus", loadError);
       if (row) return { ok: true as const };
     }
     return { ok: false as const, error: "Termin nije pronađen." };
@@ -154,7 +155,7 @@ export const appointmentForReschedule = async (
     .eq("id", id)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[appointments-write] appointmentForReschedule", error, LOAD_FAILED);
   if (!row) return { ok: false as const, error: "Termin nije pronađen." };
   const mapped = mapAppointment(row as Parameters<typeof mapAppointment>[0]);
   const appointments = await withAppointmentServices(supabase, [mapped]);
@@ -259,10 +260,7 @@ export const loadRescheduleDay = async (
       },
     };
   } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri učitavanju.",
-    };
+    return refused("[appointments-write] loadRescheduleDay", error, LOAD_FAILED);
   }
 };
 
@@ -501,10 +499,7 @@ export const createSalonAppointment = async (
   try {
     catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
   } catch (error) {
-    return {
-      ok: false as const,
-      error: error instanceof Error ? error.message : "Greška pri proveri termina.",
-    };
+    return refused("[appointments-write] createSalonAppointment", error, ADD_FAILED);
   }
   const staff = catalog.employees.find((item) => item.id === staffId);
   if (!staff) return { ok: false as const, error: "Nepoznat zaposleni." };
@@ -541,7 +536,7 @@ export const createSalonAppointment = async (
     .gt("end_time", start.toISOString())
     .order("start_time")
     .limit(5);
-  if (overlapError) return { ok: false as const, error: overlapError.message };
+  if (overlapError) return refused("[appointments-write] createSalonAppointment", overlapError, ADD_FAILED);
   const startMs = start.getTime();
   const endMs = end.getTime();
   if (

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { errorText } from "@/lib/error-text";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -32,7 +33,7 @@ export const useAction = () => {
         return true;
       } catch (caught) {
         setError(
-          caught instanceof Error ? caught.message : "Nešto nije uspelo.",
+          errorText(caught, "Nešto nije uspelo."),
         );
         return false;
       } finally {

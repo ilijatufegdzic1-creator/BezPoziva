@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { updateSlotRules } from "@/app/admin/actions/settings";
 import { AccentSwitch } from "@/components/AccentSwitch";
 import { PendingLink } from "@/components/PendingLink";
+import { errorText, ShownError } from "@/lib/error-text";
 import {
   CANCEL_NOTICE_OPTIONS,
   HORIZON_OPTIONS,
@@ -114,14 +115,14 @@ export function SlotRulesSection({ initial }: { initial: SlotRules }) {
     setError("");
     void updateSlotRules(patch)
       .then((result) => {
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) throw new ShownError(result.error);
         saved.current = { ...saved.current, ...patch };
       })
       .catch((failure: unknown) => {
         if (request !== latest.current) return;
         setRules(saved.current);
         setError(
-          failure instanceof Error ? failure.message : "Čuvanje nije uspelo.",
+          errorText(failure, "Čuvanje nije uspelo."),
         );
       });
   };

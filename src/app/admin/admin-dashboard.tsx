@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { loginAdmin } from "@/app/admin/actions/session";
+import { errorText } from "@/lib/error-text";
 
 type AdminDashboardProps = {
   initialSession: {
@@ -37,7 +38,7 @@ export function AdminDashboard({
       router.refresh();
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Greška pri učitavanju.",
+        errorText(error, "Greška pri učitavanju."),
       );
     } finally {
       setLoggingIn(false);

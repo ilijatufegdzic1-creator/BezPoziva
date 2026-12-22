@@ -43,12 +43,13 @@ const hostServes = async (
 ) => {
   if (workspaceId === site.id) return true;
   if (site.kind !== "canonical") return false;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("demo_workspaces")
     .select("id")
     .eq("id", workspaceId)
     .eq("kind", "sandbox")
     .maybeSingle();
+  if (error) throw new Error(error.message);
   return Boolean(data);
 };
 

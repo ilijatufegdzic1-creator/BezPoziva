@@ -26,6 +26,7 @@ import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { AdminSkeleton } from "@/components/AdminSkeleton";
 import { ButtonCheck, ButtonSpinner } from "@/components/BusyButton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
+import { errorText } from "@/lib/error-text";
 import { onIdle } from "@/lib/idle";
 
 // Opens on a tap: loaded on its own, once the page is idle.
@@ -357,7 +358,7 @@ export function PendingReservationsPage({
       setLoaded(true);
     } catch (error) {
       if (seq !== loadSeq.current || quiet) return;
-      setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
+      setMessage(errorText(error, "Greška pri učitavanju."));
       setLoaded(true);
     }
   }, []);
@@ -417,7 +418,7 @@ export function PendingReservationsPage({
       router.refresh();
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Potvrda nije uspela.",
+        errorText(error, "Potvrda nije uspela."),
       );
     } finally {
       setConfirmingId(null);
@@ -454,7 +455,7 @@ export function PendingReservationsPage({
       // The menu counts it until an employee is picked.
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Dodela nije uspela.");
+      setMessage(errorText(error, "Dodela nije uspela."));
     } finally {
       setAssigningId(null);
     }
@@ -485,7 +486,7 @@ export function PendingReservationsPage({
         router.refresh();
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Čuvanje nije uspelo.");
+      setMessage(errorText(error, "Čuvanje nije uspelo."));
     } finally {
       setSwitchAsk(null);
     }

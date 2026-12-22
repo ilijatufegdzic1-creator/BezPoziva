@@ -15,6 +15,7 @@ import {
   isDateKey,
   nextPaidUntil,
 } from "@/lib/business";
+import { ADD_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 import { reportError } from "@/lib/report-error";
 import { telegramConnectUrl } from "@/lib/telegram-bot";
 import { requireFieldRole } from "@/lib/field-session";
@@ -176,7 +177,8 @@ export const createSalon = async (
   try {
     // The template's hero photo, under the new salon's own folder.
     await copyClonedAssets(id, source);
-  } catch {
+  } catch (error) {
+    reportError("[createSalon] photos", error);
     // A missing photo must not undo a salon; the owner uploads their own.
   }
 
@@ -290,7 +292,7 @@ export const updateSalonAccount = async (
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] updateSalonAccount", error);
   refreshSalon(workspaceId);
   return { ok: true as const };
 };
@@ -308,7 +310,7 @@ export const setSalonStatus = async (
     .from("salon_accounts")
     .update({ status, updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] setSalonStatus", error);
   refreshSalon(workspaceId);
   return { ok: true as const };
 };
@@ -325,7 +327,7 @@ export const resetSalonPassword = async (workspaceId: string) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] resetSalonPassword", error);
   return { ok: true as const, password };
 };
 
@@ -342,7 +344,7 @@ export const resetSalonTelegram = async (workspaceId: string) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] resetSalonTelegram", error);
   revalidatePath("/teren", "layout");
   return {
     ok: true as const,
@@ -370,11 +372,9 @@ export const addSalonHost = async (workspaceId: string, domain: string) => {
     .from("workspace_hosts")
     .insert({ host, workspace_id: workspaceId, is_primary: false });
   if (error) {
-    return fail(
-      error.code === "23505"
-        ? "Taj domen je već vezan za neki salon."
-        : error.message,
-    );
+    return error.code === "23505"
+      ? fail("Taj domen je već vezan za neki salon.")
+      : refused("[salons] addSalonHost", error, ADD_FAILED);
   }
   refreshSalon(workspaceId);
   return { ok: true as const, host };
@@ -391,7 +391,7 @@ export const removeSalonHost = async (workspaceId: string, host: string) => {
     // The address under our own domain always stays as the fallback.
     .eq("is_primary", false)
     .select("host");
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] removeSalonHost", error, REMOVE_FAILED);
   if (!data?.length) return fail("Ta adresa ne može da se ukloni.");
   refreshSalon(workspaceId);
   return { ok: true as const };
@@ -431,14 +431,14 @@ export const recordSalonPayment = async (
     covers_until: coversUntil,
     note: clean(input.note, 300),
   });
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] recordSalonPayment", error);
 
   if (coversUntil) {
     const { error: accountError } = await supabase
       .from("salon_accounts")
       .update({ paid_until: coversUntil, updated_at: new Date().toISOString() })
       .eq("workspace_id", workspaceId);
-    if (accountError) return fail(accountError.message);
+    if (accountError) return refused("[salons] recordSalonPayment", accountError);
   }
   revalidatePath("/teren", "layout");
   return { ok: true as const };
@@ -456,7 +456,7 @@ export const deleteSalonPayment = async (
     .delete()
     .eq("id", paymentId)
     .eq("workspace_id", workspaceId);
-  if (error) return fail(error.message);
+  if (error) return refused("[salons] deleteSalonPayment", error, REMOVE_FAILED);
   revalidatePath("/teren", "layout");
   return { ok: true as const };
 };

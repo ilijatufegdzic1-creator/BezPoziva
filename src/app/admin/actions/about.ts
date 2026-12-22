@@ -11,6 +11,8 @@ import {
   adminWriteScope,
 } from "@/lib/admin/scope";
 import { mimeExtension } from "@/lib/admin/catalog";
+import { IMAGE_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
+import { reportError } from "@/lib/report-error";
 import {
   HERO_MIME_TYPES,
   MAX_HERO_BYTES,
@@ -32,7 +34,7 @@ export const setAboutPageVisible = async (visible: boolean) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] setAboutPageVisible", error);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
@@ -45,7 +47,7 @@ export const setAboutTeamVisible = async (visible: boolean) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] setAboutTeamVisible", error);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
@@ -62,7 +64,7 @@ export const saveAboutText = async (aboutText: string) => {
     .from("site_settings")
     .update({ about_text: next, updated_at: new Date().toISOString() })
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] saveAboutText", error);
   return { ok: true as const, data: await fetchAboutPageFresh(workspaceId) };
 };
 
@@ -87,7 +89,7 @@ export const uploadAboutImage = async (formData: FormData) => {
     .from("site_about_images")
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId);
-  if (countError) return { ok: false as const, error: countError.message };
+  if (countError) return refused("[about] uploadAboutImage", countError);
   if ((count ?? 0) >= MAX_ABOUT_IMAGES) {
     return {
       ok: false as const,
@@ -101,15 +103,16 @@ export const uploadAboutImage = async (formData: FormData) => {
   const { error: uploadError } = await supabase.storage
     .from(SITE_ASSETS_BUCKET)
     .upload(path, bytes, { upsert: true, contentType: file.type });
-  if (uploadError) return { ok: false as const, error: uploadError.message };
+  if (uploadError) return refused("[about] uploadAboutImage", uploadError, IMAGE_FAILED);
 
-  const { data: last } = await supabase
+  const { data: last, error: lastError } = await supabase
     .from("site_about_images")
     .select("sort_order")
     .eq("workspace_id", workspaceId)
     .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (lastError) reportError("[about] last image", lastError);
   const sortOrder = ((last?.sort_order as number | undefined) ?? -1) + 1;
 
   const { error } = await supabase.from("site_about_images").insert({
@@ -120,7 +123,7 @@ export const uploadAboutImage = async (formData: FormData) => {
   });
   if (error) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([path]);
-    return { ok: false as const, error: error.message };
+    return refused("[about] uploadAboutImage", error);
   }
 
   await supabase
@@ -138,7 +141,7 @@ export const deleteAboutImage = async (imageId: string) => {
     .eq("id", imageId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (loadError) return { ok: false as const, error: loadError.message };
+  if (loadError) return refused("[about] deleteAboutImage", loadError, REMOVE_FAILED);
   if (!row) return { ok: false as const, error: "Slika nije pronađena." };
 
   const { error } = await supabase
@@ -146,7 +149,7 @@ export const deleteAboutImage = async (imageId: string) => {
     .delete()
     .eq("id", imageId)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] deleteAboutImage", error, REMOVE_FAILED);
 
   if (row.path) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([row.path as string]);
@@ -168,12 +171,13 @@ export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) =>
       error: `Tekst može imati najviše ${MAX_ABOUT_BIO} karaktera.`,
     };
   }
-  const { data: employee } = await supabase
+  const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id")
     .eq("id", id)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (employeeError) return refused("[about] employee", employeeError);
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   const { error } = await supabase
@@ -181,7 +185,7 @@ export const saveEmployeeAbout = async (employeeId: string, aboutBio: string) =>
     .update({ about_bio: next })
     .eq("id", id)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] saveEmployeeAbout", error);
 
   await supabase
     .from("site_settings")
@@ -211,12 +215,13 @@ export const uploadEmployeeAboutPhoto = async (
     return { ok: false as const, error: "Nepoznat format slike." };
   }
 
-  const { data: employee } = await supabase
+  const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id, photo_path")
     .eq("id", id)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (employeeError) return refused("[about] employee", employeeError);
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   const path = workspaceAssetPath(
@@ -227,14 +232,14 @@ export const uploadEmployeeAboutPhoto = async (
   const { error: uploadError } = await supabase.storage
     .from(SITE_ASSETS_BUCKET)
     .upload(path, bytes, { upsert: true, contentType: file.type });
-  if (uploadError) return { ok: false as const, error: uploadError.message };
+  if (uploadError) return refused("[about] uploadEmployeeAboutPhoto", uploadError, IMAGE_FAILED);
 
   const { error } = await supabase
     .from("employees")
     .update({ photo_path: path })
     .eq("id", id)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] uploadEmployeeAboutPhoto", error);
 
   const previous = (employee.photo_path as string | null) ?? null;
   if (previous && previous !== path) {
@@ -251,12 +256,13 @@ export const uploadEmployeeAboutPhoto = async (
 export const clearEmployeeAboutPhoto = async (employeeId: string) => {
   const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const id = remapEmployee(employeeId);
-  const { data: employee } = await supabase
+  const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id, photo_path")
     .eq("id", id)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  if (employeeError) return refused("[about] employee", employeeError);
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   const previous = (employee.photo_path as string | null) ?? null;
@@ -265,7 +271,7 @@ export const clearEmployeeAboutPhoto = async (employeeId: string) => {
     .update({ photo_path: null })
     .eq("id", id)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[about] clearEmployeeAboutPhoto", error, REMOVE_FAILED);
   if (previous) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([previous]);
   }

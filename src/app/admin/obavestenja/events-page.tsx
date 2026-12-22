@@ -10,6 +10,7 @@ import {
 import { AdminPageFrame } from "@/components/AdminPageFrame";
 import { ButtonSpinner } from "@/components/BusyButton";
 import { toDateKey, todayInSalon } from "@/lib/booking";
+import { errorText } from "@/lib/error-text";
 import {
   type SalonEvent,
   type SalonEventFilter,
@@ -182,7 +183,7 @@ export function EventsPage({
       setHasMore(page.hasMore);
     } catch (error) {
       if (seq !== loadSeq.current) return;
-      setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
+      setMessage(errorText(error, "Greška pri učitavanju."));
     } finally {
       if (seq === loadSeq.current) setBusy(null);
     }
@@ -210,7 +211,7 @@ export function EventsPage({
       setHasMore(page.hasMore);
     } catch (error) {
       if (seq !== loadSeq.current) return;
-      setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
+      setMessage(errorText(error, "Greška pri učitavanju."));
     } finally {
       if (seq === loadSeq.current) setBusy(null);
     }

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import {
   getBookingRules,
   getClientsPage,
@@ -10,6 +10,8 @@ import { isAdminAuthenticated } from "@/lib/admin-session";
 import type { BookingRules } from "@/lib/booking-rules";
 import type { LoyaltySettings } from "@/lib/loyalty";
 import { ClientsPage } from "./clients-page";
+import { LOAD_FAILED } from "@/lib/refused";
+import { reportError } from "@/lib/report-error";
 
 export default async function Page() {
   const authed = await isAdminAuthenticated();
@@ -31,8 +33,9 @@ export default async function Page() {
     loyalty = settings;
     rules = bookingRules;
   } catch (error) {
-    loadError =
-      error instanceof Error ? error.message : "Greška pri učitavanju.";
+    unstable_rethrow(error);
+    reportError("[page] klijenti", error);
+    loadError = LOAD_FAILED;
   }
   // The page reads its open tab from the address (useSearchParams), which
   // Next wants inside a Suspense boundary.

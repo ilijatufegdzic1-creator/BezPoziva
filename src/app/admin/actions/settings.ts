@@ -12,6 +12,7 @@ import {
   reviewSettingsFromRow,
 } from "@/lib/booking-rules";
 import { confirmWaitingReservations } from "@/lib/confirm-waiting";
+import { ADD_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 import { reportError } from "@/lib/report-error";
 import {
   type StaffPermissions,
@@ -163,7 +164,7 @@ export const changeSalonPassword = async (current: string, next: string) => {
     .select("password_hash")
     .eq("workspace_id", site.id)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] changeSalonPassword", error);
   // Our master password also counts, so we can set one for an owner who is locked out.
   const master = process.env.OWNER_PASSWORD?.trim() ?? "";
   const currentOk =
@@ -180,7 +181,7 @@ export const changeSalonPassword = async (current: string, next: string) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", site.id);
-  if (updateError) return { ok: false as const, error: updateError.message };
+  if (updateError) return refused("[settings] changeSalonPassword", updateError);
   return { ok: true as const };
 };
 export const updateSalonHours = async (hours: BusinessHours[]) => {
@@ -194,7 +195,7 @@ export const updateSalonHours = async (hours: BusinessHours[]) => {
     })),
     { onConflict: "workspace_id,day" },
   );
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateSalonHours", error);
   return { ok: true as const };
 };
 
@@ -215,7 +216,7 @@ export const addSalonClosedDay = async (dateKey: string) => {
     if (error.code === "23505") {
       return { ok: false as const, error: "Taj dan je već dodat." };
     }
-    return { ok: false as const, error: error.message };
+    return refused("[settings] addSalonClosedDay", error, ADD_FAILED);
   }
   return { ok: true as const, closedDays: await readClosedDays(workspaceId) };
 };
@@ -227,7 +228,7 @@ export const deleteSalonClosedDay = async (dateKey: string) => {
     .delete()
     .eq("workspace_id", workspaceId)
     .eq("closed_date", dateKey);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] deleteSalonClosedDay", error, REMOVE_FAILED);
   return { ok: true as const, closedDays: await readClosedDays(workspaceId) };
 };
 export const updateSalonContact = async (
@@ -257,7 +258,7 @@ export const updateSalonContact = async (
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateSalonContact", error);
   return {
     ok: true as const,
     appearance: await readSiteAppearance(workspaceId),
@@ -284,7 +285,7 @@ export const updateGoogleReviewLink = async (value: string) => {
     .eq("workspace_id", workspaceId)
     .select("workspace_id")
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateGoogleReviewLink", error);
   if (!data) return settingsNotFound;
   return { ok: true as const, googleReviewUrl };
 };
@@ -308,7 +309,7 @@ export const updateSlotRules = async (input: Partial<SlotRules>) => {
     .eq("workspace_id", workspaceId)
     .select(SLOT_RULES_COLUMNS)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateSlotRules", error);
   if (!data) return settingsNotFound;
   return {
     ok: true as const,
@@ -331,7 +332,7 @@ export const updateClientReminder = async (value: ClientReminder) => {
     .select("client_reminder")
     .maybeSingle();
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateClientReminder", error);
   if (!data) {
     return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
   }
@@ -364,7 +365,7 @@ export const updateStaffPermissions = async (input: StaffPermissions) => {
     .eq("workspace_id", workspaceId)
     .select("staff_permissions")
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateStaffPermissions", error);
   if (!data) return settingsNotFound;
   return {
     ok: true as const,
@@ -396,7 +397,7 @@ export const updateReviewSettings = async (input: {
     .eq("workspace_id", workspaceId)
     .select(REVIEW_SETTINGS_COLUMNS)
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateReviewSettings", error);
   if (!data) return settingsNotFound;
   return {
     ok: true as const,
@@ -439,7 +440,7 @@ export const updateBookingAutomation = async (input: {
     .select("auto_confirm, manual_staff_choice")
     .maybeSingle();
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateBookingAutomation", error);
   if (!data) {
     return { ok: false as const, error: "Podešavanja salona nisu pronađena." };
   }
@@ -474,6 +475,6 @@ export const updateAllowMultiService = async (allowMultiService: boolean) => {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[settings] updateAllowMultiService", error);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };

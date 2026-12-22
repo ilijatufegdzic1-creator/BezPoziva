@@ -53,7 +53,8 @@ export const getAdminNavEventsCount = async () => {
     return isDemo
       ? await countDemoEventsSince(supabase, workspaceId, since, now)
       : await countSalonEventsSince(supabase, workspaceId, since);
-  } catch {
+  } catch (error) {
+    reportError("[admin nav] events count", error);
     return 0;
   }
 };

@@ -2,6 +2,7 @@ import { getEmployeeProfile } from "@/app/admin/actions/employees";
 import { getWeekStats } from "@/app/admin/actions/stats";
 import { todayInSalon } from "@/lib/booking";
 import { loadAdminPageData } from "@/lib/load-page-data";
+import { reportError } from "@/lib/report-error";
 import { EmployeeProfilePage } from "./employee-profile-page";
 
 /** This month's figures; the page still opens when they cannot be read. */
@@ -18,7 +19,8 @@ const monthFigures = async (employeeId: string) => {
       earningsLabel: stats.totalEarningsLabel,
       noShow: stats.noShow,
     };
-  } catch {
+  } catch (error) {
+    reportError("[page] employee month", error);
     return null;
   }
 };

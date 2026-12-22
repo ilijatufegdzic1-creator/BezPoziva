@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { ButtonSpinner } from "@/components/BusyButton";
 import { Dialog } from "@/components/Dialog";
+import { errorText } from "@/lib/error-text";
 
 /** What assigning an employee answers; `conflict` may be assigned anyway. */
 export type AssignStaffResult =
@@ -75,7 +76,7 @@ export function AdminAppointmentDialog({
       setAssignError(result.error);
       setAssignOverlap(result.conflict === true);
     } catch (error) {
-      setAssignError(error instanceof Error ? error.message : "Dodela nije uspela.");
+      setAssignError(errorText(error, "Dodela nije uspela."));
     } finally {
       setAssigning(false);
     }

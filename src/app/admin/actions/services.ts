@@ -11,6 +11,7 @@ import {
   getServices,
   readSiteAppearance,
 } from "@/lib/admin/catalog";
+import { ADD_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 
 /**
  * Everything the Usluge page shows. Actions that change the list of types
@@ -67,7 +68,7 @@ export const createService = async (input: {
     .limit(1)
     .maybeSingle();
 
-  if (lastError) return { ok: false as const, error: lastError.message };
+  if (lastError) return refused("[services] createService", lastError, ADD_FAILED);
 
   const { data, error } = await supabase
     .from("services")
@@ -84,7 +85,7 @@ export const createService = async (input: {
     .single();
 
   if (error || !data) {
-    return { ok: false as const, error: error?.message ?? "Neuspelo dodavanje." };
+    return refused("[services] createService", error, ADD_FAILED);
   }
 
   const { data: employees, error: employeesError } = await supabase
@@ -92,7 +93,7 @@ export const createService = async (input: {
     .select("id")
     .eq("workspace_id", workspaceId);
 
-  if (employeesError) return { ok: false as const, error: employeesError.message };
+  if (employeesError) return refused("[services] createService", employeesError, ADD_FAILED);
 
   if ((employees ?? []).length > 0) {
     const { error: linkError } = await supabase.from("employee_services").insert(
@@ -101,7 +102,7 @@ export const createService = async (input: {
         service_id: data.id,
       })),
     );
-    if (linkError) return { ok: false as const, error: linkError.message };
+    if (linkError) return refused("[services] createService", linkError, ADD_FAILED);
   }
 
   return {
@@ -136,7 +137,7 @@ export const updateService = async (input: {
     .eq("id", serviceId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (currentError) return { ok: false as const, error: currentError.message };
+  if (currentError) return refused("[services] updateService", currentError);
   if (!current) return { ok: false as const, error: "Usluga nije pronađena." };
   const known = await assertKnownCategory(
     supabase,
@@ -152,7 +153,7 @@ export const updateService = async (input: {
     .eq("id", serviceId)
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[services] updateService", error);
   return { ok: true as const };
 };
 
@@ -178,7 +179,7 @@ export const updateServicePrices = async (
     ),
   );
   const failed = results.find((result) => result.error);
-  if (failed?.error) return { ok: false as const, error: failed.error.message };
+  if (failed?.error) return refused("[services] updateServicePrices", failed.error);
   return { ok: true as const };
 };
 
@@ -206,7 +207,7 @@ export const reorderServiceList = async (input: {
     ),
   ]);
   const failed = results.find((result) => result.error);
-  if (failed?.error) return { ok: false as const, error: failed.error.message };
+  if (failed?.error) return refused("[services] reorderServiceList", failed.error);
   return { ok: true as const };
 };
 
@@ -220,7 +221,7 @@ export const archiveService = async (id: string) => {
     p_workspace_id: workspaceId,
     p_service_id: remapService(id),
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[services] archiveService", error);
   if (outcome === "last") {
     return { ok: false as const, error: "Mora ostati bar jedna usluga." };
   }
@@ -240,7 +241,7 @@ export const restoreService = async (id: string) => {
     .eq("workspace_id", workspaceId)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[services] restoreService", error);
   if (!data) return { ok: false as const, error: "Usluga nije pronađena." };
   return { ok: true as const, data: await readServicesAdmin(workspaceId) };
 };
@@ -257,7 +258,7 @@ export const createServiceCategory = async (name: string) => {
     .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (lastError) return { ok: false as const, error: lastError.message };
+  if (lastError) return refused("[services] createServiceCategory", lastError, ADD_FAILED);
 
   const { data, error } = await supabase
     .from("service_categories")
@@ -268,7 +269,7 @@ export const createServiceCategory = async (name: string) => {
     })
     .select("id, name, sort_order")
     .single();
-  if (error || !data) return { ok: false as const, error: error ? categoryNameError(error) : "Neuspelo dodavanje." };
+  if (error || !data) return { ok: false as const, error: error ? categoryNameError(error) : ADD_FAILED };
   return {
     ok: true as const,
     category: {
@@ -292,7 +293,7 @@ export const updateServiceCategory = async (id: string, name: string) => {
     .eq("id", categoryId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (loadError) return { ok: false as const, error: loadError.message };
+  if (loadError) return refused("[services] updateServiceCategory", loadError);
   if (!current) return { ok: false as const, error: "Tip nije pronađen." };
 
   const previous = current.name as string;
@@ -317,7 +318,7 @@ export const updateServiceCategory = async (id: string, name: string) => {
     .update({ category: trimmed })
     .eq("workspace_id", workspaceId)
     .eq("category", previous);
-  if (cascadeError) return { ok: false as const, error: cascadeError.message };
+  if (cascadeError) return refused("[services] updateServiceCategory", cascadeError);
   return {
     ok: true as const,
     previous,
@@ -335,7 +336,7 @@ export const deleteServiceCategory = async (id: string) => {
     .eq("id", categoryId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (loadError) return { ok: false as const, error: loadError.message };
+  if (loadError) return refused("[services] deleteServiceCategory", loadError, REMOVE_FAILED);
   if (!current) return { ok: false as const, error: "Tip nije pronađen." };
 
   const { error: clearError } = await supabase
@@ -343,14 +344,14 @@ export const deleteServiceCategory = async (id: string) => {
     .update({ category: "" })
     .eq("workspace_id", workspaceId)
     .eq("category", current.name);
-  if (clearError) return { ok: false as const, error: clearError.message };
+  if (clearError) return refused("[services] deleteServiceCategory", clearError, REMOVE_FAILED);
 
   const { error } = await supabase
     .from("service_categories")
     .delete()
     .eq("id", categoryId)
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[services] deleteServiceCategory", error, REMOVE_FAILED);
   return {
     ok: true as const,
     name: current.name as string,

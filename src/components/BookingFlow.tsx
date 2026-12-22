@@ -37,6 +37,7 @@ import {
   saveClientDetails,
   type ClientDetailsErrors,
 } from "@/lib/client-details";
+import { errorText } from "@/lib/error-text";
 import { type LoyaltySettings } from "@/lib/loyalty";
 import { PRIVACY_PATH, PRIVACY_TITLE } from "@/lib/privacy-policy";
 import type { BookingPreselect } from "@/lib/rebook";
@@ -573,7 +574,7 @@ export function BookingFlow({
       setFinalConfirmed(false);
       setShowFinalModal(false);
       const message =
-        error instanceof Error ? error.message : "Neuspelo slanje.";
+        errorText(error, "Neuspelo slanje.");
       if (message.includes("Termin više nije slobodan")) {
         setConfirmedSlot("");
         setFormError("");

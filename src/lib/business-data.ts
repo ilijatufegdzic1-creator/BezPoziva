@@ -20,6 +20,7 @@ import {
   paymentStateLabel,
 } from "@/lib/business";
 import { notifyOperatorTelegram } from "@/lib/notify";
+import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -396,12 +397,14 @@ export const listLeads = async (): Promise<Lead[]> => {
 /** For the badge in the panel's navigation. Never throws. */
 export const countNewLeads = async () => {
   try {
-    const { count } = await createAdminClient()
+    const { count, error } = await createAdminClient()
       .from("leads")
       .select("id", { count: "exact", head: true })
       .eq("status", "new");
+    if (error) throw new Error(error.message);
     return count ?? 0;
-  } catch {
+  } catch (error) {
+    reportError("[teren] new leads", error);
     return 0;
   }
 };

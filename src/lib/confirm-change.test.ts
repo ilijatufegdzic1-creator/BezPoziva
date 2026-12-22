@@ -32,6 +32,7 @@ import {
   SAME_START_ERROR,
   staffWriteError,
 } from "@/lib/confirm-appointment";
+import { SAVE_FAILED } from "@/lib/refused";
 
 const HOUR = 3_600_000;
 const inHours = (hours: number) =>
@@ -318,6 +319,8 @@ describe("what the salon is told when the database refuses", () => {
     expect(staffWriteError({ code: "P0001", message: "slot_taken" })).toBe(
       "Taj zaposleni više nije u salonu. Izaberite drugog.",
     );
-    expect(staffWriteError({ message: "timeout" })).toBe("timeout");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(staffWriteError({ message: "timeout" })).toBe(SAVE_FAILED);
+    expect(console.error).toHaveBeenCalled();
   });
 });

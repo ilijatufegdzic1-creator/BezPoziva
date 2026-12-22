@@ -9,6 +9,7 @@ import {
   rangeHolds,
   widenRange,
 } from "@/lib/calendar-range";
+import { errorText } from "@/lib/error-text";
 import { useOnReturn } from "@/lib/use-on-return";
 
 type Loaded = { appointments: Appointment[]; range: CalendarRange };
@@ -63,7 +64,7 @@ export const useCalendarAppointments = ({
         if (request !== latest.current) return;
         setFailed(true);
         if (quiet) return;
-        onError(error instanceof Error ? error.message : "Greška pri učitavanju.");
+        onError(errorText(error, "Greška pri učitavanju."));
       }
     },
     [employeeId, onError],

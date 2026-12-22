@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { LeadStatus } from "@/lib/business";
 import { requireFieldRole } from "@/lib/field-session";
+import { refused } from "@/lib/refused";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const fail = (error: string) => ({ ok: false as const, error });
@@ -24,7 +25,7 @@ export const updateLead = async (
     .from("leads")
     .update({ status: input.status, notes: input.notes.trim().slice(0, 2000) })
     .eq("id", leadId);
-  if (error) return fail(error.message);
+  if (error) return refused("[leads] updateLead", error);
   revalidatePath("/teren", "layout");
   return { ok: true as const };
 };

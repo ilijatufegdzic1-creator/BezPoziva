@@ -19,6 +19,7 @@ import {
   mimeExtension,
   readSiteAppearance,
 } from "@/lib/admin/catalog";
+import { IMAGE_FAILED, refused, REMOVE_FAILED } from "@/lib/refused";
 import {
   resetGuestWorkspace as resetGuestWorkspaceData,
   versionedAssetName,
@@ -72,8 +73,8 @@ export const updateSiteTheme = async (input: {
     let bytes: Buffer;
     try {
       bytes = await readFile(filePath);
-    } catch {
-      return { ok: false as const, error: "Preset slika nije pronađena." };
+    } catch (error) {
+      return refused("[site] preset image", error, "Preset slika nije pronađena.");
     }
     if (bytes.byteLength > MAX_HERO_BYTES) {
       return { ok: false as const, error: "Slika može imati najviše 2 MB." };
@@ -87,7 +88,7 @@ export const updateSiteTheme = async (input: {
         upsert: true,
         contentType: "image/jpeg",
       });
-    if (uploadError) return { ok: false as const, error: uploadError.message };
+    if (uploadError) return refused("[site] updateSiteTheme", uploadError, IMAGE_FAILED);
     if (current.heroPath && current.heroPath !== heroPath) {
       staleHeroPath = current.heroPath;
     }
@@ -105,7 +106,7 @@ export const updateSiteTheme = async (input: {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] updateSiteTheme", error);
   // Remove the old file only once nothing points at it.
   if (staleHeroPath) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([staleHeroPath]);
@@ -148,7 +149,7 @@ export const uploadHeroImage = async (formData: FormData) => {
       contentType: file.type,
     });
 
-  if (uploadError) return { ok: false as const, error: uploadError.message };
+  if (uploadError) return refused("[site] uploadHeroImage", uploadError, IMAGE_FAILED);
 
   const { error } = await supabase
     .from("site_settings")
@@ -158,7 +159,7 @@ export const uploadHeroImage = async (formData: FormData) => {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] uploadHeroImage", error);
   if (current.heroPath && current.heroPath !== path) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.heroPath]);
   }
@@ -233,17 +234,17 @@ export const savePromo = async (input: {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] savePromo", error);
 
   const { error: clearError } = await supabase
     .from("promo_deals")
     .delete()
     .eq("workspace_id", workspaceId);
-  if (clearError) return { ok: false as const, error: clearError.message };
+  if (clearError) return refused("[site] savePromo", clearError);
 
   if (rows.length > 0) {
     const { error: insertError } = await supabase.from("promo_deals").insert(rows);
-    if (insertError) return { ok: false as const, error: insertError.message };
+    if (insertError) return refused("[site] savePromo", insertError);
   }
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
@@ -260,7 +261,7 @@ export const deletePromo = async () => {
     .from("promo_deals")
     .delete()
     .eq("workspace_id", workspaceId);
-  if (dealsError) return { ok: false as const, error: dealsError.message };
+  if (dealsError) return refused("[site] deletePromo", dealsError, REMOVE_FAILED);
 
   const { error } = await supabase
     .from("site_settings")
@@ -273,7 +274,7 @@ export const deletePromo = async () => {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] deletePromo", error, REMOVE_FAILED);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
@@ -287,7 +288,7 @@ export const setPromoPaused = async (paused: boolean) => {
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] setPromoPaused", error);
   return { ok: true as const, appearance: await readSiteAppearance(workspaceId) };
 };
 
@@ -320,7 +321,7 @@ export const uploadPromoImage = async (formData: FormData) => {
       contentType: file.type,
     });
 
-  if (uploadError) return { ok: false as const, error: uploadError.message };
+  if (uploadError) return refused("[site] uploadPromoImage", uploadError, IMAGE_FAILED);
 
   const { error } = await supabase
     .from("site_settings")
@@ -330,7 +331,7 @@ export const uploadPromoImage = async (formData: FormData) => {
     })
     .eq("workspace_id", workspaceId);
 
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return refused("[site] uploadPromoImage", error);
   if (current.promoPath && current.promoPath !== path) {
     await supabase.storage.from(SITE_ASSETS_BUCKET).remove([current.promoPath]);
   }
