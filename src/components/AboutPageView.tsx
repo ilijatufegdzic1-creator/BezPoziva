@@ -86,7 +86,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
             </h2>
             <HoursSummaryList
               hours={data.salonHours}
-              className="space-y-1.5"
+              className="space-y-1.5 lg:max-w-md"
             />
           </section>
         ) : null}
