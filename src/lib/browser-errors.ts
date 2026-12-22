@@ -5,6 +5,12 @@ const MAX_PER_PAGE = 3;
 
 export type BrowserError = { message: string; at: string; page: string };
 
+/** The first of our files in a stack; Chrome keeps the `?dpl=…` Vercel adds. */
+const placeOf = (stack: string) => {
+  const found = stack.match(/\/([\w.~-]+\.js)(?:\?[^\s:()]*)?(:\d+:\d+)/);
+  return found ? `${found[1]}${found[2]}`.slice(0, 100) : "";
+};
+
 /**
  * Not worth telling: the visitor's connection dropped, another site's or an
  * extension's script failed, or the browser only complained.
@@ -36,7 +42,7 @@ export const browserErrorOf = (
   if (/extension:\/\//i.test(stack)) return null;
   return {
     message: message.slice(0, 300),
-    at: stack.match(/\/([\w.~-]+\.js:\d+:\d+)/)?.[1]?.slice(0, 100) ?? "",
+    at: placeOf(stack),
     page: `/${pathname.split("/")[1] ?? ""}`,
   };
 };

@@ -13,6 +13,13 @@ describe("browserErrorOf", () => {
     expect(browserErrorOf(error, "/")?.page).toBe("/");
   });
 
+  it("finds the place in the code when the file's address has a query", () => {
+    const error = new Error("boom");
+    error.stack =
+      "Error: boom\n at a (https://salon.rs/_next/static/chunks/0ab.js?dpl=dpl_74tc:1:23)";
+    expect(browserErrorOf(error, "/")?.at).toBe("0ab.js:1:23");
+  });
+
   it("leaves out what the server knows and what is not ours", () => {
     const fromServer = Object.assign(new Error("hidden"), { digest: "123" });
     const extension = new Error("boom");

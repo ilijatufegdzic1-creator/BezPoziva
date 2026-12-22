@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: "Salon Demo",
   description: "Online zakazivanje za Salon Demo",
   applicationName: "Salon Demo",
+  // Safari on an iPhone makes links out of phone numbers written as plain text
+  // before React starts, and React then finds another page than it expects.
+  formatDetection: { telephone: false },
   openGraph: {
     title: "Salon Demo",
     description: "Online zakazivanje za Salon Demo",
