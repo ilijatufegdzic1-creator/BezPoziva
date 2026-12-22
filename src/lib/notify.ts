@@ -5,7 +5,9 @@ import {
   isValidEmail,
   toDateKey,
 } from "@/lib/booking";
+import { CALENDAR_CONTENT_TYPE, CALENDAR_FILE_NAME } from "@/lib/calendar-file";
 import { type ClientLoyalty, loyaltyEmailLines } from "@/lib/loyalty";
+import { mapsUrl } from "@/lib/maps";
 import type { TelegramKeyboard } from "@/lib/telegram-actions";
 
 export const formatVisitWhen = (startIso: string) => {
@@ -51,16 +53,29 @@ export const formatConfirmedGuestEmail = (
   input: BookingNoticeInput & {
     manageUrl: string;
     loyalty?: ClientLoyalty | null;
+    salonName?: string;
+    address?: string;
+    salonPhone?: string;
+    calendarUrl?: string;
   },
-) =>
-  [
+) => {
+  const address = input.address?.trim();
+  const salonPhone = input.salonPhone?.trim();
+  return [
     "Termin je potvrđen.",
     formatBookingNotice(input),
+    ...(address || salonPhone ? [""] : []),
+    ...(address
+      ? [`Adresa: ${address}`, `Mapa: ${mapsUrl(address, input.salonName)}`]
+      : []),
+    ...(salonPhone ? [`Telefon salona: ${salonPhone}`] : []),
+    ...(input.calendarUrl ? ["", "Dodaj u kalendar:", input.calendarUrl] : []),
     "",
     "Otkaži ili zatraži promenu termina:",
     input.manageUrl,
     ...(input.loyalty ? ["", ...loyaltyEmailLines(input.loyalty)] : []),
   ].join("\n");
+};
 
 type LostAppointmentInput = {
   serviceName: string;
@@ -449,6 +464,8 @@ type GuestEmail = {
   replyTo?: string;
   /** Shown as the sender's name; the address stays ours. */
   fromName?: string;
+  /** The appointment as a calendar file, see calendar-file.ts. */
+  calendarFile?: string;
 };
 
 /**
@@ -475,6 +492,17 @@ export const sendGuestEmail = async (
       subject: input.subject,
       text: input.text,
       ...(replyTo ? { replyTo } : {}),
+      ...(input.calendarFile
+        ? {
+            attachments: [
+              {
+                filename: CALENDAR_FILE_NAME,
+                content: Buffer.from(input.calendarFile, "utf8"),
+                contentType: CALENDAR_CONTENT_TYPE,
+              },
+            ],
+          }
+        : {}),
     });
     if (error) {
       console.error("[email]", error.statusCode, error.name, error.message);

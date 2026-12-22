@@ -2,6 +2,7 @@ import "server-only";
 
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 import { readSiteAppearance } from "@/lib/admin/catalog";
+import { appointmentCalendarFile } from "@/lib/calendar-file";
 import { getAppOrigin, manageAppointmentPath } from "@/lib/manage-token";
 import {
   formatCancelledGuestEmail,
@@ -39,6 +40,7 @@ export const guestEmailContext = async (
     serviceName,
     staffName: (employee?.name as string | undefined) ?? undefined,
     salonPhone: appearance.contactPhone,
+    address: appearance.address,
     bookingUrl: `${origin}/?rezervisi=1`,
     origin,
     /** Who the email is from and who gets the client's answer. */
@@ -64,7 +66,7 @@ export const sendSalonChangeEmail = async (
   try {
     const { data: row, error } = await supabase
       .from("appointments")
-      .select("service_id, staff_id, email, start_time, manage_token")
+      .select("service_id, staff_id, email, start_time, end_time, manage_token")
       .eq("id", appointmentId)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
@@ -83,6 +85,9 @@ export const sendSalonChangeEmail = async (
       salonPhone: context.salonPhone,
     };
     const token = ((row.manage_token as string | null) ?? "").trim();
+    const manageUrl = token
+      ? `${context.origin}${manageAppointmentPath(token)}`
+      : undefined;
     await notifyGuestEmail({
       to: email,
       ...(change.kind === "cancelled"
@@ -98,9 +103,16 @@ export const sendSalonChangeEmail = async (
             text: formatMovedGuestEmail({
               ...about,
               previousStart: change.previousStart,
-              manageUrl: token
-                ? `${context.origin}${manageAppointmentPath(token)}`
-                : undefined,
+              manageUrl,
+            }),
+            // Replaces the old time in the client's calendar.
+            calendarFile: appointmentCalendarFile({
+              ...about,
+              id: appointmentId,
+              salonName: context.salon,
+              endTime: row.end_time as string,
+              address: context.address,
+              manageUrl,
             }),
           }),
       ...context.sender,

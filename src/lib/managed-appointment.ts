@@ -32,6 +32,8 @@ export type ManagedAppointmentView = {
   autoConfirm: boolean;
   /** Booking the same again; empty while this appointment is still ahead. */
   rebookPath: string;
+  /** Confirmed and still ahead. */
+  canAddToCalendar: boolean;
 };
 
 // The appointment with everything the page names, in one request: its linked
@@ -85,7 +87,12 @@ const serviceIdsOf = (row: ViewRow) => {
 };
 
 export type ManagedAppointmentLoad =
-  | { ok: true; appointment: ManagedAppointmentView; workspaceId: string }
+  | {
+      ok: true;
+      appointment: ManagedAppointmentView;
+      appointmentId: string;
+      workspaceId: string;
+    }
   | { ok: false; error: string };
 
 /**
@@ -138,6 +145,7 @@ export const loadManagedAppointment = async (
 
   return {
     ok: true,
+    appointmentId: row.id,
     workspaceId: row.workspace_id,
     appointment: {
       clientName: row.client_name,
@@ -156,6 +164,7 @@ export const loadManagedAppointment = async (
       rebookPath: cancellable
         ? ""
         : rebookPath(serviceIdsOf(row), row.staff_id),
+      canAddToCalendar: changeable,
     },
   };
 };

@@ -433,6 +433,7 @@ export const requestChangeByManageToken = async (
         // A visitor's sandbox holds made-up addresses; nobody is emailed.
         (await isRealSalon(supabase, row.workspace_id))
           ? sendConfirmedEmail(supabase, row.workspace_id, {
+              appointmentId: row.id,
               staffId: row.staff_id,
               serviceIds,
               manageToken,
@@ -440,6 +441,7 @@ export const requestChangeByManageToken = async (
               phone: row.phone,
               email: row.email,
               startTime: notice.startTime,
+              endTime: endIso,
               note: row.note ?? "",
               origin,
             })

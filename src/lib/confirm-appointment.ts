@@ -6,12 +6,14 @@ import { fetchClientLoyalty, readLoyaltySettings, readSiteAppearance } from "@/l
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 import { APPOINTMENT_COLUMNS } from "@/lib/appointments-data";
 import { guestEmailContext } from "@/lib/change-emails";
+import { appointmentCalendarFile } from "@/lib/calendar-file";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { type ClientLoyalty, loyaltyActiveOn } from "@/lib/loyalty";
 import {
+  calendarPath,
   createManageToken,
+  getAppOrigin,
   manageAppointmentPath,
-  manageAppointmentUrl,
 } from "@/lib/manage-token";
 import {
   formatConfirmedGuestEmail,
@@ -130,6 +132,7 @@ export const sendConfirmedEmail = async (
   supabase: AdminClient,
   workspaceId: string,
   input: {
+    appointmentId: string;
     /** Null while nobody is assigned: the email then names no employee. */
     staffId: string | null;
     serviceIds: string[];
@@ -138,14 +141,17 @@ export const sendConfirmedEmail = async (
     phone: string;
     email: string;
     startTime: string;
+    endTime: string;
     note: string;
     origin?: string;
   },
 ) => {
   if (!input.email.trim()) return;
   try {
-    const origin = input.origin?.trim().replace(/\/+$/, "") ?? "";
-    const [{ data: employee }, appearance, serviceName, manageUrl, loyalty] =
+    const origin =
+      input.origin?.trim().replace(/\/+$/, "") || (await getAppOrigin());
+    const manageUrl = `${origin}${manageAppointmentPath(input.manageToken)}`;
+    const [{ data: employee }, appearance, serviceName, loyalty] =
       await Promise.all([
         input.staffId
           ? supabase
@@ -156,12 +162,14 @@ export const sendConfirmedEmail = async (
           : { data: null },
         readSiteAppearance(workspaceId),
         serviceNamesByIds(supabase, input.serviceIds),
-        origin
-          ? `${origin}${manageAppointmentPath(input.manageToken)}`
-          : manageAppointmentUrl(input.manageToken),
         guestEmailLoyalty(supabase, workspaceId, input.phone),
       ]);
     const salon = appearance.salonName || "Salon";
+    const staffName = (employee?.name as string | undefined) ?? undefined;
+    const place = {
+      address: appearance.address,
+      salonPhone: appearance.contactPhone,
+    };
     await notifyGuestEmail({
       to: input.email,
       subject: `${salon}: termin je potvrđen`,
@@ -172,9 +180,22 @@ export const sendConfirmedEmail = async (
         serviceName,
         startTime: input.startTime,
         note: input.note,
-        staffName: (employee?.name as string | undefined) ?? undefined,
+        staffName,
         manageUrl,
         loyalty,
+        salonName: appearance.salonName,
+        ...place,
+        calendarUrl: `${origin}${calendarPath(input.manageToken)}`,
+      }),
+      calendarFile: appointmentCalendarFile({
+        id: input.appointmentId,
+        salonName: salon,
+        serviceName,
+        staffName,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        manageUrl,
+        ...place,
       }),
       replyTo: appearance.contactEmail,
       fromName: appearance.salonName,
@@ -353,6 +374,7 @@ export const confirmPendingAppointment = async (
   if (options.sendEmail) {
     const send = () =>
       sendConfirmedEmail(supabase, workspaceId, {
+        appointmentId,
         staffId: assignedStaffId,
         serviceIds,
         manageToken,
@@ -360,6 +382,7 @@ export const confirmPendingAppointment = async (
         phone: row.phone as string,
         email: (row.email as string | null) ?? "",
         startTime: row.start_time as string,
+        endTime: row.end_time as string,
         note: (row.note as string | null) ?? "",
         origin: options.origin,
       });

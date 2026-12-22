@@ -595,6 +595,7 @@ export const createSalonAppointment = async (
   if (sendEmail && email) {
     after(() =>
       sendConfirmedEmail(supabase, workspaceId, {
+        appointmentId: id,
         staffId,
         serviceIds,
         manageToken,
@@ -602,6 +603,7 @@ export const createSalonAppointment = async (
         phone,
         email,
         startTime: start.toISOString(),
+        endTime: end.toISOString(),
         note,
       }),
     );

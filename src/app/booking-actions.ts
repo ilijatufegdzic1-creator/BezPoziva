@@ -597,6 +597,7 @@ export const createAppointment = async (input: {
       // A visitor's sandbox holds made-up addresses; nobody is emailed.
       manageToken && (await isRealSalon(admin, workspaceId))
         ? sendConfirmedEmail(admin, workspaceId, {
+            appointmentId,
             staffId: savedStaffId,
             serviceIds,
             manageToken,
@@ -604,6 +605,7 @@ export const createAppointment = async (input: {
             phone,
             email,
             startTime: start.toISOString(),
+            endTime: end.toISOString(),
             note,
             origin,
           })

@@ -252,6 +252,16 @@ export function ManageAppointmentPage({
         ) : null}
       </div>
 
+      {appointment.canAddToCalendar ? (
+        // A file, not a page: the router has nothing to show for it.
+        <a
+          href={`/termin/${encodeURIComponent(token)}/kalendar`}
+          className="mt-3 self-start px-1 text-sm font-medium text-accent-text underline-offset-2 hover:underline"
+        >
+          Dodaj u kalendar
+        </a>
+      ) : null}
+
       {notice ? (
         <p className="mt-4 rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm text-muted">
           {notice}
