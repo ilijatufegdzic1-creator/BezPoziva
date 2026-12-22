@@ -284,9 +284,12 @@ const telegramMarkup = (keyboard: TelegramKeyboard) => ({
   ),
 });
 
+/** How long one Telegram call may take before it counts as failed. */
+export const TELEGRAM_TIMEOUT_MS = 10_000;
+
 /**
  * One Bot API call. Returns Telegram's `result` (true where it has none), or
- * null when the call failed. Never throws.
+ * null when the call failed, with the reason in the log. Never throws.
  */
 export const callTelegram = async (
   method: string,
@@ -301,16 +304,30 @@ export const callTelegram = async (
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
       },
     );
     const payload = (await response.json().catch(() => null)) as {
       ok?: boolean;
       result?: unknown;
+      description?: string;
     } | null;
-    if (!response.ok || !payload?.ok) return null;
+    if (!response.ok || !payload?.ok) {
+      const reason = payload?.description ?? "";
+      // An edit that changes nothing is refused too; that is no failure.
+      if (!reason.includes("message is not modified")) {
+        console.error("[telegram]", method, response.status, reason);
+      }
+      return null;
+    }
     return payload.result ?? true;
-  } catch {
+  } catch (error) {
     // Visit/booking must never fail because Telegram is down.
+    console.error(
+      "[telegram]",
+      method,
+      error instanceof Error ? `${error.name}: ${error.message}` : error,
+    );
     return null;
   }
 };
@@ -420,7 +437,10 @@ export const isPlaceholderEmail = (address: string) =>
     address.trim(),
   ) || /@(?:test|example|invalid)$/i.test(address.trim());
 
-/** True once Resend has accepted the email. Never throws. */
+/**
+ * True once Resend has accepted the email. Never throws; the reason of a
+ * failure goes to the log, without the client's address.
+ */
 export const notifyGuestEmail = async (input: {
   to: string;
   subject: string;
@@ -445,9 +465,14 @@ export const notifyGuestEmail = async (input: {
       text: input.text,
       ...(replyTo ? { replyTo } : {}),
     });
-    return !error;
-  } catch {
+    if (error) {
+      console.error("[email]", error.statusCode, error.name, error.message);
+      return false;
+    }
+    return true;
+  } catch (error) {
     // Confirming a reservation must never fail because email is down.
+    console.error("[email]", error);
     return false;
   }
 };

@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { MARKETING_SITE_URL } from "@/lib/marketing";
+import { TELEGRAM_TIMEOUT_MS } from "@/lib/notify";
 import {
   type TelegramWebhookInfo,
   TELEGRAM_ALLOWED_UPDATES,
@@ -13,6 +14,7 @@ const loadBotUsername = async () => {
   if (!token) throw new Error("Missing TELEGRAM_BOT_TOKEN");
   const response = await fetch(`https://api.telegram.org/bot${token}/getMe`, {
     cache: "no-store",
+    signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
   });
   const payload = (await response.json()) as {
     ok?: boolean;
@@ -52,6 +54,7 @@ const botCall = async (method: string, body?: Record<string, unknown>) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),
     cache: "no-store",
+    signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
   });
   const payload = (await response.json()) as {
     ok?: boolean;
