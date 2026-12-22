@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /** The same failure reaches us at most this often. */
 const REPEAT_SECONDS = 60 * 60;
-/** All failures together, so an outage does not flood the chat. */
+/** All our failures together, so an outage does not flood the chat. */
 const MAX_PER_HOUR = 15;
 
 /** Used while the database, which counts for every instance, cannot. */
@@ -38,12 +38,22 @@ const underLimit = async (key: string, limit: number) => {
   return data !== false;
 };
 
-const shouldTell = async (key: string) => {
+/**
+ * Anyone can send us an error from a browser, so those have their own, smaller
+ * share and can never use up the place of our own failures.
+ */
+const shareOf = (scope: string) =>
+  scope.startsWith("[browser]")
+    ? { key: "alert:browser", limit: 5 }
+    : { key: "alert:all", limit: MAX_PER_HOUR };
+
+const shouldTell = async (scope: string, key: string) => {
   const hash = createHash("sha256").update(key).digest("base64url").slice(0, 22);
+  const share = shareOf(scope);
   try {
     return (
       (await underLimit(`alert:${hash}`, 1)) &&
-      (await underLimit("alert:all", MAX_PER_HOUR))
+      (await underLimit(share.key, share.limit))
     );
   } catch {
     return isNewHere(hash);
@@ -62,7 +72,7 @@ export const sendErrorAlert = async (
   try {
     if (process.env.VERCEL_ENV !== "production" || isExpectedError(error)) return;
     const reason = alertReason(error);
-    if (!(await shouldTell(alertKey(scope, reason)))) return;
+    if (!(await shouldTell(scope, alertKey(scope, reason)))) return;
     if (await notifyOperatorTelegram(formatErrorAlert({ scope, reason, where }))) {
       return;
     }

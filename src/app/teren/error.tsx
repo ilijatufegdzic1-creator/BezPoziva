@@ -2,17 +2,12 @@
 
 import { RouteError } from "@/components/RouteError";
 
-export default function Error({
+export default function ErrorPage({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
-  return (
-    <RouteError
-      message={error.message || "Greška pri učitavanju."}
-      onRetry={reset}
-    />
-  );
+  return <RouteError error={error} onRetry={unstable_retry} />;
 }

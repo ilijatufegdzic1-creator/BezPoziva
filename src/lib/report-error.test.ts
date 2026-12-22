@@ -93,6 +93,15 @@ describe("sendErrorAlert", () => {
     expect(telegram).toHaveBeenCalledTimes(15);
   });
 
+  it("never lets browsers use up the place of our own failures", async () => {
+    for (const letter of "abcdefghijklmnopqrstuvwxyz") {
+      await sendErrorAlert("[browser] /", new Error(letter.repeat(3)));
+    }
+    expect(telegram).toHaveBeenCalledTimes(5);
+    await sendErrorAlert("[cron] a", new Error("boom"));
+    expect(telegram).toHaveBeenCalledTimes(6);
+  });
+
   it("still tells us, once, while the database is down", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "down" } });
     await sendErrorAlert("[db]", new Error("down"));
