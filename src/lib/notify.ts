@@ -16,7 +16,7 @@ export const formatVisitWhen = (startIso: string) => {
   return `${formatClosedDateLabel(toDateKey(start))} ${formatTime(start)}`;
 };
 
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -356,12 +356,13 @@ const telegramText = (text: string) => text.replaceAll("\\n", "\n").trim();
 
 /**
  * Sends one HTML message to one chat, with buttons under it when a keyboard
- * is given. Never throws.
+ * is given. `silent` delivers it without a sound. Never throws.
  */
 export const sendTelegramMessage = async (
   chatId: string,
   text: string,
   keyboard?: TelegramKeyboard,
+  { silent = false }: { silent?: boolean } = {},
 ) => {
   const message = telegramText(text);
   if (!chatId.trim() || !message) return false;
@@ -370,6 +371,7 @@ export const sendTelegramMessage = async (
     text: message,
     parse_mode: "HTML",
     disable_web_page_preview: true,
+    ...(silent ? { disable_notification: true } : {}),
     ...(keyboard?.length ? { reply_markup: telegramMarkup(keyboard) } : {}),
   });
   return result !== null;
@@ -430,15 +432,21 @@ export const answerTelegramCallback = async (
 };
 
 /**
- * Message to us, the people running BezPoziva: site leads, demo bookings,
- * subscriptions about to expire. Salon owners are reached through
+ * Message to us, the people running BezPoziva: site leads, visits of the
+ * demos, subscriptions about to expire. Salon owners are reached through
  * notifySalonTelegram in salon-notify.
  */
 export const notifyOperatorTelegram = (
   text: string,
   keyboard?: TelegramKeyboard,
+  options?: { silent?: boolean },
 ) =>
-  sendTelegramMessage(process.env.TELEGRAM_CHAT_ID?.trim() ?? "", text, keyboard);
+  sendTelegramMessage(
+    process.env.TELEGRAM_CHAT_ID?.trim() ?? "",
+    text,
+    keyboard,
+    options,
+  );
 
 /** `Name <address>` with the salon's name in front of our sending address. */
 export const emailFromSalon = (from: string, salonName?: string) => {

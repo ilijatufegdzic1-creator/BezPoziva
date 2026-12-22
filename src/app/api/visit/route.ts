@@ -1,7 +1,8 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-session";
 import { todayInSalon } from "@/lib/booking";
+import { isCountedVisit } from "@/lib/counted-visit";
 import { clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSiteWorkspace } from "@/lib/tenant";
@@ -16,12 +17,12 @@ const OLD_VISITOR_COOKIE = "fsdemo_vid";
  * ahead of the booking actions; the database write runs after the response
  * is sent.
  */
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const store = await cookies();
     if (store.has(OLD_VISITOR_COOKIE)) store.delete(OLD_VISITOR_COOKIE);
 
-    if (await isAdminAuthenticated()) {
+    if (!isCountedVisit(request) || (await isAdminAuthenticated())) {
       return new Response(null, { status: 204 });
     }
 
@@ -31,7 +32,7 @@ export async function POST() {
       day: visitedOn,
       workspaceId,
       ip: await clientIp(),
-      userAgent: (await headers()).get("user-agent") ?? "",
+      userAgent: request.headers.get("user-agent") ?? "",
     });
     after(async () => {
       try {

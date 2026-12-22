@@ -15,6 +15,10 @@
       "schedule": "0 1 * * *"
     },
     {
+      "path": "/api/cron/demo-visits",
+      "schedule": "50 21,22 * * *"
+    },
+    {
       "path": "/api/cron/reminders",
       "schedule": "*/10 * * * *"
     },
