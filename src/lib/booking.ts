@@ -285,19 +285,23 @@ export const DAY_FULL = [
 
 export const SALON_TIME_ZONE = "Europe/Belgrade";
 
+// One formatter for every call: making a new one costs about ten times more
+// than using it, and a calendar asks for thousands of dates.
+const zoneFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: SALON_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 const zoneParts = (value: Date) => {
   if (Number.isNaN(value.getTime())) {
     return { date: "1970-01-01", time: "00:00" };
   }
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: SALON_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(value);
+  const parts = zoneFormat.formatToParts(value);
   const read = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value ?? "";
   const hour = read("hour") === "24" ? "00" : read("hour");
