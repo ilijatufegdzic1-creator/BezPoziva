@@ -47,6 +47,7 @@ import {
 } from "@/lib/booking";
 import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
 import { useNowMs } from "@/lib/use-now-ms";
+import { useOnReturn } from "@/lib/use-on-return";
 
 type EmployeeRef = { id: string; name: string };
 type EmployeeService = { employeeId: string; serviceId: string };
@@ -323,7 +324,7 @@ export function PendingReservationsPage({
     [],
   );
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     const seq = ++loadSeq.current;
     try {
       // Only the waiting requests: employees and services do not change here.
@@ -334,11 +335,16 @@ export function PendingReservationsPage({
       setUnassigned(sortAppointmentsUpcomingFirst(next.unassigned));
       setLoaded(true);
     } catch (error) {
-      if (seq !== loadSeq.current) return;
+      if (seq !== loadSeq.current || quiet) return;
       setMessage(error instanceof Error ? error.message : "Greška pri učitavanju.");
       setLoaded(true);
     }
   }, []);
+  // A request that came while the phone was away. Not while one is being
+  // answered: its row stays until the answer is through.
+  useOnReturn(() => {
+    if (!confirmingId && !assigningId) void load(true);
+  });
 
   const offeringByAppointment = useMemo(() => {
     const next = new Map<string, EmployeeRef[]>();

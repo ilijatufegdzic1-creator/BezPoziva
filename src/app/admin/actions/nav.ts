@@ -1,5 +1,7 @@
 "use server";
 
+import { getAdminNavPendingCount } from "@/app/admin/actions/appointments";
+import { getAdminNavEventsCount } from "@/app/admin/actions/events";
 import { adminScope } from "@/lib/admin/scope";
 import { getEmployees, readClosedDays, readSalonHours } from "@/lib/admin/catalog";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
@@ -44,4 +46,13 @@ export const getAdminNavStatus = async (): Promise<AdminNavStatus> => {
   } catch {
     return EMPTY_ADMIN_NAV_STATUS;
   }
+};
+
+/** The two numbers in the navigation, read again when the admin is reopened. */
+export const getAdminNavCounts = async () => {
+  const [pendingCount, eventsCount] = await Promise.all([
+    getAdminNavPendingCount(),
+    getAdminNavEventsCount(),
+  ]);
+  return { pendingCount, eventsCount };
 };

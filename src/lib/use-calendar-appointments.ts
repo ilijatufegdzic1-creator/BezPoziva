@@ -9,6 +9,7 @@ import {
   rangeHolds,
   widenRange,
 } from "@/lib/calendar-range";
+import { useOnReturn } from "@/lib/use-on-return";
 
 type Loaded = { appointments: Appointment[]; range: CalendarRange };
 
@@ -84,6 +85,9 @@ export const useCalendarAppointments = ({
 
   /** After a change: what is on screen, read again. */
   const refresh = useCallback(() => read(false), [read]);
+  // Without a word when it fails: nobody asked, and a phone just woken up is
+  // often not online yet.
+  useOnReturn(() => void read(true));
 
   /** Days about to be shown; read only when they are not here yet. */
   const needDays = useCallback(
