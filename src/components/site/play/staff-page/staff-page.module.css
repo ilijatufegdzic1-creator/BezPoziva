@@ -1,0 +1,26 @@
+/* Plays once: a tap on the link, and the page opens out of it. */
+.root { --mini-time: 3s; }
+
+.tap { animation-name: tap; }
+
+/* The link is above the page, and beside it where there is room. */
+.page {
+  transform-origin: 50% 0;
+  animation-name: page;
+}
+
+@media (min-width: 80rem) {
+  .page { transform-origin: 0 60%; }
+}
+
+@keyframes tap {
+  0%, 24% { transform: scale(0.5); opacity: 0; }
+  32% { transform: none; opacity: 1; }
+  44%, 100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes page {
+  0%, 40% { transform: scale(0.15); opacity: 0; }
+  48% { opacity: 1; }
+  64%, 100% { transform: none; opacity: 1; }
+}

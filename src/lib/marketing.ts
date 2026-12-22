@@ -106,7 +106,7 @@ export const MARKETING_SAMPLE_REQUEST = {
   rows: [
     ["Ime", "Jelena Marković"],
     ["Usluga", "Manikir gel lak + Pedikir"],
-    ["Termin", "utorak, 22. decembar 11:30"],
+    ["Termin", "sreda, 6. januar 11:30"],
     ["Zaposleni", "Mila"],
   ],
 } as const;
@@ -118,25 +118,6 @@ export const MARKETING_FLOW = {
   salon: "Studio LUNA",
   /** Whose phone the scene shows. */
   phones: { client: "Telefon klijenta", owner: "Vaš telefon" },
-  /** The day and time step of the salon's site, after the services are chosen. */
-  pick: {
-    back: "Nazad",
-    title: "Izaberite dan",
-    summary: "Manikir gel lak + Pedikir · 120 min",
-    month: "dec",
-    days: [
-      ["PON", "21"],
-      ["UTO", "22"],
-      ["SRE", "23"],
-      ["ČET", "24"],
-      ["PET", "25"],
-    ],
-    day: "22",
-    slotsTitle: "Dostupni termini",
-    date: "utorak, 22. decembar",
-    slots: ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "17:00"],
-    slot: "11:30",
-  },
   /** The bot's chat; buttons and titles as in lib/telegram-actions.ts. */
   chat: {
     name: "BezPoziva",
@@ -148,7 +129,7 @@ export const MARKETING_FLOW = {
       rows: [
         ["Ime", "Ana Petrović"],
         ["Usluga", "Manikir gel lak"],
-        ["Termin", "sreda, 23. decembar 16:00"],
+        ["Termin", "petak, 8. januar 16:00"],
       ],
     },
     confirm: "✅ Potvrdi",
@@ -158,15 +139,21 @@ export const MARKETING_FLOW = {
   },
   /** The email the client gets once the salon confirms. */
   done: {
-    from: "Email",
     when: "sada",
+    subject: "Studio LUNA: termin je potvrđen",
     title: "Termin je potvrđen",
     rows: [
+      ["Ime", "Jelena Marković"],
       ["Usluga", "Manikir gel lak + Pedikir"],
-      ["Termin", "utorak, 22. decembar 11:30"],
+      ["Termin", "sreda, 6. januar 11:30"],
       ["Zaposleni", "Mila"],
     ],
-    manage: "Otkaži ili zatraži promenu termina",
+    salonRows: [
+      ["Adresa", "Kralja Petra 12"],
+      ["Telefon salona", "+381 62 345 6789"],
+    ],
+    manage: "Otkaži ili zatraži promenu termina:",
+    manageLink: "mojsalon.rs/termin/k3Jd9…",
   },
 } as const;
 
@@ -209,128 +196,137 @@ export const MARKETING_FEATURES_INTRO = {
   lead: "Vaši klijenti dobijaju jednostavno zakazivanje, a Vi pregled nad svakim terminom.",
 } as const;
 
-export type MarketingFeatureId = "zakazivanje" | "zahtevi" | "raspored" | "statistika";
+export type MarketingFeatureId = "raspored" | "statistika";
 
-export const MARKETING_FEATURES: readonly {
+export type MarketingFeature = {
   id: MarketingFeatureId;
-  eyebrow: string;
   title: string;
   body: string;
   points: readonly string[];
-}[] = [
-  {
-    id: "zakazivanje",
-    eyebrow: "Za Vaše klijente",
-    title: "Zakazivanje za manje od minut",
-    body: "Klijent izabere uslugu, zaposlenog i termin sa svog telefona. Bez aplikacije, bez naloga i bez čekanja da se neko javi.",
-    points: [
-      "Nude se samo stvarno slobodni termini, pa nema sudara.",
-      "Može više usluga odjednom: trajanje i cena se saberu.",
-      "Klijent bira zaposlenog ili „Prvi slobodni“.",
-    ],
-  },
-  {
-    id: "zahtevi",
-    eyebrow: "Za Vas",
-    title: "Svaki zahtev stiže Vama, a Vi odlučujete",
-    body: "Poruka stiže na telefon čim neko zakaže, otkaže ili zatraži drugi termin. Klijent dobija email tek kad Vi potvrdite.",
-    points: [
-      "Pre nego što potvrdite, termin možete da pomerite ili da mu promenite trajanje, u dva dodira.",
-      "Klijent u emailu dobija link preko kog sam otkazuje ili traži novi termin.",
-      "Pred termin klijentu stiže podsetnik emailom, 24h ili 2h ranije, kako Vi izaberete.",
-      "Obaveštenja stižu preko Telegrama, besplatne aplikacije koju Vam mi podesimo.",
-    ],
-  },
+};
+
+/** The large blocks. Each stands under the group of cards in the same place. */
+export const MARKETING_FEATURES: readonly MarketingFeature[] = [
   {
     id: "raspored",
-    eyebrow: "Za Vas",
     title: "Ceo dan pred Vama",
     body: "Svi termini su u jednom kalendaru, kao lista ili kao raspored po satima. Svaki zaposleni ima svoju boju i svoju kolonu.",
     points: [
       "Termin pomerate prevlačenjem, mišem ili prstom.",
       "Produžite ga ili skratite u koracima od 5 minuta.",
-      "Označite ko se nije pojavio.",
+      "Označite ko nije došao.",
     ],
   },
   {
     id: "statistika",
-    eyebrow: "Za Vas",
     title: "Znate koliko ste zaradili",
     body: "Rezervacije i zarada za 7 dana, 30 dana ili bilo koji period. Vidite koja usluga se najviše traži i koliko klijenata stvarno dođe.",
     points: [
       "Brojke za ceo salon ili za svakog zaposlenog posebno.",
-      "Svako veče na telefon stiže pregled dana: ko je došao, ko nije i koliko ste zaradili.",
+      "Posle svakog radnog dana na Telegram stiže pregled: koliko je klijenata došlo, koliko nije i koliko ste zaradili.",
     ],
   },
 ];
 
-export const MARKETING_SAMPLE_REVIEW = {
-  title: "Pregled dana — Studio LUNA",
-  rows: [
-    ["Završeno", "27"],
-    ["Nisu došli", "2"],
-    ["Čeka potvrdu", "3"],
-    ["Zarada", "76.300 RSD"],
-  ],
-  footer: "Sutra: 9 potvrđenih, prvi u 10:00",
-} as const;
-
 export type MarketingExtraId =
+  | "klijent-menja"
+  | "podsetnik-ocena"
+  | "lojalnost"
+  | "bez-rupa"
+  | "rucni-upis"
+  | "odmor"
+  | "zaposleni"
+  | "klijenti"
   | "izgled"
   | "promocije"
-  | "lojalnost"
-  | "klijenti"
   | "o-nama"
-  | "bez-rupa"
-  | "zaposleni"
   | "domen";
 
-export const MARKETING_EXTRAS_TITLE = "I još ovo dobijate";
-
-export const MARKETING_EXTRAS: readonly {
-  id: MarketingExtraId;
+export type MarketingExtraGroup = {
   title: string;
-  body: string;
-}[] = [
+  lead: string;
+  items: readonly { id: MarketingExtraId; title: string; body: string }[];
+};
+
+/** The small cards, in the order of the page. */
+export const MARKETING_EXTRA_GROUPS: readonly MarketingExtraGroup[] = [
   {
-    id: "izgled",
-    title: "Izgled koji je Vaš",
-    body: "Boje, fontove i naslovnu sliku birate sami ili krenete od gotovog izgleda. Menjate kad hoćete, bez programera.",
+    title: "Klijent sve završi sam",
+    lead: "Bez aplikacije i bez naloga. Bira jednu ili više usluga, zaposlenog ili „Prvi slobodni“, a nude mu se samo stvarno slobodni termini.",
+    items: [
+      {
+        id: "klijent-menja",
+        title: "Klijent sam menja termin",
+        body: "U emailu ima link preko kog otkaže ili zatraži drugo vreme. Novo vreme važi tek kad ga Vi potvrdite.",
+      },
+      {
+        id: "podsetnik-ocena",
+        title: "Podsetnik i ocena",
+        body: "Podsetnik stiže emailom, 24h ili 2h pre termina. Posle termina, ako želite, stiže i molba za ocenu, a posle ocene i dugme ka Vašem Google profilu.",
+      },
+      {
+        id: "lojalnost",
+        title: "Program lojalnosti",
+        body: "Klijenti skupljaju pečate prema tome koliko potroše, a broj pečata im stiže u emailu. Koliko pečata treba i šta je nagrada, određujete Vi.",
+      },
+    ],
   },
   {
-    id: "promocije",
-    title: "Promocije",
-    body: "Slika, tekst i nova cena, po želji samo određenim danima. Promocija se sama ugasi kad istekne.",
+    title: "Vama je dan pod kontrolom",
+    lead: "Poruka stiže na Telegram čim neko zakaže, otkaže ili zatraži drugo vreme. Potvrdite jednim dodirom, a termin pre toga možete i da pomerite.",
+    items: [
+      {
+        id: "bez-rupa",
+        title: "Dan bez rupa",
+        body: "Uključite pravilo „Bez rupa“ i sajt prvo nudi termine tik uz već zakazane, da u danu ostane što manje kratkih rupa.",
+      },
+      {
+        id: "rucni-upis",
+        title: "Neko ipak pozove?",
+        body: "Upišete ga sami za nekoliko sekundi. To vreme se odmah zauzme i na sajtu.",
+      },
+      {
+        id: "odmor",
+        title: "Odmor i neradni dani",
+        body: "Upišete odmor za jednog zaposlenog ili neradne dane za ceo salon, i ti termini se klijentima više ne nude.",
+      },
+      {
+        id: "zaposleni",
+        title: "Stranica za svakog zaposlenog",
+        body: "Svako ima svoje usluge i radno vreme, a preko ličnog linka vidi svoj raspored na telefonu, bez lozinke.",
+      },
+      {
+        id: "klijenti",
+        title: "Lista klijenata",
+        body: "Svi klijenti na jednom mestu: koliko puta su došli, kada su bili poslednji put i Vaša beleška o svakom.",
+      },
+    ],
   },
   {
-    id: "lojalnost",
-    title: "Program lojalnosti",
-    body: "Klijenti skupljaju pečate prema tome koliko potroše. Koliko pečata treba i šta je nagrada, određujete Vi.",
-  },
-  {
-    id: "klijenti",
-    title: "Lista klijenata",
-    body: "Svi klijenti na jednom mestu: koliko puta su došli, kada su bili poslednji put i ko dugo nije dolazio.",
-  },
-  {
-    id: "o-nama",
-    title: "Stranica „O nama“",
-    body: "Galerija, tekst o salonu, tim sa fotografijama, radno vreme i telefon na jedan dodir.",
-  },
-  {
-    id: "bez-rupa",
-    title: "Dan bez rupa",
-    body: "Sajt klijentima nudi termine tik uz već zakazane, pa Vam ne ostaju kratke rupe u danu.",
-  },
-  {
-    id: "zaposleni",
-    title: "Više zaposlenih",
-    body: "Svako ima svoje radno vreme i usluge koje radi. Neradne dane salona unesete jednom i ti termini se ne nude.",
-  },
-  {
-    id: "domen",
-    title: "Vaš domen",
-    body: "Sajt može da bude na Vašoj adresi, na primer mojsalon.rs.",
+    title: "Sajt koji liči na Vaš salon",
+    lead: "Sve menjate sami, sa telefona ili računara, kad god hoćete.",
+    items: [
+      {
+        id: "izgled",
+        title: "Izgled koji je Vaš",
+        body: "Boje, fontove i naslovnu sliku birate sami ili krenete od gotovog izgleda. Menjate kad hoćete, bez programera.",
+      },
+      {
+        id: "promocije",
+        title: "Promocije",
+        body: "Slika, tekst i nova cena, po želji samo određenim danima. Promocija se sama ugasi kad istekne.",
+      },
+      {
+        id: "o-nama",
+        title: "Stranica „O nama“",
+        body: "Galerija, tekst o salonu, tim sa fotografijama, radno vreme i telefon na jedan dodir.",
+      },
+      {
+        id: "domen",
+        title: "Vaš domen",
+        body: "Sajt može da bude na Vašoj adresi, na primer mojsalon.rs.",
+      },
+    ],
   },
 ];
 

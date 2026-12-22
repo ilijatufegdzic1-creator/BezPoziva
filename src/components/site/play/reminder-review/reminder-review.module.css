@@ -1,0 +1,23 @@
+/* Plays once: the email arrives, then the stars fill. */
+.root { --mini-time: 4s; }
+
+.email { animation-name: email; }
+.star { animation-name: star; }
+.word { animation-name: word; }
+
+@keyframes email {
+  0%, 4% { opacity: 0; transform: translateY(-1rem) scale(0.97); }
+  16%, 100% { opacity: 1; transform: none; }
+}
+
+/* Each star starts a little after the one before it. */
+@keyframes star {
+  0%, 48% { opacity: 0; transform: scale(0.3); }
+  54% { opacity: 1; transform: scale(1.18); }
+  58%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes word {
+  0%, 72% { opacity: 0; }
+  78%, 100% { opacity: 1; }
+}

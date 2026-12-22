@@ -1,6 +1,9 @@
+import Image from "next/image";
 import { PhoneFrame } from "@/components/site/DeviceFrame";
 import { FlowPlayer } from "@/components/site/FlowPlayer";
 import { SCREEN, STACK, TAP, scene } from "@/components/site/flow";
+import { middle } from "@/components/site/play/place";
+import { SHOTS } from "@/components/site/shots";
 import { MARKETING_FLOW, MARKETING_SAMPLE_REQUEST } from "@/lib/marketing";
 
 const PlaneIcon = () => (
@@ -22,62 +25,20 @@ const MailIcon = () => (
   </svg>
 );
 
+const SIZES = "(max-width: 48rem) 74vw, 290px";
+const FINGER = `${TAP} -ml-[1.5em] -mt-[1.5em] h-[3em] w-[3em]`;
+
+/** Where the client taps, in pixels of the two screenshots. */
+const NEXT = { left: 58, top: 1766, width: 785, height: 144 };
+const SLOT = { left: 594, top: 1136, width: 248, height: 108 };
+
 /** Scene 1, second half: the client picks the day and the time. */
-function PickScreen() {
-  const { pick, salon } = MARKETING_FLOW;
-  return (
-    <div style={scene(0)} className={`site-flow-pick site-flow-salon ${SCREEN} px-[1.2em] pt-[1.6em]`}>
-      <div className="flex items-center">
-        <span className="rounded-full border border-accent-muted/60 px-[1em] py-[0.4em] text-[0.8em]">
-          {pick.back}
-        </span>
-        <span className="font-display ml-[1.8em] text-[0.8em] tracking-[0.28em]">{salon}</span>
-      </div>
-      <p className="font-display mt-[1.1em] text-[1.5em] font-bold leading-tight">{pick.title}</p>
-      <p className="mt-[0.6em] text-[0.82em] leading-snug text-muted">{pick.summary}</p>
-      <div className="-mr-[1.2em] mt-[0.9em] flex gap-[0.5em] overflow-hidden">
-        {pick.days.map(([name, number]) => (
-          <div
-            key={number}
-            className={`w-[4em] shrink-0 rounded-[1em] border py-[0.75em] text-center ${
-              number === pick.day
-                ? "border-surface bg-surface text-background"
-                : "border-accent-muted/30 bg-on-accent/70"
-            }`}
-          >
-            <p className="text-[0.65em] leading-tight">{name}</p>
-            <p className="mt-[0.25em] text-[1.15em] font-semibold leading-tight">{number}</p>
-            <p className="mt-[0.2em] text-[0.7em] leading-tight">{pick.month}</p>
-          </div>
-        ))}
-      </div>
-      <p className="font-display mt-[1.5em] text-[1.15em] font-bold leading-tight">
-        {pick.slotsTitle}
-      </p>
-      <p className="mt-[0.3em] text-[0.82em] text-muted">{pick.date}</p>
-      <div className="mt-[0.9em] grid grid-cols-3 gap-[0.5em]">
-        {pick.slots.map((slot) => (
-          <div key={slot} className="relative">
-            <p
-              style={slot === pick.slot ? scene(0) : undefined}
-              className={`rounded-[0.65em] border border-accent-muted/30 bg-on-accent/70 py-[0.75em] text-center text-[0.9em] ${
-                slot === pick.slot ? "site-flow-chosen" : ""
-              }`}
-            >
-              {slot}
-            </p>
-            {slot === pick.slot ? (
-              <span
-                style={scene(0, 0.56)}
-                className={`${TAP} left-1/2 top-1/2 -ml-[1.25em] -mt-[1.25em] h-[2.5em] w-[2.5em]`}
-              />
-            ) : null}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+const PickScreen = () => (
+  <div style={scene(0)} className={`site-flow-pick ${SCREEN}`}>
+    <Image src={SHOTS["klijent-termin"]} alt="" sizes={SIZES} className="h-full w-full" />
+    <span style={{ ...middle(SLOT), ...scene(0, 0.56) }} className={FINGER} />
+  </div>
+);
 
 const BUBBLE =
   "mr-[0.8em] rounded-[1em] rounded-bl-[0.3em] bg-on-accent px-[0.85em] py-[0.75em] shadow-[0_1px_2px_rgba(85,38,61,0.16)]";
@@ -165,41 +126,39 @@ function ChatScreen() {
   );
 }
 
-/** Scene 4: the confirmation as the client reads it. */
+/** Scene 4: the confirmation as the client reads it, worded as in lib/notify.ts. */
 function DoneScreen() {
   const { done, salon } = MARKETING_FLOW;
+  const lines = (rows: readonly (readonly [string, string])[]) =>
+    rows.map(([label, value]) => (
+      <p key={label}>
+        {label}: {value}
+      </p>
+    ));
   return (
-    <div style={scene(3)} className={`site-flow-done site-flow-salon ${SCREEN} px-[1.2em] pt-[1.6em]`}>
-      <div className="flex items-center gap-[0.5em] text-[0.78em] text-muted">
-        <span className="flex h-[2em] w-[2em] items-center justify-center rounded-full bg-foreground text-background">
-          <MailIcon />
-        </span>
-        <span className="font-semibold text-foreground">{done.from}</span>
-        <span className="ml-auto">{done.when}</span>
-      </div>
-      <div className="mt-[5.5em] flex flex-col items-center text-center">
+    <div style={scene(3)} className={`site-flow-done ${SCREEN} bg-on-accent px-[1.2em] pt-[1.6em]`}>
+      <p className="mt-[1.2em] text-[1.35em] font-semibold leading-tight">{done.subject}</p>
+      <div className="mt-[1.1em] flex items-center gap-[0.7em] border-b border-accent-muted/30 pb-[1em]">
         <span
           style={scene(3)}
-          className="site-flow-pop flex h-[4.4em] w-[4.4em] items-center justify-center rounded-full bg-surface text-background"
+          className="site-flow-pop flex h-[2.5em] w-[2.5em] items-center justify-center rounded-full bg-surface text-background"
         >
-          <svg viewBox="0 0 24 24" className="h-[2.3em] w-[2.3em]" fill="none">
-            <path d="m5.5 12.5 4.2 4.2L18.5 7.8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <MailIcon />
         </span>
-        <p className="font-display mt-[1.1em] text-[0.8em] tracking-[0.28em]">{salon}</p>
-        <p className="font-display mt-[0.35em] text-[1.5em] font-bold leading-tight">{done.title}</p>
+        <span className="font-semibold">{salon}</span>
+        <span className="ml-auto text-[0.85em] text-muted">{done.when}</span>
       </div>
-      <dl className="mt-[1.4em] space-y-[0.7em] rounded-[1em] border border-accent-muted/30 bg-on-accent/80 p-[1em] text-[0.92em] leading-snug">
-        {done.rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-[0.88em] text-muted">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-[1.2em] text-center text-[0.78em] text-muted underline underline-offset-[0.25em]">
-        {done.manage}
-      </p>
+      <div className="mt-[1.2em] space-y-[1em] leading-relaxed">
+        <div>
+          <p>{done.title}.</p>
+          {lines(done.rows)}
+        </div>
+        <div>{lines(done.salonRows)}</div>
+        <div>
+          <p>{done.manage}</p>
+          <p className="text-accent underline underline-offset-[0.2em]">{done.manageLink}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -237,13 +196,10 @@ export function HeroExplainer() {
             alt=""
             eager
             className="site-flow-phone"
-            sizes="(max-width: 48rem) 74vw, 290px"
+            sizes={SIZES}
           >
             <div className="site-flow-screens absolute inset-0">
-              <span
-                style={scene(0, 0.14)}
-                className={`${TAP} bottom-[2.2%] left-1/2 -ml-[1.5em] h-[3em] w-[3em]`}
-              />
+              <span style={{ ...middle(NEXT), ...scene(0, 0.14) }} className={FINGER} />
               <PickScreen />
               <ChatScreen />
               <DoneScreen />

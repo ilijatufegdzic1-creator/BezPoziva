@@ -4,7 +4,7 @@ import {
   HAIR_DEMO_URL,
   isMarketingHost,
   MARKETING_CONTACT_URL,
-  MARKETING_EXTRAS,
+  MARKETING_EXTRA_GROUPS,
   MARKETING_FAQ,
   MARKETING_FEATURES,
   MARKETING_INDUSTRIES,
@@ -34,7 +34,10 @@ const llmsText = () => {
     ...MARKETING_FEATURES.map(
       (feature) => `- ${feature.title}: ${feature.body} ${feature.points.join(" ")}`,
     ),
-    ...MARKETING_EXTRAS.map((extra) => `- ${extra.title}: ${extra.body}`),
+    ...MARKETING_EXTRA_GROUPS.flatMap((group) => [
+      `- ${group.title}: ${group.lead}`,
+      ...group.items.map((extra) => `- ${extra.title}: ${extra.body}`),
+    ]),
     "",
     "## Cena",
     "",

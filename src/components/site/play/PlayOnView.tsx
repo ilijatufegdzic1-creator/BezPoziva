@@ -41,7 +41,8 @@ export function PlayOnView({
           setState((current) => (current === "run" || current === "hold" ? "hold" : "wait"));
         }
       },
-      { rootMargin: "-30% 0px -30% 0px" },
+      // A card waits until half of it shows, also in a row that is swiped.
+      loop ? { rootMargin: "-30% 0px -30% 0px" } : { rootMargin: "-15% 0px -15% 0px", threshold: 0.5 },
     );
     observer.observe(node);
     return () => observer.disconnect();

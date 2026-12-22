@@ -1,0 +1,84 @@
+/* Plays once: the mark moves to the next name and that look takes the page. */
+.root { --mini-time: 5s; }
+
+/* The mark lies on the last of three names, side by side or one under another. */
+.marker {
+  inset: 0.25rem 0.25rem 0.25rem auto;
+  width: calc((100% - 0.5rem) / 3);
+  animation-name: marker-across;
+}
+
+@media (min-width: 64rem) {
+  .marker {
+    inset: auto 0.25rem 0.25rem;
+    width: auto;
+    height: calc((100% - 0.5rem) / 3);
+    animation-name: marker-down;
+  }
+}
+
+.firstName { animation-name: first-name; }
+.secondName { animation-name: second-name; }
+.lastName { animation-name: last-name; }
+
+/* A frame leaves to the left and its page moves against it, so the page stands
+   still and only its edge travels. Gone, it is also unseen: no line at the side. */
+.firstFrame, .secondFrame { transform: translateX(-100%); }
+.firstPage, .secondPage { transform: translateX(100%); opacity: 0; }
+
+.firstFrame { animation-name: first-frame; }
+.firstPage { animation-name: first-page; }
+.secondFrame { animation-name: second-frame; }
+.secondPage { animation-name: second-page; }
+
+@keyframes marker-across {
+  0%, 18% { transform: translateX(-200%); }
+  25%, 56% { transform: translateX(-100%); }
+  63%, 100% { transform: none; }
+}
+
+@keyframes marker-down {
+  0%, 18% { transform: translateY(-200%); }
+  25%, 56% { transform: translateY(-100%); }
+  63%, 100% { transform: none; }
+}
+
+@keyframes first-name {
+  0%, 19% { color: var(--background); }
+  24%, 100% { color: inherit; }
+}
+
+@keyframes second-name {
+  0%, 19% { color: var(--foreground); }
+  24%, 57% { color: var(--background); }
+  62%, 100% { color: inherit; }
+}
+
+@keyframes last-name {
+  0%, 57% { color: var(--foreground); }
+  62%, 100% { color: var(--background); }
+}
+
+@keyframes first-frame {
+  0%, 24% { transform: none; }
+  42%, 100% { transform: translateX(-100%); }
+}
+
+@keyframes first-page {
+  0%, 24% { transform: none; opacity: 1; }
+  42% { transform: translateX(100%); opacity: 1; }
+  42.1%, 100% { transform: translateX(100%); opacity: 0; }
+}
+
+@keyframes second-frame {
+  0%, 62% { transform: none; }
+  80%, 100% { transform: translateX(-100%); }
+}
+
+/* Unseen under the first look, or its dark edge shows around the corners. */
+@keyframes second-page {
+  0%, 23% { transform: none; opacity: 0; }
+  23.1%, 62% { transform: none; opacity: 1; }
+  80% { transform: translateX(100%); opacity: 1; }
+  80.1%, 100% { transform: translateX(100%); opacity: 0; }
+}

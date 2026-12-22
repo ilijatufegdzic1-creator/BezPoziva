@@ -8,7 +8,7 @@ const LABEL =
 
 /** The part of the day that is shown, in minutes from midnight. */
 const FROM = 9 * 60;
-const TO = 14 * 60;
+const TO = 13 * 60 + 30;
 
 const span = (start: number, end: number): CSSProperties => ({
   left: `${((start - FROM) / (TO - FROM)) * 100}%`,
@@ -70,7 +70,7 @@ export function NoGaps() {
               style={span(start, start + 45)}
               className={`site-anim absolute inset-y-0 p-0.5 ${move}`}
             >
-              <span className="flex h-full items-center justify-center rounded-md bg-surface text-xs font-semibold tabular-nums text-background">
+              <span className="flex h-full items-center justify-center rounded-md bg-surface text-[0.6875rem] font-semibold md:text-xs tabular-nums text-background">
                 <Swap before={before} after={after} />
               </span>
             </span>
@@ -78,7 +78,7 @@ export function NoGaps() {
         </div>
         <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted">
           <span>09:00</span>
-          <span>14:00</span>
+          <span>13:30</span>
         </div>
 
         <p className="mt-2 text-base font-semibold">

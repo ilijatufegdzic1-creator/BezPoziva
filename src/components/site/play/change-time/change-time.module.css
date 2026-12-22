@@ -1,0 +1,58 @@
+/* Plays once: the salon confirms, the old time is crossed out, the two swap. */
+.root { --mini-time: 4.5s; }
+
+.asked { animation-name: asked; }
+.old { animation-name: old; }
+.waiting { animation-name: waiting; }
+.strike { animation-name: strike; }
+.before { animation-name: before; }
+.after { animation-name: after; }
+
+/* One row down is its height and the gap between them. */
+@keyframes asked {
+  0%, 39% {
+    transform: translateY(calc(100% + 0.5rem));
+    background-color: var(--on-accent);
+    color: var(--foreground);
+  }
+  43%, 58% {
+    transform: translateY(calc(100% + 0.5rem));
+    background-color: var(--surface);
+    color: var(--background);
+  }
+  76%, 100% { transform: none; }
+}
+
+@keyframes old {
+  0%, 39% {
+    transform: translateY(calc(-100% - 0.5rem));
+    background-color: var(--surface);
+    color: var(--background);
+  }
+  43%, 58% {
+    transform: translateY(calc(-100% - 0.5rem));
+    background-color: color-mix(in srgb, var(--on-accent) 50%, transparent);
+    color: var(--muted);
+  }
+  76%, 100% { transform: none; }
+}
+
+@keyframes waiting {
+  0%, 39% { opacity: 1; }
+  44%, 100% { opacity: 0; }
+}
+
+@keyframes strike {
+  0%, 40% { transform: scaleX(0); }
+  52%, 100% { transform: none; }
+}
+
+@keyframes before {
+  0%, 40% { opacity: 1; }
+  40.1%, 100% { opacity: 0; }
+}
+
+@keyframes after {
+  0%, 40% { opacity: 0; }
+  40.1%, 100% { opacity: 1; }
+}

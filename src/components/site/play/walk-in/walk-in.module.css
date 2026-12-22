@@ -1,0 +1,46 @@
+/* Plays once: the button opens the form, the name is typed and saved, the
+   appointment drops into the free hour. */
+.root { --mini-time: 5.6s; }
+
+.button { animation-name: button; }
+.form { animation-name: form; }
+.name { animation-name: name; }
+.save { animation-name: save; }
+.drop { animation-name: drop; }
+.free { animation-name: free; }
+
+@keyframes button {
+  0%, 11% { transform: none; }
+  14% { transform: scale(0.92); }
+  18%, 100% { transform: none; }
+}
+
+@keyframes form {
+  0%, 17% { opacity: 0; transform: translateY(0.5rem); }
+  22%, 64% { opacity: 1; transform: none; }
+  68%, 100% { opacity: 0; transform: none; }
+}
+
+/* A letter at a time. */
+@keyframes name {
+  0%, 26% { clip-path: inset(0 100% 0 0); animation-timing-function: steps(15); }
+  48%, 100% { clip-path: inset(0); }
+}
+
+@keyframes save {
+  0%, 56% { transform: none; }
+  59% { transform: scale(0.92); }
+  63%, 100% { transform: none; }
+}
+
+/* In heights of an hour; it lands a touch low and settles. */
+@keyframes drop {
+  0%, 67% { opacity: 0; transform: translateY(-60%) scale(1.04); animation-timing-function: ease-in; }
+  79% { opacity: 1; transform: translateY(9%); }
+  84%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes free {
+  0%, 72% { opacity: 1; }
+  78%, 100% { opacity: 0; }
+}

@@ -1,14 +1,8 @@
-import adminCekaju from "./shots/admin-cekaju.png";
 import adminKlijenti from "./shots/admin-klijenti.png";
-import adminPomeri from "./shots/admin-pomeri.png";
 import adminRasporedDesktop from "./shots/admin-raspored-desktop.png";
-import adminStatistikaPregled from "./shots/admin-statistika-pregled.png";
 import klijentTermin from "./shots/klijent-termin.png";
 import klijentUsluge from "./shots/klijent-usluge.png";
 import oNama from "./shots/o-nama.jpg";
-import pocetnaKrem from "./shots/pocetna-krem.jpg";
-import pocetnaSljiva from "./shots/pocetna-sljiva.jpg";
-import pocetnaZlatni from "./shots/pocetna-zlatni.jpg";
 
 /**
  * Screenshots of the product, all from the Studio LUNA demo salon. Imported
@@ -18,15 +12,9 @@ import pocetnaZlatni from "./shots/pocetna-zlatni.jpg";
 export const SHOTS = {
   "klijent-usluge": klijentUsluge,
   "klijent-termin": klijentTermin,
-  "admin-cekaju": adminCekaju,
-  "admin-pomeri": adminPomeri,
   "admin-raspored-desktop": adminRasporedDesktop,
-  "admin-statistika-pregled": adminStatistikaPregled,
   "admin-klijenti": adminKlijenti,
   "o-nama": oNama,
-  "pocetna-sljiva": pocetnaSljiva,
-  "pocetna-zlatni": pocetnaZlatni,
-  "pocetna-krem": pocetnaKrem,
 } as const;
 
 export type ShotId = keyof typeof SHOTS;

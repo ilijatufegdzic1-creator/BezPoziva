@@ -158,6 +158,30 @@
   box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.65);
 }
 
+/* A group of cards is a row to swipe on a phone, edge to edge, with the next
+   card showing. The padding leaves room for the cards' shadows. */
+@media (max-width: 47.99rem) {
+  .site-swipe {
+    display: flex;
+    gap: 0.75rem;
+    margin-inline: -1.25rem;
+    padding: 0.25rem 1.25rem 2rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: none;
+  }
+
+  .site-swipe::-webkit-scrollbar {
+    display: none;
+  }
+
+  .site-swipe > * {
+    flex: 0 0 min(84%, 21rem);
+    scroll-snap-align: start;
+  }
+}
+
 /* A coloured band and the wavy edges that take its colour. */
 .site-tone-plum {
   --site-tone: var(--surface);
@@ -212,11 +236,6 @@
   line-height: 1.4;
 }
 
-/* The salon's own page colours, as in the screenshot under these screens. */
-.site-flow-salon {
-  background: linear-gradient(200deg, #d8c6b5, #efe0ca 28%, #f5e8d0 48%);
-}
-
 .site-flow-chatbg {
   background: color-mix(in srgb, var(--accent-muted) 26%, var(--glow));
 }
@@ -247,10 +266,6 @@
 
   .site-flow-pick {
     animation-name: site-flow-pick;
-  }
-
-  .site-flow-chosen {
-    animation-name: site-flow-chosen;
   }
 
   .site-flow-chat {
@@ -307,6 +322,13 @@
   }
 }
 
+/* Asked for less motion: not even the delays run. */
+@media (prefers-reduced-motion: reduce) {
+  .site-anim {
+    animation: none !important;
+  }
+}
+
 /*
  * PlayOnView sets the state: "idle" before script runs, "wait" until the
  * picture is reached for the first time, "run", and "hold" for a loop that is
@@ -358,22 +380,6 @@
   }
 }
 
-@keyframes site-flow-chosen {
-  0%,
-  15.6% {
-    border-color: color-mix(in srgb, var(--accent-muted) 30%, transparent);
-    background-color: color-mix(in srgb, var(--on-accent) 70%, transparent);
-    color: var(--foreground);
-  }
-  16.4%,
-  100% {
-    border-color: var(--surface);
-    background-color: var(--surface);
-    color: var(--background);
-  }
-}
-
-/* The chat stays for two scenes, until the last screen has covered it. */
 @keyframes site-flow-chat {
   0% {
     opacity: 0;
@@ -559,8 +565,7 @@
   }
 }
 
-/* Small marks that arrive as their block scrolls in: ticks, loyalty points,
-   the old price being struck. Each is complete without the animation. */
+/* Ticks that arrive as their block scrolls in, complete without the animation. */
 @keyframes site-pop {
   from {
     opacity: 0;
@@ -572,44 +577,12 @@
   }
 }
 
-@keyframes site-strike {
-  from {
-    text-decoration-color: transparent;
-  }
-  to {
-    text-decoration-color: currentColor;
-  }
-}
-
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .site-pop {
       animation: site-pop cubic-bezier(0.34, 1.56, 0.64, 1) both;
       animation-timeline: view();
       animation-range: cover calc(12% + var(--i, 0) * 3%) cover calc(22% + var(--i, 0) * 3%);
-    }
-
-    .site-strike {
-      animation: site-strike linear both;
-      animation-timeline: view();
-      animation-range: cover 16% cover 26%;
-    }
-
-    /* A card that clips its content hides the page scroll from what is inside
-       it, so those marks follow the card itself: they arrive once it is fully
-       in view. */
-    .site-view {
-      view-timeline-name: --site-view;
-    }
-
-    .site-view .site-pop {
-      animation-timeline: --site-view;
-      animation-range: contain calc(var(--i, 0) * 7%) contain calc(12% + var(--i, 0) * 7%);
-    }
-
-    .site-view .site-strike {
-      animation-timeline: --site-view;
-      animation-range: contain 4% contain 18%;
     }
   }
 }

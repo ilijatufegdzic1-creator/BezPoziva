@@ -1,0 +1,36 @@
+/* Plays once: the time off is entered, its days are swept over and go grey. */
+.root { --mini-time: 4.2s; }
+
+.empty { animation-name: empty; }
+.entry { animation-name: entry; }
+.open { animation-name: open; }
+.sweep { animation-name: sweep; }
+.still { animation-name: still; }
+
+@keyframes empty {
+  0%, 18% { opacity: 1; }
+  22%, 100% { opacity: 0; }
+}
+
+@keyframes entry {
+  0%, 21% { opacity: 0; }
+  27%, 100% { opacity: 1; }
+}
+
+/* Goes under the sweep, so only the grey day is left when that fades. */
+@keyframes open {
+  0%, 60% { opacity: 1; }
+  60.1%, 100% { opacity: 0; }
+}
+
+@keyframes sweep {
+  0%, 32% { opacity: 0; transform: translateX(-100%); }
+  32.1% { opacity: 1; }
+  56%, 66% { opacity: 1; transform: none; }
+  78%, 100% { opacity: 0; transform: none; }
+}
+
+@keyframes still {
+  0%, 32% { transform: translateX(100%); }
+  56%, 100% { transform: none; }
+}

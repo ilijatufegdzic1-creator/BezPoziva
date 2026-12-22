@@ -1,0 +1,41 @@
+/* Plays once: a line goes through the price, it steps back, the new one is there. */
+.root { --mini-time: 3.6s; }
+
+/* Grows from the start of its line of text: 14px as 24px. */
+.original {
+  transform-origin: 0 76%;
+  animation-name: original;
+}
+
+.strike {
+  transform-origin: 0 50%;
+  animation-name: strike;
+}
+
+.current { animation-name: current; }
+
+.badge {
+  transform-origin: 0 50%;
+  animation-name: badge;
+}
+
+@keyframes original {
+  0%, 44% { transform: scale(1.714); color: var(--foreground); }
+  58%, 100% { transform: none; color: var(--muted); }
+}
+
+@keyframes strike {
+  0%, 24% { transform: scaleX(0); }
+  38%, 100% { transform: none; }
+}
+
+@keyframes current {
+  0%, 50% { transform: translateX(0.75rem); opacity: 0; }
+  66%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes badge {
+  0%, 66% { transform: scale(0.6); opacity: 0; }
+  74% { transform: scale(1.08); opacity: 1; }
+  79%, 100% { transform: none; opacity: 1; }
+}

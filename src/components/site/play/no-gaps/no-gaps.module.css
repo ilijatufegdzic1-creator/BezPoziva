@@ -51,11 +51,11 @@
 }
 
 @keyframes before {
-  0%, 62% { opacity: 1; }
-  62.1%, 100% { opacity: 0; }
+  0%, 69% { opacity: 1; }
+  69.1%, 100% { opacity: 0; }
 }
 
 @keyframes after {
-  0%, 62% { opacity: 0; }
-  62.1%, 100% { opacity: 1; }
+  0%, 69% { opacity: 0; }
+  69.1%, 100% { opacity: 1; }
 }

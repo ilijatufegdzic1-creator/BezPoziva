@@ -1,0 +1,26 @@
+/* Plays once: a stamp lands every 0.3s, from 0.5s on. */
+.root { --mini-time: 4s; }
+
+.stamp {
+  animation-name: stamp;
+  animation-delay: calc(0.5s + var(--i) * 0.3s);
+}
+
+/* Eleven lines, the last one stays. */
+.progress {
+  transform: translateY(-90.909%);
+  animation-name: progress;
+}
+
+/* Lands after 0.2s. */
+@keyframes stamp {
+  0% { transform: scale(1.9) rotate(-14deg); opacity: 0; animation-timing-function: ease-in; }
+  5% { transform: scale(0.9); opacity: 1; }
+  9%, 100% { transform: none; opacity: 1; }
+}
+
+/* One line up as each stamp lands: ten steps of 0.3s, the first at 0.7s. */
+@keyframes progress {
+  0%, 10% { transform: none; animation-timing-function: steps(10, end); }
+  85%, 100% { transform: translateY(-90.909%); }
+}
