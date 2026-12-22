@@ -28,6 +28,21 @@ describe("appointment callback data", () => {
     }
   });
 
+  it("names a request for another time by the start of its id", () => {
+    for (const action of ["confirm", "cancel", "cancel-yes", "back"] as const) {
+      const data = appointmentCallbackData(action, ID, MAJA);
+      expect(parseAppointmentCallback(data)).toEqual({
+        action,
+        appointmentId: ID,
+        changeKey: "e5f6a7b8",
+      });
+      expect(new TextEncoder().encode(data).length).toBeLessThanOrEqual(64);
+    }
+    expect(parseAppointmentCallback(`ok:${ID}:`)).toBeNull();
+    expect(parseAppointmentCallback(`ok:${ID}:zzzzzzzz`)).toBeNull();
+    expect(parseAppointmentCallback(`ok:${ID}:e5f6a7b8:x`)).toBeNull();
+  });
+
   it("fits Telegram's 64-byte limit", () => {
     for (const action of ["confirm", "cancel", "cancel-yes", "back"] as const) {
       expect(
@@ -108,6 +123,19 @@ describe("keyboards", () => {
       },
     ]);
     expect(pendingKeyboard(ID, "http://localhost:3000")).toHaveLength(1);
+  });
+
+  it("turns a change down instead of cancelling", () => {
+    expect(pendingKeyboard(ID, "", MAJA)).toEqual([
+      [
+        { text: "✅ Potvrdi", data: `ok:${ID}:e5f6a7b8` },
+        { text: "✖️ Odbij", data: `no:${ID}:e5f6a7b8` },
+      ],
+    ]);
+    expect(cancelStepKeyboard(ID, MAJA)[0]?.[0]).toEqual({
+      text: "Da, odbij",
+      data: `no!:${ID}:e5f6a7b8`,
+    });
   });
 
   it("offers an employee per button, two in a row, plus the admin link", () => {

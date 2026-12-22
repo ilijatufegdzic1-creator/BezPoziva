@@ -1,3 +1,4 @@
+import { expireWaitingChanges } from "@/lib/expire-pending";
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
 import { sendDueReviewRequests } from "@/lib/send-review-requests";
 import { sendDueStaffReminders } from "@/lib/send-staff-reminders";
@@ -17,12 +18,17 @@ const isAuthorized = (request: Request) => {
  * reminder time, Telegram reminders to owners to pick an employee for a
  * confirmed appointment that starts within two hours and still has none, and
  * "rate us" emails to clients whose appointment ended as long ago as their
- * salon chose.
+ * salon chose. First it closes the requests for another time that no salon
+ * answered in time, so their clients hear soon that the old time stands.
  */
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  await expireWaitingChanges().catch((error) =>
+    console.error("[cron] reminders changes", error),
+  );
 
   // One kind failing must not hold back the others.
   const [clients, staff, reviews] = await Promise.allSettled([

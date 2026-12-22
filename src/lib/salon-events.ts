@@ -21,6 +21,12 @@ export const SALON_EVENT_TYPES = [
   "client_move_request",
   /** A client took another time in a salon that confirms at once. */
   "client_moved",
+  /** The client took back a request for another time. */
+  "change_withdrawn",
+  /** The salon turned down another time; the appointment stays as it was. */
+  "change_declined",
+  /** Nobody answered in time; the appointment stays as it was. */
+  "change_expired",
   /** The salon cancelled an appointment or refused a reservation. */
   "salon_cancelled",
   "salon_moved",
@@ -42,6 +48,8 @@ export const isSalonEventType = (value: unknown): value is SalonEventType =>
 export type SalonEventMeta = {
   /** Where the appointment stood before a move. */
   previousStart?: string;
+  /** The time a client asked for and did not get. */
+  requestedStart?: string;
   rating?: number;
   comment?: string;
   /** The employee a rating is for, so the row can lead to their profile. */
@@ -89,6 +97,9 @@ const FILTER_TYPES: Record<
     "confirmed",
     "client_move_request",
     "client_moved",
+    "change_withdrawn",
+    "change_declined",
+    "change_expired",
     "salon_moved",
     "salon_added",
   ],
@@ -131,6 +142,9 @@ const TITLES: Record<SalonEventType, string> = {
   client_cancelled: "Klijent je otkazao termin",
   client_move_request: "Klijent traži drugi termin",
   client_moved: "Klijent je promenio termin",
+  change_withdrawn: "Klijent je odustao od promene termina",
+  change_declined: "Promena nije prihvaćena, ostaje stari termin",
+  change_expired: "Promena nije potvrđena na vreme, ostaje stari termin",
   salon_cancelled: "Termin je otkazan",
   salon_moved: "Termin je pomeren",
   salon_added: "Upisan je nov termin",
@@ -145,7 +159,10 @@ export const salonEventTitle = (event: SalonEvent) => {
   if (event.type === "review" && event.meta.rating) {
     return `Nova ocena: ${event.meta.rating}/5`;
   }
-  const title = TITLES[event.type];
+  const title =
+    event.type === "confirmed" && event.meta.previousStart
+      ? "Promena termina je potvrđena"
+      : TITLES[event.type];
   // The owner's own actions name nobody; an employee's name theirs.
   return event.actorName ? `${title} (zaposleni: ${event.actorName})` : title;
 };
@@ -193,7 +210,15 @@ export const salonEventExtra = (event: SalonEvent) => {
   }
   if (event.meta.previousStart) {
     const before = formatEventWhen(event.meta.previousStart);
-    return before ? `Ranije: ${before}` : "";
+    if (!before) return "";
+    // Until the salon answers, the old time is the one that holds.
+    return event.type === "client_move_request"
+      ? `Sadašnji termin: ${before}`
+      : `Ranije: ${before}`;
+  }
+  if (event.meta.requestedStart) {
+    const asked = formatEventWhen(event.meta.requestedStart);
+    return asked ? `Traženo vreme: ${asked}` : "";
   }
   return "";
 };

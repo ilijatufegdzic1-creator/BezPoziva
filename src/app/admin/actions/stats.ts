@@ -379,6 +379,9 @@ const countByStartHour = async (
         .select("start_time")
         .eq("workspace_id", workspaceId)
         .neq("status", "cancelled")
+        // As in workspace_week_stats: a request for another time is not one
+        // more appointment.
+        .is("change_of", null)
         .gte("start_time", startAt)
         .lt("start_time", endAt);
       if (staffFilter) query = query.eq("staff_id", staffFilter);

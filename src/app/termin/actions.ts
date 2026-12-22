@@ -5,10 +5,17 @@ import {
   type Appointment,
   type AppointmentStatus,
   bookingHorizonMessage,
+  formatTime,
   isWithinBookingHorizon,
   normalizeDateKey,
+  toDateKey,
   toDateTime,
 } from "@/lib/booking";
+import {
+  readOpenChange,
+  removeWaitingChange,
+  requestAppointmentChange,
+} from "@/lib/appointment-change-data";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
 import { saveReview } from "@/lib/appointment-review";
@@ -29,6 +36,7 @@ import {
   type TelegramKeyboard,
   calendarLinkKeyboard,
   CHANGE_REQUEST_TITLE,
+  CHANGE_WITHDRAWN_TITLE,
   CLIENT_MOVED_TITLE,
   pendingKeyboard,
   staffChoiceKeyboard,
@@ -37,7 +45,6 @@ import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import {
   appointmentDuration,
   loadSchedulingCatalog,
-  moveAppointment,
   offeringCandidateIds,
   slotsForAppointment,
 } from "@/lib/scheduling";
@@ -159,6 +166,8 @@ const notifyOwner = (
     startTime: string;
     note?: string;
     staffName?: string;
+    previousStart?: string;
+    answerBy?: string;
   },
   keyboard?: TelegramKeyboard,
 ) => {
@@ -272,6 +281,23 @@ export const cancelByManageToken = async (token: string) => {
   }
 };
 
+/**
+ * What this client may move the appointment to that day. The time it already
+ * has is left out: asking for it would change nothing.
+ */
+const changeSlots = (
+  appointment: Appointment,
+  dateKey: string,
+  catalog: Parameters<typeof slotsForAppointment>[2],
+  rules: Awaited<ReturnType<typeof rulesFor>>["rules"],
+) => {
+  const current = new Date(appointment.startTime);
+  const taken = toDateKey(current) === dateKey ? formatTime(current) : "";
+  return slotsForAppointment(appointment, dateKey, catalog, { rules }).filter(
+    (slot) => slot !== taken,
+  );
+};
+
 export const getChangeSlots = async (token: string, date: string) => {
   try {
     const dateKey = normalizeDateKey(date);
@@ -303,7 +329,7 @@ export const getChangeSlots = async (token: string, date: string) => {
     );
     return {
       ok: true as const,
-      slots: slotsForAppointment(appointment, dateKey, catalog, { rules }),
+      slots: changeSlots(appointment, dateKey, catalog, rules),
     };
   } catch (error) {
     return failure("slots", error, "Greška pri učitavanju termina.");
@@ -349,9 +375,7 @@ export const requestChangeByManageToken = async (
       row.workspace_id,
       dateKey,
     );
-    const available = slotsForAppointment(appointment, dateKey, catalog, {
-      rules,
-    });
+    const available = changeSlots(appointment, dateKey, catalog, rules);
     if (!available.includes(slotValue)) {
       return { ok: false as const, error: "Termin više nije slobodan." };
     }
@@ -364,25 +388,32 @@ export const requestChangeByManageToken = async (
       start.getTime() + appointmentDuration(appointment, catalog) * 60 * 1000,
     );
 
-    const outcome = await moveAppointment(supabase, {
+    const result = await requestAppointmentChange(supabase, {
       id: row.id,
       workspaceId: row.workspace_id,
+      currentStart: new Date(row.start_time),
       start,
       end,
       candidateIds: offeringCandidateIds(appointment, catalog, dateKey, start, end),
-      clientRequest: true,
     });
-    if (outcome === "slot_taken") {
+    if (result.outcome === "slot_taken") {
       return { ok: false as const, error: "Termin više nije slobodan." };
     }
-    if (outcome === "not_confirmed") {
+    if (result.outcome === "already_waiting") {
+      return {
+        ok: false as const,
+        error:
+          "Već ste zatražili promenu. Sačekajte odgovor salona ili odustanite od nje.",
+      };
+    }
+    if (result.outcome === "not_confirmed") {
       return {
         ok: false as const,
         error: "Promena nije dostupna za ovaj termin.",
       };
     }
 
-    const [serviceName, employee, moved, origin] = await Promise.all([
+    const [serviceName, employee, origin] = await Promise.all([
       serviceNamesByIds(supabase, serviceIds),
       row.staff_id
         ? supabase
@@ -392,13 +423,6 @@ export const requestChangeByManageToken = async (
             .maybeSingle()
             .then((result) => result.data)
         : Promise.resolve(null),
-      // A salon with „Uvek potvrdi“ on keeps it confirmed at the new time.
-      supabase
-        .from("appointments")
-        .select("status")
-        .eq("id", row.id)
-        .maybeSingle()
-        .then((result) => result.data),
       getAppOrigin(),
     ]);
     const notice = {
@@ -407,28 +431,31 @@ export const requestChangeByManageToken = async (
       email: row.email,
       serviceName,
       startTime: start.toISOString(),
+      previousStart: row.start_time,
       note: row.note ?? "",
       staffName: (employee?.name as string | undefined) ?? undefined,
     };
+    const waiting = result.outcome === "waiting" ? result : null;
 
     after(() =>
       recordAppointmentEvent(
         supabase,
         row.workspace_id,
-        row.id,
-        moved?.status === "confirmed" ? "client_moved" : "client_move_request",
+        waiting?.changeId ?? row.id,
+        waiting ? "client_move_request" : "client_moved",
         { meta: { previousStart: row.start_time } },
       ),
     );
 
-    if (moved?.status !== "confirmed") {
-      // The new time waits for the owner, who answers with the buttons.
+    if (waiting) {
+      // The new time waits for the owner, who answers with the buttons; until
+      // then the client keeps the old one.
       notifyOwner(
         row.workspace_id,
         "changes",
         CHANGE_REQUEST_TITLE,
-        notice,
-        pendingKeyboard(row.id, origin),
+        { ...notice, answerBy: waiting.answerBy },
+        pendingKeyboard(row.id, origin, waiting.changeId),
       );
       return { ok: true as const, confirmed: false };
     }
@@ -477,6 +504,50 @@ export const requestChangeByManageToken = async (
     return { ok: true as const, confirmed: true };
   } catch (error) {
     return failure("change", error, "Greška pri slanju zahteva.");
+  }
+};
+
+/** The client changes their mind about another time and keeps the old one. */
+export const withdrawChangeByManageToken = async (token: string) => {
+  try {
+    if (!(await consumeRateLimit("manage", 20, 60 * 60))) {
+      return { ok: false as const, error: RATE_LIMITED_MESSAGE };
+    }
+    const loaded = await loadRowByToken(token);
+    if (!loaded) return { ok: false as const, error: "Link nije važeći." };
+    const { supabase, row } = loaded;
+    const change = await readOpenChange(supabase, row.id);
+    const removed = change
+      ? await removeWaitingChange(supabase, row.workspace_id, change.id)
+      : null;
+    if (!removed) {
+      return {
+        ok: false as const,
+        error: "Salon je u međuvremenu odgovorio na zahtev.",
+      };
+    }
+    const { requestedStart } = removed;
+    const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
+    const serviceName = await serviceNamesByIds(supabase, serviceIds);
+    after(() =>
+      recordAppointmentEvent(
+        supabase,
+        row.workspace_id,
+        row.id,
+        "change_withdrawn",
+        { meta: { requestedStart } },
+      ),
+    );
+    notifyOwner(row.workspace_id, "changes", CHANGE_WITHDRAWN_TITLE, {
+      clientName: row.client_name,
+      phone: row.phone,
+      email: row.email,
+      serviceName,
+      startTime: row.start_time,
+    });
+    return { ok: true as const };
+  } catch (error) {
+    return failure("withdraw", error, "Greška pri odustajanju od promene.");
   }
 };
 

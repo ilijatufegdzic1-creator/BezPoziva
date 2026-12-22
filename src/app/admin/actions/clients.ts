@@ -273,6 +273,8 @@ const readClientVisits = async (
       .from("appointments")
       .select("client_name, email, status, start_time", { count: "exact" })
       .eq("workspace_id", workspaceId)
+      // A request for another time is not one more appointment.
+      .is("change_of", null)
       .eq("phone_key", phoneKey)
       .order("start_time", { ascending: false })
       .order("id")
@@ -296,6 +298,7 @@ const readClientHistory = async (
       .from("appointments")
       .select(APPOINTMENT_WITH_PRICES_COLUMNS)
       .eq("workspace_id", workspaceId)
+      .is("change_of", null)
       .eq("phone_key", phoneKey)
       .order("start_time", { ascending: false })
       .order("id")

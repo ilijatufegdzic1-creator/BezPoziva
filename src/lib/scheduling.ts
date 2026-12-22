@@ -147,12 +147,17 @@ export const loadSchedulingCatalog = async (
 
 export type SchedulingCatalog = Awaited<ReturnType<typeof loadSchedulingCatalog>>;
 
+/**
+ * Everything booked but the appointment being moved. For a client's request
+ * for another time that is also the appointment it would move.
+ */
 export const busyExcept = (
   catalog: SchedulingCatalog,
   appointmentId: string,
+  changeOf?: string,
 ): BusyInterval[] =>
   catalog.appointments
-    .filter((item) => item.id !== appointmentId)
+    .filter((item) => item.id !== appointmentId && item.id !== changeOf)
     .map(({ staffId, startTime, endTime, status }) => ({
       staffId,
       startTime,
@@ -231,7 +236,11 @@ export const placementProblem = (
   }
   return hasCapacity({
     employees: offering,
-    appointments: busyExcept(catalog, appointment.id),
+    appointments: busyExcept(
+      catalog,
+      appointment.id,
+      appointment.change?.appointmentId,
+    ),
     staffId: appointment.staffId,
     date: dateKey,
     start,

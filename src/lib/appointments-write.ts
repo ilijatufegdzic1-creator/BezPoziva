@@ -212,7 +212,12 @@ export const loadRescheduleDay = async (
         .select(APPOINTMENT_WITH_SERVICES_COLUMNS)
         .eq("workspace_id", workspaceId)
         .in("status", ["pending", "confirmed", "completed"])
-        .neq("id", id)
+        // Nor the appointment that a request for another time would move.
+        .not(
+          "id",
+          "in",
+          `(${[id, appointment.change?.appointmentId].filter(Boolean).join(",")})`,
+        )
         .gt("end_time", from)
         .lt("start_time", to)
         .order("start_time", { ascending: true }),

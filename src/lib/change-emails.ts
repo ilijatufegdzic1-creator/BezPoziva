@@ -6,6 +6,7 @@ import { appointmentCalendarFile } from "@/lib/calendar-file";
 import { getAppOrigin, manageAppointmentPath } from "@/lib/manage-token";
 import {
   formatCancelledGuestEmail,
+  formatChangeNotMadeEmail,
   formatMovedGuestEmail,
   notifyGuestEmail,
 } from "@/lib/notify";
@@ -49,6 +50,72 @@ export const guestEmailContext = async (
       fromName: appearance.salonName,
     },
   };
+};
+
+/**
+ * Tells the client that the time they asked for is not theirs and that their
+ * appointment stands as it was. A failed send is ignored.
+ */
+export const sendChangeNotMadeEmail = async (
+  supabase: AdminClient,
+  workspaceId: string,
+  appointmentId: string,
+  input: {
+    reason: "declined" | "expired";
+    requestedStart: string;
+    /** See guestEmailContext. */
+    origin?: string;
+  },
+) => {
+  try {
+    const { data: row, error } = await supabase
+      .from("appointments")
+      .select("service_id, staff_id, email, status, start_time, manage_token")
+      .eq("id", appointmentId)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const email = ((row?.email as string | null) ?? "").trim();
+    // Cancelled or over in the meantime: there is no time that still stands.
+    if (
+      !row ||
+      !email ||
+      row.status !== "confirmed" ||
+      new Date(row.start_time as string).getTime() <= Date.now()
+    ) {
+      return;
+    }
+    const context = await guestEmailContext(
+      supabase,
+      workspaceId,
+      {
+        id: appointmentId,
+        serviceId: row.service_id as string,
+        staffId: (row.staff_id as string | null) ?? null,
+      },
+      input.origin,
+    );
+    const token = ((row.manage_token as string | null) ?? "").trim();
+    await notifyGuestEmail({
+      to: email,
+      subject: `${context.salon}: ostaje dosadašnji termin`,
+      text: formatChangeNotMadeEmail({
+        reason: input.reason,
+        serviceName: context.serviceName,
+        startTime: row.start_time as string,
+        requestedStart: input.requestedStart,
+        staffName: context.staffName,
+        salonPhone: context.salonPhone,
+        manageUrl: token
+          ? `${context.origin}${manageAppointmentPath(token)}`
+          : undefined,
+      }),
+      ...context.sender,
+    });
+  } catch (error) {
+    // The answer is already saved.
+    console.error("[change not made email]", error);
+  }
 };
 
 /**

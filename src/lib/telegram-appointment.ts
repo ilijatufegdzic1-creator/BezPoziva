@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AppointmentStatus } from "@/lib/booking";
+import { type OpenChange, readOpenChange } from "@/lib/appointment-change-data";
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
 import {
   confirmPendingAppointment,
@@ -20,6 +21,9 @@ import {
   type AppointmentTap,
   type TelegramKeyboard,
   appointmentNoticeTitle,
+  CHANGE_CONFIRMED_TITLE,
+  CHANGE_DECLINED_TITLE,
+  CHANGE_REQUEST_TITLE,
   cancelStepKeyboard,
   matchesStaffKey,
   pendingKeyboard,
@@ -38,6 +42,8 @@ export type AppointmentTapResult = {
   /** Or swap only its buttons. */
   keyboard?: TelegramKeyboard;
 };
+
+const CHANGE_NOT_WAITING = "Ovaj zahtev za promenu više ne čeka odgovor.";
 
 const NOT_FOUND: AppointmentTapResult = {
   toast: "Rezervacija nije pronađena.",
@@ -74,13 +80,15 @@ const loadRow = async (supabase: AdminClient, appointmentId: string) => {
 
 /**
  * The message as it should read now. It has buttons only while something is
- * still to be answered: a waiting reservation, or a confirmed one nobody is
- * assigned to.
+ * still to be answered: a waiting reservation, a request for another time, or
+ * a confirmed one nobody is assigned to.
  */
 const renderMessage = async (
   supabase: AdminClient,
   row: Row,
   origin: string,
+  change: OpenChange | null = null,
+  title = "",
 ) => {
   const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
   const [serviceName, employee] = await Promise.all([
@@ -96,23 +104,32 @@ const renderMessage = async (
   ]);
   const needsStaff = row.status === "confirmed" && !row.staff_id;
   const text = formatTelegramBooking(
-    appointmentNoticeTitle(
-      row.status,
-      row.client_reschedule_requested === true,
-      !needsStaff,
-    ),
+    change
+      ? CHANGE_REQUEST_TITLE
+      : title ||
+          appointmentNoticeTitle(
+            row.status,
+            row.client_reschedule_requested === true,
+            !needsStaff,
+          ),
     {
       clientName: row.client_name,
       phone: row.phone ?? "",
       email: row.email ?? "",
       serviceName,
-      startTime: row.start_time,
+      startTime: change?.startTime ?? row.start_time,
+      ...(change
+        ? { previousStart: row.start_time, answerBy: change.answerBy }
+        : {}),
       note: row.note ?? "",
       staffName:
         (employee?.name as string | undefined) ??
         (needsStaff ? "Nije izabran" : "Prvi slobodni"),
     },
   );
+  if (change) {
+    return { text, keyboard: pendingKeyboard(row.id, origin, change.id) };
+  }
   if (row.status === "pending") {
     return { text, keyboard: pendingKeyboard(row.id, origin) };
   }
@@ -145,12 +162,73 @@ export const handleAppointmentTap = async (
   const workspaceId = row.workspace_id;
   const origin = await salonOrigin(supabase, workspaceId);
   /** Reads the row again, since the action may have changed it. */
-  const current = async (toast: string, alert = false) => {
-    const fresh = (await loadRow(supabase, appointmentId)) ?? row;
-    return { toast, alert, message: await renderMessage(supabase, fresh, origin) };
+  const current = async (toast: string, alert = false, title = "") => {
+    const [fresh, open] = await Promise.all([
+      loadRow(supabase, appointmentId),
+      readOpenChange(supabase, appointmentId),
+    ]);
+    return {
+      toast,
+      alert,
+      message: await renderMessage(supabase, fresh ?? row, origin, open, title),
+    };
   };
 
   if (action === "back") return current("");
+
+  /** The buttons under a client's request to move this appointment. */
+  const answerChange = async (
+    asked: "confirm" | "cancel" | "cancel-yes",
+    change: OpenChange,
+  ): Promise<AppointmentTapResult> => {
+    const told = row.email?.trim() ? " Klijent dobija email." : "";
+    if (asked === "cancel") {
+      return {
+        toast: "Odbiti promenu? Klijentu ostaje stari termin.",
+        keyboard: cancelStepKeyboard(appointmentId, change.id),
+      };
+    }
+    if (asked === "cancel-yes") {
+      const rejected = await rejectPendingAppointment(
+        supabase,
+        workspaceId,
+        change.id,
+        { sendEmail: true, origin },
+      );
+      if (rejected.ok) {
+        return current(
+          `Promena je odbijena.${told}`,
+          false,
+          CHANGE_DECLINED_TITLE,
+        );
+      }
+      return rejected.error === NOT_PENDING_ERROR
+        ? current(CHANGE_NOT_WAITING)
+        : current("Odbijanje nije uspelo. Pokušajte ponovo.", true);
+    }
+    const accepted = await confirmPendingAppointment(
+      supabase,
+      workspaceId,
+      change.id,
+      { sendEmail: true, origin },
+    );
+    if (accepted.ok) {
+      return current(
+        `Promena je potvrđena.${told}`,
+        false,
+        CHANGE_CONFIRMED_TITLE,
+      );
+    }
+    if ("conflict" in accepted || "needsStaff" in accepted) {
+      return current(
+        `${accepted.error} Otvorite admin da završite potvrdu.`,
+        true,
+      );
+    }
+    return accepted.error === NOT_PENDING_ERROR
+      ? current(CHANGE_NOT_WAITING)
+      : current(accepted.error, true);
+  };
 
   if (tap.action === "staff") {
     const { data: employees, error } = await supabase
@@ -177,6 +255,15 @@ export const handleAppointmentTap = async (
       return current(`${assigned.error} Otvorite admin da dodelite.`, true);
     }
     return current(assigned.error, assigned.error !== STAFF_ALREADY_CHOSEN_ERROR);
+  }
+
+  if (action !== "staff" && tap.changeKey) {
+    const change = await readOpenChange(supabase, appointmentId);
+    // Answered, taken back, or replaced by a newer request.
+    if (!change || !matchesStaffKey(change.id, tap.changeKey)) {
+      return current(CHANGE_NOT_WAITING);
+    }
+    return answerChange(action, change);
   }
 
   if (action === "cancel") {

@@ -2,7 +2,11 @@ import "server-only";
 
 import { after } from "next/server";
 import type { AppointmentStatus } from "@/lib/booking";
-import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
+import { readOpenChange } from "@/lib/appointment-change-data";
+import {
+  expireUnconfirmedAppointments,
+  expireWaitingChanges,
+} from "@/lib/expire-pending";
 import { readBookingAutomation } from "@/lib/booking-automation";
 import { cancelBlockFor, readBookingRules } from "@/lib/booking-rules-data";
 import { rebookPath } from "@/lib/rebook";
@@ -28,6 +32,11 @@ export type ManagedAppointmentView = {
   salonName: string;
   canCancel: boolean;
   canRequestChange: boolean;
+  /**
+   * The other time the client asked for, while the salon has not answered:
+   * until it does, the appointment stands as it is.
+   */
+  change: { startTime: string; answerBy: string } | null;
   /**
    * Why the cancel button is missing although the appointment is still
    * ahead: too little time is left, or the salon's monthly limit, as a
@@ -133,12 +142,17 @@ export const loadManagedAppointment = async (
   }
   const status = (lapsed ? "cancelled" : row.status) as AppointmentStatus;
 
-  const [appearance, automation, rules, options] = await Promise.all([
+  const [appearance, automation, rules, options, open] = await Promise.all([
     fetchSiteAppearanceByWorkspace(row.workspace_id),
     readBookingAutomation(supabase, row.workspace_id),
     readBookingRules(supabase, row.workspace_id),
     fetchSalonOptions(row.workspace_id),
+    status === "confirmed" && future ? readOpenChange(supabase, row.id) : null,
   ]);
+  // Past its deadline the request is over, though its row may still be there.
+  const change =
+    open && new Date(open.answerBy).getTime() > Date.now() ? open : null;
+  if (open && !change) after(() => expireWaitingChanges(row.workspace_id));
 
   // What the appointment itself allows; the salon's notice holds back both
   // buttons, its monthly limit of cancellations only one.
@@ -173,7 +187,10 @@ export const loadManagedAppointment = async (
       clientRescheduleRequested: Boolean(row.client_reschedule_requested),
       salonName: appearance.salonName.trim() || "Salon",
       canCancel: cancellable && !cancelNotice,
-      canRequestChange: changeable && !tooLate,
+      canRequestChange: changeable && !tooLate && !change,
+      change: change
+        ? { startTime: change.startTime, answerBy: change.answerBy }
+        : null,
       manageNotice: cancelNotice ?? "",
       autoConfirm: automation.autoConfirm,
       rebookPath: cancellable

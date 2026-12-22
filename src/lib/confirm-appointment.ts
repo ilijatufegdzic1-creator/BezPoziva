@@ -4,8 +4,10 @@ import { after } from "next/server";
 import { normalizePhone, todayInSalon } from "@/lib/booking";
 import { fetchClientLoyalty, readLoyaltySettings, readSiteAppearance } from "@/lib/admin/catalog";
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
+import { CHANGE_EXPIRED_ERROR } from "@/lib/appointment-change";
+import { removeWaitingChange } from "@/lib/appointment-change-data";
 import { APPOINTMENT_COLUMNS } from "@/lib/appointments-data";
-import { guestEmailContext } from "@/lib/change-emails";
+import { guestEmailContext, sendChangeNotMadeEmail } from "@/lib/change-emails";
 import { appointmentCalendarFile } from "@/lib/calendar-file";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { type ClientLoyalty, loyaltyActiveOn } from "@/lib/loyalty";
@@ -63,6 +65,8 @@ export const staffConflict = async (
   workspaceId: string,
   input: {
     appointmentId: string;
+    /** The appointment this one would move: it leaves its own time. */
+    changeOf?: string | null;
     staffId: string;
     startTime: string;
     endTime: string;
@@ -75,7 +79,11 @@ export const staffConflict = async (
     .eq("workspace_id", workspaceId)
     .eq("staff_id", input.staffId)
     .not("status", "in", "(cancelled,no_show)")
-    .neq("id", input.appointmentId)
+    .not(
+      "id",
+      "in",
+      `(${[input.appointmentId, input.changeOf].filter(Boolean).join(",")})`,
+    )
     .lt("start_time", input.endTime)
     .gt("end_time", input.startTime)
     .order("start_time")
@@ -213,6 +221,9 @@ export const sendConfirmedEmail = async (
  * `allowOverlap`. `needsStaff` means nobody is assigned and more than one
  * employee could take it; with `withoutStaff` such a reservation is confirmed
  * as it is and the owner picks the employee later.
+ *
+ * A client's request for another time (`change_of`) is confirmed the same
+ * way, but what is left is the appointment itself, moved.
  */
 export const confirmPendingAppointment = async (
   supabase: AdminClient,
@@ -252,12 +263,37 @@ export const confirmPendingAppointment = async (
   if (row.status !== "pending") {
     return { ok: false as const, error: NOT_PENDING_ERROR };
   }
-  if (new Date(row.start_time as string).getTime() <= Date.now()) {
+  const changeOf = (row.change_of as string | null) ?? null;
+  const answerBy = changeOf
+    ? ((row.change_expires_at as string | null) ?? (row.start_time as string))
+    : (row.start_time as string);
+  if (
+    Math.min(
+      new Date(row.start_time as string).getTime(),
+      new Date(answerBy).getTime(),
+    ) <= Date.now()
+  ) {
     await expireUnconfirmedAppointments(workspaceId, supabase);
     return {
       ok: false as const,
-      error: "Termin je već počeo, rezervacija je otkazana.",
+      error: changeOf
+        ? CHANGE_EXPIRED_ERROR
+        : "Termin je već počeo, rezervacija je otkazana.",
     };
+  }
+  let originalStaffId: string | null = null;
+  let savedToken: unknown = row.manage_token;
+  if (changeOf) {
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("staff_id, manage_token")
+      .eq("id", changeOf)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
+    if (error) return { ok: false as const, error: error.message };
+    if (!data) return { ok: false as const, error: NOT_PENDING_ERROR };
+    originalStaffId = (data.staff_id as string | null) ?? null;
+    savedToken = data.manage_token;
   }
 
   let serviceIds: string[];
@@ -276,7 +312,9 @@ export const confirmPendingAppointment = async (
     };
   }
 
-  let assignedStaffId = (row.staff_id as string | null) ?? null;
+  // An employee may have been picked for the appointment since the request.
+  let assignedStaffId =
+    (row.staff_id as string | null) ?? originalStaffId;
   if (!assignedStaffId) {
     let nextStaffId = options.staffId?.trim() ?? "";
     if (!nextStaffId && offeringIds.length === 1) {
@@ -322,6 +360,7 @@ export const confirmPendingAppointment = async (
   if (assignedStaffId) {
     const conflict = await staffConflict(supabase, workspaceId, {
       appointmentId,
+      changeOf,
       staffId: assignedStaffId,
       startTime: row.start_time as string,
       endTime: row.end_time as string,
@@ -330,51 +369,78 @@ export const confirmPendingAppointment = async (
     if (conflict) return conflict;
   }
 
-  const existingToken =
-    typeof row.manage_token === "string" && row.manage_token.trim()
-      ? row.manage_token.trim()
-      : "";
+  const existingToken = typeof savedToken === "string" ? savedToken.trim() : "";
   const manageToken = existingToken || createManageToken();
+  // What is confirmed in the end, and what the client is written about.
+  const finalId = changeOf ?? appointmentId;
 
-  const patch: {
-    status: "confirmed";
-    staff_id?: string;
-    manage_token: string;
-    client_reschedule_requested: boolean;
-  } = {
-    status: "confirmed",
-    manage_token: manageToken,
-    client_reschedule_requested: false,
-  };
-  if (assignedStaffId && assignedStaffId !== row.staff_id) {
-    patch.staff_id = assignedStaffId;
-  }
-
-  const { data: updated, error } = await supabase
-    .from("appointments")
-    .update(patch)
-    .eq("id", appointmentId)
-    .eq("workspace_id", workspaceId)
-    .eq("status", "pending")
-    .select("id");
-  if (error) {
-    return {
-      ok: false as const,
-      error: error.code === "23505" ? SAME_START_ERROR : error.message,
+  if (changeOf) {
+    const { data: acceptedId, error } = await supabase.rpc(
+      "accept_appointment_change",
+      {
+        p_change_id: appointmentId,
+        p_workspace_id: workspaceId,
+        p_staff_id: assignedStaffId,
+      },
+    );
+    if (error) {
+      return {
+        ok: false as const,
+        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+      };
+    }
+    if (!acceptedId) return { ok: false as const, error: NOT_PENDING_ERROR };
+    if (!existingToken) {
+      await supabase
+        .from("appointments")
+        .update({ manage_token: manageToken })
+        .eq("id", changeOf)
+        .is("manage_token", null);
+    }
+  } else {
+    const patch: {
+      status: "confirmed";
+      staff_id?: string;
+      manage_token: string;
+      client_reschedule_requested: boolean;
+    } = {
+      status: "confirmed",
+      manage_token: manageToken,
+      client_reschedule_requested: false,
     };
-  }
-  if (!updated?.length) {
-    return { ok: false as const, error: NOT_PENDING_ERROR };
+    if (assignedStaffId && assignedStaffId !== row.staff_id) {
+      patch.staff_id = assignedStaffId;
+    }
+
+    const { data: updated, error } = await supabase
+      .from("appointments")
+      .update(patch)
+      .eq("id", appointmentId)
+      .eq("workspace_id", workspaceId)
+      .eq("status", "pending")
+      .select("id");
+    if (error) {
+      return {
+        ok: false as const,
+        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+      };
+    }
+    if (!updated?.length) {
+      return { ok: false as const, error: NOT_PENDING_ERROR };
+    }
   }
 
-  await recordAppointmentEvent(supabase, workspaceId, appointmentId, "confirmed", {
+  await recordAppointmentEvent(supabase, workspaceId, finalId, "confirmed", {
     actorName: options.actorName,
+    ...(changeOf && row.change_from
+      ? { meta: { previousStart: row.change_from as string } }
+      : {}),
   });
 
   if (options.sendEmail) {
     const send = () =>
       sendConfirmedEmail(supabase, workspaceId, {
-        appointmentId,
+        appointmentId: finalId,
         staffId: assignedStaffId,
         serviceIds,
         manageToken,
@@ -399,6 +465,9 @@ export const confirmPendingAppointment = async (
  * checked who is asking. Only a reservation that still waits is touched, so
  * two answers at once cannot both land. With `sendEmail` the client is told,
  * with the way to ask for another time; a failed send is ignored.
+ *
+ * Turning down a request for another time leaves the client's appointment as
+ * it was, and the email says so.
  */
 export const rejectPendingAppointment = async (
   supabase: AdminClient,
@@ -412,6 +481,36 @@ export const rejectPendingAppointment = async (
     actorName?: string;
   },
 ) => {
+  try {
+    const change = await removeWaitingChange(supabase, workspaceId, appointmentId);
+    if (change) {
+      const { requestedStart } = change;
+      await recordAppointmentEvent(
+        supabase,
+        workspaceId,
+        change.appointmentId,
+        "change_declined",
+        { actorName: options.actorName, meta: { requestedStart } },
+      );
+      if (options.sendEmail) {
+        // Whoever turned it down does not wait for the email.
+        after(() =>
+          sendChangeNotMadeEmail(supabase, workspaceId, change.appointmentId, {
+            reason: "declined",
+            requestedStart,
+            origin: options.origin,
+          }),
+        );
+      }
+      return { ok: true as const };
+    }
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: error instanceof Error ? error.message : "Odbijanje nije uspelo.",
+    };
+  }
+
   const { data, error } = await supabase
     .from("appointments")
     .update({ status: "cancelled", client_reschedule_requested: false })

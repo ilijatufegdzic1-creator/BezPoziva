@@ -39,12 +39,18 @@ import {
   CANCEL_APPOINTMENT_LABELS,
   appointmentServiceIds,
   appointmentServiceLabel,
+  type AppointmentChange,
   cancelQuestion,
   formatDayLabel,
   formatTime,
   sortAppointmentsUpcomingFirst,
   toDateKey,
 } from "@/lib/booking";
+import {
+  changeLabel,
+  DECLINE_CHANGE_QUESTION,
+} from "@/lib/appointment-change";
+import { formatEventWhen } from "@/lib/salon-events";
 import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
 import { useNowMs } from "@/lib/use-now-ms";
 import { useOnReturn } from "@/lib/use-on-return";
@@ -192,6 +198,21 @@ function CardHead({
         <PhoneIcon />
       </a>
     </div>
+  );
+}
+
+/** What a request for another time changes, and until when it waits. */
+function ChangeLine({ item }: { item: Appointment & { change: AppointmentChange } }) {
+  return (
+    <p className="mt-2 text-sm">
+      <span className="font-medium">
+        Promena {changeLabel(item.change.from, item.startTime)}
+      </span>
+      <span className="mt-0.5 block text-xs text-muted">
+        Ako ne odgovorite do {formatEventWhen(item.change.answerBy)}, klijentu
+        ostaje stari termin.
+      </span>
+    </p>
   );
 }
 
@@ -488,6 +509,8 @@ export function PendingReservationsPage({
     return { ok: true as const };
   };
 
+  const cancelItem = appointments.find((item) => item.id === cancelId);
+
   const handleCancel = async (id: string) => {
     const result = await updateAppointmentStatus(id, "cancelled");
     if (!result.ok) {
@@ -614,10 +637,11 @@ export function PendingReservationsPage({
             </p>
           ) : (
             appointments.map((item) => {
-              // A change the client asked for has no time of its own: the
-              // reservation's would say when it was first made.
+              // An older kind of request moved the reservation itself, whose
+              // time of sending would say when it was first made.
               const sentAgo =
-                nowMs === null || item.clientRescheduleRequested
+                nowMs === null ||
+                (item.clientRescheduleRequested && !item.change)
                   ? ""
                   : sentAgoLabel(item.createdAt, nowMs);
               const offering = offeringByAppointment.get(item.id) ?? [];
@@ -661,6 +685,9 @@ export function PendingReservationsPage({
                         </button>
                       }
                     />
+                    {item.change ? (
+                      <ChangeLine item={{ ...item, change: item.change }} />
+                    ) : null}
                     {sentAgo ? (
                       <p className="mt-1.5 text-xs text-muted">
                         Poslato {sentAgo}
@@ -726,7 +753,7 @@ export function PendingReservationsPage({
                       className={`${footerButtonClass} border-l border-accent-muted/30 text-danger hover:bg-danger/10`}
                     >
                       <CancelIcon />
-                      Otkaži
+                      {item.change ? "Odbij" : "Otkaži"}
                     </button>
                   </div>
                 </article>
@@ -785,10 +812,12 @@ export function PendingReservationsPage({
       ) : null}
       {cancelId ? (
         <ConfirmCancelModal
-          title={cancelQuestion(
-            appointments.find((item) => item.id === cancelId),
-          )}
-          {...CANCEL_APPOINTMENT_LABELS}
+          {...(cancelItem?.change
+            ? DECLINE_CHANGE_QUESTION
+            : {
+                title: cancelQuestion(cancelItem),
+                ...CANCEL_APPOINTMENT_LABELS,
+              })}
           onClose={() => setCancelId(null)}
           onConfirm={() => {
             const id = cancelId;

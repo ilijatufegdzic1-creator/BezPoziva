@@ -87,6 +87,15 @@ export const isValidPhone = (value: string) => {
   return digits >= 8 && digits <= 15;
 };
 
+export type AppointmentChange = {
+  /** The confirmed appointment that would move. */
+  appointmentId: string;
+  /** When it starts now. */
+  from: string;
+  /** Until when the salon can answer. */
+  answerBy: string;
+};
+
 export type Appointment = {
   id: string;
   clientName: string;
@@ -105,6 +114,11 @@ export type Appointment = {
   note: string;
   status: AppointmentStatus;
   clientRescheduleRequested?: boolean;
+  /**
+   * Set on a client's request to move a confirmed appointment: this one only
+   * holds the new time, and goes away with the salon's answer.
+   */
+  change?: AppointmentChange;
   /** When the reservation was made. */
   createdAt?: string;
 };

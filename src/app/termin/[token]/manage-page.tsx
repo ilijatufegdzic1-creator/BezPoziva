@@ -7,10 +7,12 @@ import {
   getChangeSlots,
   getManagedAppointment,
   requestChangeByManageToken,
+  withdrawChangeByManageToken,
 } from "@/app/termin/actions";
 // The type comes straight from its module: re-exported from the actions file
 // it is taken for a server action and every action there fails to load.
 import type { ManagedAppointmentView } from "@/lib/managed-appointment";
+import { formatEventWhen } from "@/lib/salon-events";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { DeadEnd } from "@/components/DeadEnd";
 import { Dialog } from "@/components/Dialog";
@@ -109,6 +111,7 @@ export function ManageAppointmentPage({
   const [slotsForDate, setSlotsForDate] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const cells = useMemo(() => monthCells(year, month), [year, month]);
   const lastDate = lastBookableDate(today, appointment?.horizon);
@@ -205,9 +208,23 @@ export function ManageAppointmentPage({
     setMessage(
       result.confirmed
         ? "Termin je pomeren. Potvrda Vam stiže na email."
-        : "Zahtev za promenu je poslat. Novi termin važi tek kada salon potvrdi.",
+        : "Zahtev za promenu je poslat.",
     );
     await refresh();
+  };
+
+  const handleWithdraw = async () => {
+    if (withdrawing) return;
+    setWithdrawing(true);
+    setMessage("");
+    const result = await withdrawChangeByManageToken(token);
+    setMessage(
+      result.ok
+        ? "Odustali ste od promene. Važi Vaš dosadašnji termin."
+        : result.error,
+    );
+    await refresh();
+    setWithdrawing(false);
   };
 
   if (!appointment) {
@@ -269,9 +286,36 @@ export function ManageAppointmentPage({
       ) : null}
 
       {message ? (
-        <p className="mt-4 rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm">
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm"
+        >
           {message}
         </p>
+      ) : null}
+
+      {appointment.change ? (
+        <section className="mt-4 rounded-2xl border border-accent bg-accent-muted/10 p-4 text-sm">
+          <h2 className="font-medium">Promena čeka odgovor salona</h2>
+          <p className="mt-1">
+            Traženo vreme: {formatEventWhen(appointment.change.startTime)}
+          </p>
+          <p className="mt-2 text-muted">
+            Dok salon ne potvrdi, važi termin iznad, a novo vreme Vam čuvamo.
+            Ako salon ne odgovori do{" "}
+            {formatEventWhen(appointment.change.answerBy)}, ostaje dosadašnji
+            termin. Odgovor stiže na email.
+          </p>
+          <button
+            type="button"
+            disabled={withdrawing}
+            aria-busy={withdrawing || undefined}
+            onClick={() => void handleWithdraw()}
+            className="mt-3 rounded-full border border-accent-muted/40 bg-surface px-4 py-2 text-sm transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Odustani od promene
+          </button>
+        </section>
       ) : null}
 
       {appointment.manageNotice ? (
@@ -320,7 +364,7 @@ export function ManageAppointmentPage({
         <p className="mt-4 text-xs text-muted">
           {appointment.autoConfirm
             ? "Novi termin važi odmah, a stari se oslobađa. Salon će biti obavešten."
-            : "Promenom šaljete novi zahtev salonu. Stari termin prestaje da važi čim pošaljete zahtev; novi važi tek posle potvrde."}
+            : "Promenom šaljete zahtev salonu. Dok salon ne potvrdi novo vreme, važi ovaj termin."}
         </p>
       ) : null}
 
@@ -350,7 +394,7 @@ export function ManageAppointmentPage({
                 <p className="mt-2 text-sm text-muted">
                   {appointment.autoConfirm
                     ? "Izaberite novi datum i sat. Novi termin važi odmah."
-                    : "Izaberite novi datum i sat. Zahtev ide salonu na potvrdu."}
+                    : "Izaberite novi datum i sat. Sadašnji termin važi dok salon ne potvrdi novi."}
                 </p>
 
                 <div className="mt-4 mb-3 flex items-center justify-between gap-3">

@@ -65,6 +65,12 @@ const catalog: SchedulingCatalog = {
 };
 
 describe("scheduling helpers", () => {
+  it("busyExcept also drops the appointment a request would move", () => {
+    expect(busyExcept(catalog, "a1", "a2")).toHaveLength(
+      busyExcept(catalog, "a1").length - 1,
+    );
+  });
+
   it("busyExcept drops the appointment being moved", () => {
     const busy = busyExcept(catalog, "a1");
     expect(busy).toHaveLength(1);

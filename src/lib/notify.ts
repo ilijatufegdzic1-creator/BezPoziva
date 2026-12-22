@@ -8,6 +8,8 @@ import {
 import { CALENDAR_CONTENT_TYPE, CALENDAR_FILE_NAME } from "@/lib/calendar-file";
 import { type ClientLoyalty, loyaltyEmailLines } from "@/lib/loyalty";
 import { mapsUrl } from "@/lib/maps";
+import { changeLabel } from "@/lib/appointment-change";
+import { formatEventWhen } from "@/lib/salon-events";
 import type { TelegramKeyboard } from "@/lib/telegram-actions";
 
 export const formatVisitWhen = (startIso: string) => {
@@ -30,6 +32,10 @@ type BookingNoticeInput = {
   startTime: string;
   note?: string;
   staffName?: string;
+  /** Where it stood, or still stands, when the client changes the time. */
+  previousStart?: string;
+  /** Until when the salon can answer. */
+  answerBy?: string;
 };
 
 const bookingNoticeLines = (input: BookingNoticeInput) => {
@@ -40,6 +46,13 @@ const bookingNoticeLines = (input: BookingNoticeInput) => {
     `Usluga: ${input.serviceName}`,
     `Termin: ${formatVisitWhen(input.startTime)}`,
   );
+  const change = input.previousStart
+    ? changeLabel(input.previousStart, input.startTime)
+    : "";
+  if (change) lines.push(`Promena: ${change}`);
+  if (input.answerBy) {
+    lines.push(`Odgovorite do: ${formatEventWhen(input.answerBy)}`);
+  }
   if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
   const note = input.note?.trim();
   if (note) lines.push(`Napomena: ${note}`);
@@ -110,6 +123,43 @@ export const formatRejectedGuestEmail = (input: LostAppointmentInput) =>
     "Nažalost, salon ne može da prihvati Vaš zahtev za ovaj termin.",
     input,
   );
+
+/**
+ * The email for a change of time the salon turned down or left unanswered.
+ * The first thing it says is that the appointment the client has still holds.
+ */
+export const formatChangeNotMadeEmail = (input: {
+  reason: "declined" | "expired";
+  serviceName: string;
+  /** The time that stays. */
+  startTime: string;
+  requestedStart: string;
+  staffName?: string;
+  salonPhone?: string;
+  manageUrl?: string;
+}) => {
+  const lines = [
+    input.reason === "declined"
+      ? "Vaš dosadašnji termin i dalje važi. Salon nije mogao da prihvati promenu."
+      : "Vaš dosadašnji termin i dalje važi. Salon nije stigao da odgovori na zahtev za promenu.",
+    "",
+    `Usluga: ${input.serviceName}`,
+    `Važi termin: ${formatVisitWhen(input.startTime)}`,
+    `Traženo vreme: ${formatVisitWhen(input.requestedStart)}`,
+  ];
+  if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
+  const manageUrl = input.manageUrl?.trim();
+  if (manageUrl) {
+    lines.push(
+      "",
+      "Ako ne možete da dođete, otkažite ili zatražite drugo vreme:",
+      manageUrl,
+    );
+  }
+  const phone = input.salonPhone?.trim();
+  if (phone) lines.push("", `Telefon salona: ${phone}`);
+  return lines.join("\n");
+};
 
 /** The email for a confirmed appointment that the salon cancelled. */
 export const formatCancelledGuestEmail = (input: LostAppointmentInput) =>

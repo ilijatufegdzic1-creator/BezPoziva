@@ -47,6 +47,10 @@ import {
   weekStartMonday,
   weekdayInSalon,
 } from "@/lib/booking";
+import {
+  changeLabel,
+  DECLINE_CHANGE_QUESTION,
+} from "@/lib/appointment-change";
 import { formatRating } from "@/lib/booking-rules";
 import {
   awayOn,
@@ -55,6 +59,7 @@ import {
   termsLabel,
   timeToMinutes,
 } from "@/lib/day-grid";
+import { formatEventWhen } from "@/lib/salon-events";
 import { isFresh, sentAgoLabel } from "@/lib/sent-ago";
 import { timeOffLabel } from "@/lib/time-off";
 // Types only: the module itself stays on the server.
@@ -360,11 +365,12 @@ export function StaffApp({
             <ul className="mt-2 grid gap-2">
               {home.requests.map((request) => {
                 const busy = answeringId === request.id;
-                // A change the client asked for has no time of its own: the
-                // reservation's would say when it was first made.
+                const { change } = request;
+                // An older kind of request moved the reservation itself, whose
+                // time of sending would say when it was first made.
                 const changed = Boolean(request.clientRescheduleRequested);
                 const sentAgo =
-                  nowMs === null || changed
+                  nowMs === null || (changed && !change)
                     ? ""
                     : sentAgoLabel(request.createdAt, nowMs);
                 const badge = changed
@@ -388,6 +394,15 @@ export function StaffApp({
                     <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
                       {request.clientName}
                     </p>
+                    {change ? (
+                      <p className="text-sm">
+                        Promena {changeLabel(change.from, request.startTime)}
+                        <span className="block text-xs text-muted">
+                          Bez odgovora do {formatEventWhen(change.answerBy)}{" "}
+                          klijentu ostaje stari termin.
+                        </span>
+                      </p>
+                    ) : null}
                     <p className="text-sm text-muted">
                       {appointmentServiceLabel(services, request)}
                     </p>
@@ -418,7 +433,9 @@ export function StaffApp({
                             setAnsweringId(request.id);
                             const done = await act(
                               () => staffConfirmRequest(request.id),
-                              "Termin je potvrđen.",
+                              change
+                                ? "Promena je potvrđena."
+                                : "Termin je potvrđen.",
                             );
                             // Somebody else may have answered it meanwhile:
                             // the list must not go on showing it.
@@ -757,10 +774,14 @@ export function StaffApp({
 
       {rejectId ? (
         <ConfirmCancelModal
-          title="Odbijate ovaj zahtev?"
-          message="Termin se otkazuje i oslobađa za druge klijente."
-          confirmLabel="Odbij zahtev"
-          cancelLabel="Ostavi"
+          {...(home.requests.find((item) => item.id === rejectId)?.change
+            ? DECLINE_CHANGE_QUESTION
+            : {
+                title: "Odbijate ovaj zahtev?",
+                message: "Termin se otkazuje i oslobađa za druge klijente.",
+                confirmLabel: "Odbij zahtev",
+                cancelLabel: "Ostavi",
+              })}
           onConfirm={async () => {
             const id = rejectId;
             setRejectId(null);

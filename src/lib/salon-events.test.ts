@@ -79,6 +79,26 @@ describe("salon event wording", () => {
     ).toBe("Ranije: uto 22. dec u 12:00");
   });
 
+  it("says which time holds while a change waits and after it is answered", () => {
+    const previousStart = "2026-12-22T11:00:00.000Z";
+    expect(
+      salonEventExtra(
+        event({ type: "client_move_request", meta: { previousStart } }),
+      ),
+    ).toBe("Sadašnji termin: uto 22. dec u 12:00");
+    expect(
+      salonEventTitle(event({ type: "confirmed", meta: { previousStart } })),
+    ).toBe("Promena termina je potvrđena");
+    expect(
+      salonEventExtra(
+        event({
+          type: "change_declined",
+          meta: { requestedStart: "2026-12-24T11:00:00.000Z" },
+        }),
+      ),
+    ).toBe("Traženo vreme: čet 24. dec u 12:00");
+  });
+
   it("sums up the day", () => {
     expect(
       salonEventDetail(

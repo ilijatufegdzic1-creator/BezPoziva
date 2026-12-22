@@ -26,10 +26,20 @@ const ACTION_CODES: Record<AppointmentAction, string> = {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * A request for another time is named by the appointment it would move plus
+ * the start of its own id. The appointment outlives the request, so an old
+ * message can always show how things stand; the second part keeps a button
+ * from answering a newer request than the one its message shows.
+ */
 export const appointmentCallbackData = (
   action: AppointmentAction,
   appointmentId: string,
-) => `${ACTION_CODES[action]}:${appointmentId}`;
+  changeId = "",
+) =>
+  `${ACTION_CODES[action]}:${appointmentId}${
+    changeId ? `:${changeId.slice(0, STAFF_KEY_LENGTH)}` : ""
+  }`;
 
 /**
  * Picking who takes a confirmed reservation that has no employee yet. Two
@@ -43,13 +53,18 @@ const STAFF_KEY_RE = /^[0-9a-f]{8}$/i;
 export const staffCallbackData = (appointmentId: string, employeeId: string) =>
   `${STAFF_CODE}:${appointmentId}:${employeeId.slice(0, STAFF_KEY_LENGTH)}`;
 
-/** Whether a button's employee key names this employee. */
+/** Whether a button's short key names this employee, or this request. */
 export const matchesStaffKey = (employeeId: string, staffKey: string) =>
   employeeId.toLowerCase().startsWith(staffKey.toLowerCase());
 
 /** What a tap on one of our buttons asks for. */
 export type AppointmentTap =
-  | { action: AppointmentAction; appointmentId: string }
+  | {
+      action: AppointmentAction;
+      appointmentId: string;
+      /** Set under a request for another time; see appointmentCallbackData. */
+      changeKey?: string;
+    }
   | { action: "staff"; appointmentId: string; staffKey: string };
 
 export const parseAppointmentCallback = (data: string): AppointmentTap | null => {
@@ -64,12 +79,18 @@ export const parseAppointmentCallback = (data: string): AppointmentTap | null =>
     if (!UUID_RE.test(appointmentId) || !STAFF_KEY_RE.test(staffKey)) return null;
     return { action: "staff", appointmentId, staffKey };
   }
-  const appointmentId = data.slice(sep + 1);
-  if (!UUID_RE.test(appointmentId)) return null;
+  const [appointmentId = "", changeKey, ...rest] = data
+    .slice(sep + 1)
+    .split(":");
+  if (rest.length > 0 || !UUID_RE.test(appointmentId)) return null;
+  if (changeKey !== undefined && !STAFF_KEY_RE.test(changeKey)) return null;
   const action = (Object.keys(ACTION_CODES) as AppointmentAction[]).find(
     (key) => ACTION_CODES[key] === code,
   );
-  return action ? { action, appointmentId } : null;
+  if (!action) return null;
+  return changeKey
+    ? { action, appointmentId, changeKey }
+    : { action, appointmentId };
 };
 
 /**
@@ -91,21 +112,26 @@ function adminPageUrl(origin: string, path: string) {
   return `${base}${path}`;
 }
 
-/** Buttons under a reservation that waits for the salon's answer. */
+/**
+ * Buttons under a reservation that waits for the salon's answer, or, with
+ * `changeId`, under a client's request to move that appointment.
+ */
 export const pendingKeyboard = (
   appointmentId: string,
   origin = "",
+  changeId = "",
 ): TelegramKeyboard => {
   const adminUrl = adminPendingUrl(origin);
   return [
     [
       {
         text: "✅ Potvrdi",
-        data: appointmentCallbackData("confirm", appointmentId),
+        data: appointmentCallbackData("confirm", appointmentId, changeId),
       },
       {
-        text: "✖️ Otkaži",
-        data: appointmentCallbackData("cancel", appointmentId),
+        // Turning a change down cancels nothing: the old time stands.
+        text: changeId ? "✖️ Odbij" : "✖️ Otkaži",
+        data: appointmentCallbackData("cancel", appointmentId, changeId),
       },
     ],
     ...(adminUrl ? [[{ text: "Otvori u adminu", url: adminUrl }]] : []),
@@ -152,18 +178,30 @@ export const staffChoiceKeyboard = (
 };
 
 /** The second step of cancelling, so one stray tap cannot cancel a booking. */
-export const cancelStepKeyboard = (appointmentId: string): TelegramKeyboard => [
+export const cancelStepKeyboard = (
+  appointmentId: string,
+  changeId = "",
+): TelegramKeyboard => [
   [
     {
-      text: "Da, otkaži",
-      data: appointmentCallbackData("cancel-yes", appointmentId),
+      text: changeId ? "Da, odbij" : "Da, otkaži",
+      data: appointmentCallbackData("cancel-yes", appointmentId, changeId),
     },
-    { text: "Nazad", data: appointmentCallbackData("back", appointmentId) },
+    {
+      text: "Nazad",
+      data: appointmentCallbackData("back", appointmentId, changeId),
+    },
   ],
 ];
 
 export const NEW_BOOKING_TITLE = "Nova rezervacija — čeka potvrdu";
 export const CHANGE_REQUEST_TITLE = "Zahtev za promenu termina";
+/** The request turned down: the appointment is where it was. */
+export const CHANGE_DECLINED_TITLE =
+  "✖️ Promena nije prihvaćena — ostaje stari termin";
+export const CHANGE_CONFIRMED_TITLE = "✅ Promena je potvrđena";
+export const CHANGE_WITHDRAWN_TITLE =
+  "Klijent je odustao od promene — ostaje stari termin";
 /** A salon with „Uvek potvrdi“ on: the booking needs no answer. */
 export const CONFIRMED_BOOKING_TITLE = "✅ Nova rezervacija — potvrđena";
 /** Confirmed, and the owner chooses who takes it. */
