@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { BrowserFrame, PhoneFrame } from "@/components/site/DeviceFrame";
 import { CheckIcon } from "@/components/site/CheckIcon";
+import { ClientList } from "@/components/site/ClientList";
 import { ChangeTime } from "@/components/site/play/change-time/ChangeTime";
 import { Looks } from "@/components/site/play/looks/Looks";
 import { Loyalty } from "@/components/site/play/loyalty/Loyalty";
@@ -13,6 +14,7 @@ import { StaffPage } from "@/components/site/play/staff-page/StaffPage";
 import { StatsExplainer } from "@/components/site/play/stats/StatsExplainer";
 import { TimeOff } from "@/components/site/play/time-off/TimeOff";
 import { WalkIn } from "@/components/site/play/walk-in/WalkIn";
+import { SHOTS } from "@/components/site/shots";
 import salonPage from "@/components/site/play/looks/shots/bordo-siroki.png";
 import salonPhone from "@/components/site/play/looks/shots/bordo-uski.png";
 import { Section, SectionHeading } from "@/components/site/Section";
@@ -66,9 +68,9 @@ function Feature({ feature, flip }: { feature: MarketingFeature; flip: boolean }
   );
 }
 
-/** A picture that stands still and rises out of the card's bottom edge. */
+/** From md up: a picture that stands still and rises out of the card's bottom edge. */
 const Peek = ({ shot, alt }: { shot: "admin-klijenti" | "o-nama"; alt: string }) => (
-  <div className="flex justify-center px-6">
+  <div className="hidden justify-center px-6 md:flex">
     <PhoneFrame
       shot={shot}
       alt={alt}
@@ -83,6 +85,8 @@ const Inset = ({ children }: { children: ReactNode }) => (
   <div className="px-5 pb-5 md:px-7 md:pb-7">{children}</div>
 );
 
+const ABOUT_ALT = "Stranica O nama sa galerijom i tekstom o salonu";
+
 const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
   "klijent-menja": <Inset><ChangeTime /></Inset>,
   "podsetnik-ocena": <Inset><ReminderReview /></Inset>,
@@ -91,14 +95,32 @@ const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
   "rucni-upis": <Inset><WalkIn /></Inset>,
   odmor: <Inset><TimeOff /></Inset>,
   zaposleni: <Inset><StaffPage /></Inset>,
-  klijenti: <Peek shot="admin-klijenti" alt="Lista klijenata u adminu sa brojem dolazaka" />,
+  klijenti: (
+    <>
+      <ClientList className="md:hidden" />
+      <Peek shot="admin-klijenti" alt="Lista klijenata u adminu sa brojem dolazaka" />
+    </>
+  ),
   izgled: <Inset><Looks /></Inset>,
   promocije: <Inset><Promo /></Inset>,
-  "o-nama": <Peek shot="o-nama" alt="Stranica O nama sa galerijom i tekstom o salonu" />,
+  "o-nama": (
+    <>
+      <div className="relative mx-5 min-h-56 grow overflow-hidden rounded-t-2xl border border-b-0 border-accent-muted/45 md:hidden">
+        <Image
+          src={SHOTS["o-nama"]}
+          alt={ABOUT_ALT}
+          fill
+          sizes="74vw"
+          className="object-cover object-top"
+        />
+      </div>
+      <Peek shot="o-nama" alt={ABOUT_ALT} />
+    </>
+  ),
   domen: (
     <div
       aria-hidden="true"
-      className="mx-5 overflow-hidden rounded-t-2xl border border-b-0 border-accent-muted/45 md:mx-7"
+      className="mx-5 flex grow flex-col overflow-hidden rounded-t-2xl border border-b-0 border-accent-muted/45 md:mx-7"
     >
       <div className="flex justify-center bg-surface px-4 py-2.5">
         <span className="flex items-center gap-2 rounded-full bg-background/15 px-5 py-1.5 text-base font-medium text-background">
@@ -113,13 +135,13 @@ const EXTRA_VISUALS: Record<MarketingExtraId, ReactNode> = {
         src={salonPhone}
         alt=""
         sizes="74vw"
-        className="h-44 w-full object-cover object-top md:hidden"
+        className="h-0 min-h-44 w-full grow bg-[#F5E8CC] object-contain object-top md:hidden"
       />
       <Image
         src={salonPage}
         alt=""
         sizes="480px"
-        className="hidden h-44 w-full object-cover object-top md:block"
+        className="hidden h-0 min-h-44 w-full grow object-cover object-top md:block"
       />
     </div>
   ),
@@ -155,7 +177,7 @@ function CardGroup({ group }: { group: MarketingExtraGroup }) {
               <h4 className="site-h3">{extra.title}</h4>
               <p className="site-body mt-2 text-foreground/85">{extra.body}</p>
             </div>
-            <div className="mt-auto">{EXTRA_VISUALS[extra.id]}</div>
+            <div className="flex grow flex-col justify-end">{EXTRA_VISUALS[extra.id]}</div>
           </li>
         ))}
       </ul>

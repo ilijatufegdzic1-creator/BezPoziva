@@ -7,6 +7,18 @@ export type AdminNavItem = {
   match?: (pathname: string) => boolean;
 };
 
+/** The picture before a link in the „Više“ sheet; every link there has to name one. */
+export type AdminMoreIcon =
+  | "staff"
+  | "services"
+  | "hours"
+  | "promo"
+  | "clients"
+  | "stats"
+  | "settings";
+
+export type AdminMoreItem = AdminNavItem & { icon: AdminMoreIcon };
+
 /** What the navigation shows next to a link without opening its page. */
 export type AdminNavStatus = {
   /** "active": clients see it now; "paused": switched off; "expired": past its date. */
@@ -59,46 +71,53 @@ export const ADMIN_BOTTOM_NAV: AdminNavItem[] = [
 ];
 
 /** The „Više“ sheet on phones and the sidebar's second group. */
-export const ADMIN_MORE_LINKS: AdminNavItem[] = [
+export const ADMIN_MORE_LINKS: AdminMoreItem[] = [
   {
     href: "/admin/zaposleni",
     label: "Zaposleni",
+    icon: "staff",
     description: "Profili, usluge i termini zaposlenih",
     match: startsWith("/admin/zaposleni"),
   },
   {
     href: "/admin/usluge",
     label: "Usluge",
+    icon: "services",
     description: "Cene, trajanje i tipovi usluga",
     match: startsWith("/admin/usluge"),
   },
   {
     href: ADMIN_HOURS_HREF,
     label: "Radno vreme",
+    icon: "hours",
     description: "Salon, zaposleni, neradni dani",
     match: startsWith(ADMIN_HOURS_HREF),
   },
   {
     href: ADMIN_PROMO_HREF,
     label: "Promocije",
+    icon: "promo",
     description: "Ponuda koju klijenti vide na sajtu",
     match: startsWith(ADMIN_PROMO_HREF),
   },
   {
     href: "/admin/klijenti",
     label: "Klijenti i lojalnost",
+    icon: "clients",
     description: "Spisak klijenata i nagrade",
     match: startsWith("/admin/klijenti"),
   },
   {
     href: "/admin/statistika",
     label: "Statistika",
+    icon: "stats",
     description: "Zarada i broj termina",
     match: startsWith("/admin/statistika"),
   },
   {
     href: "/admin/podesavanja",
     label: "Podešavanja",
+    icon: "settings",
     description: "Izgled sajta, kontakt, pristup",
     match: startsWith("/admin/podesavanja", "/admin/o-nama"),
   },

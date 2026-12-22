@@ -13,7 +13,8 @@ import {
   adminNavBadgeCount,
   adminNavStatusLabel,
   isAdminNavActive,
-  type AdminNavItem,
+  type AdminMoreIcon,
+  type AdminMoreItem,
   type AdminNavStatus,
 } from "@/lib/admin-nav";
 import { logoutAdmin } from "@/app/admin/actions/session";
@@ -135,6 +136,23 @@ function BellIcon({ className }: { className?: string }) {
   );
 }
 
+function ScissorsIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      className={className}
+      aria-hidden
+    >
+      <circle cx="6.5" cy="7" r="2.5" />
+      <circle cx="6.5" cy="17" r="2.5" />
+      <path strokeLinecap="round" d="M8.6 8.4 19.5 16.5M8.6 15.6 19.5 7.5" />
+    </svg>
+  );
+}
+
 function HoursIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -211,14 +229,15 @@ function MoreIcon({ className }: { className?: string }) {
 }
 
 const BOTTOM_ICONS = [CalendarIcon, PendingIcon, BellIcon] as const;
-const MORE_ICONS = [
-  PersonIcon,
-  HoursIcon,
-  TagIcon,
-  UsersIcon,
-  ChartIcon,
-  GearIcon,
-] as const;
+const MORE_ICONS: Record<AdminMoreIcon, typeof PersonIcon> = {
+  staff: PersonIcon,
+  services: ScissorsIcon,
+  hours: HoursIcon,
+  promo: TagIcon,
+  clients: UsersIcon,
+  stats: ChartIcon,
+  settings: GearIcon,
+};
 /** Bottom-bar columns: the links plus the „Više“ button. */
 const BAR_COLUMNS = ADMIN_BOTTOM_NAV.length + 1;
 
@@ -229,7 +248,7 @@ function SheetLinks({
   navStatus,
   onNavigate,
 }: {
-  items: AdminNavItem[];
+  items: AdminMoreItem[];
   pathname: string;
   hash: string;
   navStatus: AdminNavStatus;
@@ -237,8 +256,8 @@ function SheetLinks({
 }) {
   return (
     <>
-      {items.map((item, index) => {
-        const Icon = MORE_ICONS[index] ?? MoreIcon;
+      {items.map((item) => {
+        const Icon = MORE_ICONS[item.icon];
         const active = isAdminNavActive(item, pathname, hash);
         const status = adminNavStatusLabel(item, navStatus);
         return (
