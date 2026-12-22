@@ -203,6 +203,8 @@ export type MarketingFeature = {
   title: string;
   body: string;
   points: readonly string[];
+  /** Set apart under the points, with a lock: who sees the data. */
+  promise?: { title: string; body: string };
 };
 
 /** The large blocks. Each stands under the group of cards in the same place. */
@@ -225,6 +227,10 @@ export const MARKETING_FEATURES: readonly MarketingFeature[] = [
       "Brojke za ceo salon ili za svakog zaposlenog posebno.",
       "Posle svakog radnog dana na Telegram stiže pregled: koliko je klijenata došlo, koliko nije i koliko ste zaradili.",
     ],
+    promise: {
+      title: "Vaše brojke su samo Vaše.",
+      body: "Statistika je zaključana Vašom lozinkom i zaposleni je ne vide. Podatke Vašeg salona ne prodajemo i ne dajemo drugim salonima ni oglašivačima.",
+    },
   },
 ];
 

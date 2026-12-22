@@ -1,4 +1,4 @@
-/* Plays once: a tap on the link, and the page opens out of it. */
+/* One play: a tap on the link, and the page opens out of it. */
 .root { --mini-time: 3s; }
 
 .tap { animation-name: tap; }

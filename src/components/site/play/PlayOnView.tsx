@@ -2,6 +2,76 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
+/** How long a small animation rests on its last picture before the next play. */
+const REST_MS = 6000;
+const FADE_MS = 300;
+
+/** The CSS animations inside an element; none when less motion is asked for. */
+export const cssAnimations = (node: Element) =>
+  node.getAnimations({ subtree: true }).filter((item) => item instanceof CSSAnimation);
+
+/**
+ * Plays a small animation again and again: to its end, a rest on the last
+ * picture, a short fade and back to the first one. It rests only while it is
+ * on screen, so nothing repeats unseen. Returns what stops it.
+ */
+const repeat = (node: HTMLElement) => {
+  // The panel stays; what is on it fades.
+  const content = [...(node.querySelector("[aria-hidden] > *")?.children ?? [])];
+  let timer = 0;
+  let onScreen = false;
+  let resting = false;
+  let stopped = false;
+
+  const rest = () => {
+    window.clearTimeout(timer);
+    if (resting && onScreen) timer = window.setTimeout(again, REST_MS);
+  };
+  const play = async () => {
+    const animations = cssAnimations(node);
+    if (animations.length === 0) return;
+    // Rejected when the animations are taken away; then there is no next play.
+    const ended = await Promise.all(animations.map((item) => item.finished)).then(
+      () => true,
+      () => false,
+    );
+    if (!ended || stopped) return;
+    resting = true;
+    rest();
+  };
+  const again = async () => {
+    resting = false;
+    const out = content.map((item) =>
+      item.animate({ opacity: 0 }, { duration: FADE_MS, fill: "forwards" }),
+    );
+    await Promise.allSettled(out.map((item) => item.finished));
+    if (!stopped) {
+      for (const item of cssAnimations(node)) {
+        item.currentTime = 0;
+        item.play();
+      }
+      for (const item of content) item.animate([{ opacity: 0, offset: 0 }], { duration: FADE_MS });
+      void play();
+    }
+    for (const item of out) item.cancel();
+  };
+
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      onScreen = entry.isIntersecting;
+      rest();
+    },
+    { threshold: 0.5 },
+  );
+  observer.observe(node);
+  void play();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    observer.disconnect();
+  };
+};
+
 /**
  * Starts the CSS animations inside it when it reaches the middle of the
  * screen, so nobody lands halfway through a story, and holds a loop while it
@@ -17,7 +87,7 @@ export function PlayOnView({
   style,
   children,
 }: {
-  /** Loops rest while out of sight; the rest play once, to the end. */
+  /** Loops hold while out of sight; the rest play to the end, then repeat. */
   loop?: boolean;
   paused?: boolean;
   /** How many scenes a loop has, for the keyframes that depend on it. */
@@ -47,6 +117,11 @@ export function PlayOnView({
     observer.observe(node);
     return () => observer.disconnect();
   }, [loop]);
+
+  useEffect(() => {
+    if (loop || state !== "run" || !box.current) return;
+    return repeat(box.current);
+  }, [loop, state]);
 
   return (
     <div

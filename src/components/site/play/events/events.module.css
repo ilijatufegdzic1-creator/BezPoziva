@@ -1,4 +1,4 @@
-/* Plays once: three events land on top one after another, then the switch. */
+/* One play: three events land on top one after another, then the switch. */
 .root { --mini-time: 5.6s; }
 
 .track { animation-name: track; }

@@ -1,4 +1,4 @@
-/* Plays once: a tap on the first client, and the card opens over the list. */
+/* One play: a tap on the first client, and the card opens over the list. */
 .root { --mini-time: 4.6s; }
 
 .list { animation-name: list; }

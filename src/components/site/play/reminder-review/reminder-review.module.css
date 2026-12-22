@@ -1,4 +1,4 @@
-/* Plays once: the email arrives, then the stars fill. */
+/* One play: the email arrives, then the stars fill. */
 .root { --mini-time: 4s; }
 
 .email { animation-name: email; }

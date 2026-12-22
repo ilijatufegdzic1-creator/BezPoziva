@@ -1,4 +1,4 @@
-/* Plays once: the time off is entered, its days are swept over and go grey. */
+/* One play: the time off is entered, its days are swept over and go grey. */
 .root { --mini-time: 4.2s; }
 
 .empty { animation-name: empty; }

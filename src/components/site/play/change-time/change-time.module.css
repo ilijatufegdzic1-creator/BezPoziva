@@ -1,4 +1,4 @@
-/* Plays once: the salon confirms, the old time is crossed out, the two swap. */
+/* One play: the salon confirms, the old time is crossed out, the two swap. */
 .root { --mini-time: 4.5s; }
 
 .asked { animation-name: asked; }

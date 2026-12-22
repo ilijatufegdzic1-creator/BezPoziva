@@ -1,4 +1,4 @@
-/* Plays once: the button opens the form, the name is typed and saved, the
+/* One play: the button opens the form, the name is typed and saved, the
    appointment drops into the free hour. */
 .root { --mini-time: 5.6s; }
 

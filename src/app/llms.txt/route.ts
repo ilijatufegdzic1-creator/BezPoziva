@@ -32,7 +32,8 @@ const llmsText = () => {
     "## Funkcije",
     "",
     ...MARKETING_FEATURES.map(
-      (feature) => `- ${feature.title}: ${feature.body} ${feature.points.join(" ")}`,
+      ({ title, body, points, promise }) =>
+        `- ${title}: ${[body, ...points, promise?.title, promise?.body].filter(Boolean).join(" ")}`,
     ),
     ...MARKETING_EXTRA_GROUPS.flatMap((group) => [
       `- ${group.title}: ${group.lead}`,

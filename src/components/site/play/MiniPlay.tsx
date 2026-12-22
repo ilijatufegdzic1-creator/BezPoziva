@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { PlayOnView } from "@/components/site/play/PlayOnView";
 
 /**
- * A small animation inside a card: one movement, played once when the card
- * comes into view, ending in the picture that stays. Parts that move carry
+ * A small animation inside a card: one movement that starts when the card
+ * comes into view, ends in a picture that stays for a few seconds, and then
+ * plays again. Parts that move carry
  * `site-anim` and a class that names their keyframes; without motion they must
  * already look finished.
  */

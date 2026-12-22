@@ -1,4 +1,4 @@
-/* Plays once: a line goes through the price, it steps back, the new one is there. */
+/* One play: a line goes through the price, it steps back, the new one is there. */
 .root { --mini-time: 3.6s; }
 
 /* Grows from the start of its line of text: 14px as 24px. */

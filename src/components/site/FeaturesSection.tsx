@@ -59,6 +59,25 @@ function Feature({ feature, flip }: { feature: MarketingFeature; flip: boolean }
             </li>
           ))}
         </ul>
+        {feature.promise ? (
+          <p className="site-body mt-6 flex gap-3 rounded-2xl bg-glow/70 px-4 py-3.5">
+            <svg
+              viewBox="0 0 20 20"
+              className="mt-1 h-5 w-5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <rect x="4" y="9" width="12" height="8" rx="2" />
+              <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+            </svg>
+            <span>
+              <strong className="block font-semibold">{feature.promise.title}</strong>
+              {feature.promise.body}
+            </span>
+          </p>
+        ) : null}
       </div>
       <div className="site-rise">
         <div className="rounded-[2rem] bg-glow/70 px-5 py-8 sm:px-10 sm:py-10">

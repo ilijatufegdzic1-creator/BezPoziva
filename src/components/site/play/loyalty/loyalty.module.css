@@ -1,4 +1,4 @@
-/* Plays once: a stamp lands every 0.3s, from 0.5s on. */
+/* One play: a stamp lands every 0.3s, from 0.5s on. */
 .root { --mini-time: 4s; }
 
 .stamp {

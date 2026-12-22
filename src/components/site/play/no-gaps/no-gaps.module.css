@@ -1,4 +1,4 @@
-/* Plays once: the rule switches, the bookings slide, the gaps are gone. */
+/* One play: the rule switches, the bookings slide, the gaps are gone. */
 .root { --mini-time: 4.5s; }
 
 .pill { animation-name: pill; }

@@ -314,7 +314,7 @@
     animation-name: site-flow-step-3;
   }
 
-  /* A small animation in a card plays once and keeps its last picture. */
+  /* A small animation in a card keeps its last picture until it is played again. */
   :where(.site-mini) :where(.site-anim) {
     animation-duration: var(--mini-time, 4s);
     animation-timing-function: ease-in-out;
