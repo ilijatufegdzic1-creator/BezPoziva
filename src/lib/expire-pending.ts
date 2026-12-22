@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { sendChangeNotMadeEmail } from "@/lib/change-emails";
+import { queueMessage } from "@/lib/outbox";
 import {
   recordAppointmentEvent,
   recordAppointmentEvents,
@@ -42,18 +42,22 @@ export const expireWaitingChanges = async (
       }),
     ),
   );
+  // Written down at once, because the requests themselves are gone.
+  const { salonOrigin } = await import("@/lib/staff-choice");
+  const emails = await Promise.all(
+    expired.map(async ({ salon, appointmentId, requestedStart }) =>
+      queueMessage(supabase, {
+        kind: "email_change_not_made",
+        workspaceId: salon,
+        appointmentId,
+        data: { reason: "expired", requestedStart },
+        origin: await salonOrigin(supabase, salon),
+      }),
+    ),
+  );
   // Whoever happened to open the page does not wait for the emails.
   after(async () => {
-    // Loaded here, not at the top: staff-choice reaches back to this file.
-    const { isRealSalon, salonOrigin } = await import("@/lib/staff-choice");
-    for (const { salon, appointmentId, requestedStart } of expired) {
-      if (!(await isRealSalon(supabase, salon))) continue;
-      await sendChangeNotMadeEmail(supabase, salon, appointmentId, {
-        reason: "expired",
-        requestedStart,
-        origin: await salonOrigin(supabase, salon),
-      });
-    }
+    for (const send of emails) await send();
   });
   return expired.length;
 };

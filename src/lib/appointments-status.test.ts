@@ -6,12 +6,9 @@ const later = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({
   after: (task: () => unknown) => void later.push(task),
 }));
-const sendSalonChangeEmail = vi.hoisted(() => vi.fn());
+const deliverMessage = vi.hoisted(() => vi.fn());
 const recordAppointmentEvent = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/change-emails", () => ({
-  sendSalonChangeEmail,
-  guestEmailContext: vi.fn(),
-}));
+vi.mock("@/lib/outbox", () => ({ deliverMessage, queueMessage: vi.fn() }));
 vi.mock("@/lib/salon-events-data", () => ({ recordAppointmentEvent }));
 
 import { setAppointmentStatus } from "@/lib/appointments-write";
@@ -69,9 +66,9 @@ describe("setAppointmentStatus", () => {
     expect(await cancel(db)).toEqual({ ok: true });
     expect(await cancel(db)).toEqual({ ok: true });
     // The owner has the answer before the email starts.
-    expect(sendSalonChangeEmail).not.toHaveBeenCalled();
+    expect(deliverMessage).not.toHaveBeenCalled();
     await respond();
-    expect(sendSalonChangeEmail).toHaveBeenCalledTimes(1);
+    expect(deliverMessage).toHaveBeenCalledTimes(1);
     expect(recordAppointmentEvent).toHaveBeenCalledTimes(1);
   });
 
@@ -79,7 +76,7 @@ describe("setAppointmentStatus", () => {
     await cancel(dbWith({ status: "confirmed", start_time: inHours(-5) }));
     await respond();
     expect(recordAppointmentEvent).toHaveBeenCalledTimes(1);
-    expect(sendSalonChangeEmail).not.toHaveBeenCalled();
+    expect(deliverMessage).not.toHaveBeenCalled();
   });
 
   it("emails nobody from a demo, nor about a no-show", async () => {
@@ -92,7 +89,7 @@ describe("setAppointmentStatus", () => {
       { sendEmail: true },
     );
     await respond();
-    expect(sendSalonChangeEmail).not.toHaveBeenCalled();
+    expect(deliverMessage).not.toHaveBeenCalled();
   });
 
   it("says so when there is no such appointment", async () => {

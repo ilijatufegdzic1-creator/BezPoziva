@@ -35,6 +35,8 @@ export const SALON_EVENT_TYPES = [
   "no_show",
   /** Nobody answered the reservation before its time came. */
   "expired",
+  /** An email to the client has not gone out, so the salon can call them. */
+  "email_failed",
   "review",
   "daily_review",
 ] as const;
@@ -50,6 +52,8 @@ export type SalonEventMeta = {
   previousStart?: string;
   /** The time a client asked for and did not get. */
   requestedStart?: string;
+  /** The email cannot arrive: the address itself is no good. */
+  badAddress?: boolean;
   rating?: number;
   comment?: string;
   /** The employee a rating is for, so the row can lead to their profile. */
@@ -102,6 +106,7 @@ const FILTER_TYPES: Record<
     "change_expired",
     "salon_moved",
     "salon_added",
+    "email_failed",
   ],
   cancellations: ["client_cancelled", "salon_cancelled", "expired", "no_show"],
   reviews: ["review"],
@@ -129,6 +134,7 @@ export const salonEventTone = (type: SalonEventType): SalonEventTone => {
     case "salon_cancelled":
     case "no_show":
     case "expired":
+    case "email_failed":
       return "bad";
     default:
       return "plain";
@@ -150,6 +156,7 @@ const TITLES: Record<SalonEventType, string> = {
   salon_added: "Upisan je nov termin",
   no_show: "Klijent nije došao",
   expired: "Rezervacija je istekla bez potvrde",
+  email_failed: "Email klijentu još nije poslat",
   review: "Nova ocena",
   daily_review: "Pregled dana",
 };
@@ -158,6 +165,9 @@ const TITLES: Record<SalonEventType, string> = {
 export const salonEventTitle = (event: SalonEvent) => {
   if (event.type === "review" && event.meta.rating) {
     return `Nova ocena: ${event.meta.rating}/5`;
+  }
+  if (event.type === "email_failed" && event.meta.badAddress) {
+    return "Email klijentu nije poslat";
   }
   const title =
     event.type === "confirmed" && event.meta.previousStart
@@ -207,6 +217,11 @@ export const salonEventExtra = (event: SalonEvent) => {
   if (event.type === "review") {
     const comment = event.meta.comment?.trim();
     return comment ? `„${comment}“` : "";
+  }
+  if (event.type === "email_failed") {
+    return event.meta.badAddress
+      ? "Email adresa nije ispravna. Javite klijentu telefonom."
+      : "Pokušavamo ponovo. Ako je hitno, javite klijentu telefonom.";
   }
   if (event.meta.previousStart) {
     const before = formatEventWhen(event.meta.previousStart);

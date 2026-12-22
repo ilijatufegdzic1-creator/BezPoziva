@@ -38,7 +38,7 @@ export const confirmWaitingReservations = async (
 
   let confirmed = 0;
   let left = 0;
-  const emails: Array<() => Promise<void>> = [];
+  const emails: Array<() => Promise<unknown>> = [];
   // One at a time: each confirmation changes who is free for the next.
   for (const row of rows ?? []) {
     const id = row.id as string;

@@ -7,6 +7,7 @@ vi.mock("@/lib/notify", () => ({
   formatReminderGuestEmail: () => "",
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client }));
+vi.mock("@/lib/claim-lease", () => ({ holdClaim: async () => async () => {} }));
 vi.mock("@/lib/appointment-services", () => ({
   linkedServiceIds: async () => ["s1"],
   serviceNamesByIds: async () => "Šišanje",

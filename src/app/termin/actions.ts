@@ -20,28 +20,13 @@ import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
 import { saveReview } from "@/lib/appointment-review";
 import { cancelBlockFor } from "@/lib/booking-rules-data";
-import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { getAppOrigin } from "@/lib/manage-token";
-import {
-  formatTelegramBooking,
-} from "@/lib/notify";
+import { deliverMessage } from "@/lib/outbox";
 import { reportError } from "@/lib/report-error";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import { readSalonOptions } from "@/lib/salon-options-data";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { cancelNoticeMessage, withinCancelNotice } from "@/lib/slot-rules";
-import { notifySalonTelegram } from "@/lib/salon-notify";
-import type { TelegramKind } from "@/lib/telegram-notify";
-import { isRealSalon, staffChoicesFor } from "@/lib/staff-choice";
-import {
-  type TelegramKeyboard,
-  calendarLinkKeyboard,
-  CHANGE_REQUEST_TITLE,
-  CHANGE_WITHDRAWN_TITLE,
-  CLIENT_MOVED_TITLE,
-  pendingKeyboard,
-  staffChoiceKeyboard,
-} from "@/lib/telegram-actions";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 import {
   appointmentDuration,
@@ -111,22 +96,6 @@ const linkedServiceIds = async (
   return ids.length > 0 ? ids : [fallbackId];
 };
 
-const serviceNamesByIds = async (
-  supabase: ReturnType<typeof createAdminClient>,
-  serviceIds: string[],
-) => {
-  if (serviceIds.length === 0) return "Usluga";
-  const { data, error } = await supabase
-    .from("services")
-    .select("id, name")
-    .in("id", serviceIds);
-  if (error) throw new Error(error.message);
-  const names = serviceIds
-    .map((id) => (data ?? []).find((item) => item.id === id)?.name)
-    .filter((name): name is string => Boolean(name));
-  return names.length > 0 ? names.join(" + ") : "Usluga";
-};
-
 const loadRowByToken = async (token: string) => {
   const normalized = normalizeToken(token);
   if (!normalized) return null;
@@ -153,33 +122,6 @@ const rulesFor = async (row: ManageRow) => {
   }
   const { contactPhone } = await fetchSiteAppearanceByWorkspace(row.workspace_id);
   return { rules, tooLate: cancelNoticeMessage(rules, contactPhone) };
-};
-
-const notifyOwner = (
-  workspaceId: string,
-  kind: TelegramKind,
-  title: string,
-  input: {
-    clientName: string;
-    phone: string;
-    email: string;
-    serviceName: string;
-    startTime: string;
-    note?: string;
-    staffName?: string;
-    previousStart?: string;
-    answerBy?: string;
-  },
-  keyboard?: TelegramKeyboard,
-) => {
-  after(() =>
-    notifySalonTelegram(
-      workspaceId,
-      kind,
-      formatTelegramBooking(title, input),
-      keyboard,
-    ),
-  );
 };
 
 export const getManagedAppointment = async (token: string) => {
@@ -245,19 +187,6 @@ export const cancelByManageToken = async (token: string) => {
       };
     }
 
-    const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
-    const [serviceName, employee] = await Promise.all([
-      serviceNamesByIds(supabase, serviceIds),
-      row.staff_id
-        ? supabase
-            .from("employees")
-            .select("name")
-            .eq("id", row.staff_id)
-            .maybeSingle()
-            .then((result) => result.data)
-        : Promise.resolve(null),
-    ]);
-
     after(() =>
       recordAppointmentEvent(
         supabase,
@@ -266,15 +195,14 @@ export const cancelByManageToken = async (token: string) => {
         "client_cancelled",
       ),
     );
-    notifyOwner(row.workspace_id, "cancellations", "Klijent je otkazao termin", {
-      clientName: row.client_name,
-      phone: row.phone,
-      email: row.email,
-      serviceName,
-      startTime: row.start_time,
-      note: row.note ?? "",
-      staffName: (employee?.name as string | undefined) ?? undefined,
-    });
+    after(() =>
+      deliverMessage(supabase, {
+        kind: "telegram_cancelled",
+        workspaceId: row.workspace_id,
+        appointmentId: row.id,
+        data: {},
+      }),
+    );
 
     return { ok: true as const };
   } catch (error) {
@@ -414,27 +342,10 @@ export const requestChangeByManageToken = async (
       };
     }
 
-    const [serviceName, employee, origin] = await Promise.all([
-      serviceNamesByIds(supabase, serviceIds),
-      row.staff_id
-        ? supabase
-            .from("employees")
-            .select("name")
-            .eq("id", row.staff_id)
-            .maybeSingle()
-            .then((result) => result.data)
-        : Promise.resolve(null),
-      getAppOrigin(),
-    ]);
-    const notice = {
-      clientName: row.client_name,
-      phone: row.phone,
-      email: row.email,
-      serviceName,
-      startTime: start.toISOString(),
-      previousStart: row.start_time,
-      note: row.note ?? "",
-      staffName: (employee?.name as string | undefined) ?? undefined,
+    const about = {
+      workspaceId: row.workspace_id,
+      appointmentId: row.id,
+      origin: await getAppOrigin(),
     };
     const waiting = result.outcome === "waiting" ? result : null;
 
@@ -451,56 +362,28 @@ export const requestChangeByManageToken = async (
     if (waiting) {
       // The new time waits for the owner, who answers with the buttons; until
       // then the client keeps the old one.
-      notifyOwner(
-        row.workspace_id,
-        "changes",
-        CHANGE_REQUEST_TITLE,
-        { ...notice, answerBy: waiting.answerBy },
-        pendingKeyboard(row.id, origin, waiting.changeId),
+      after(() =>
+        deliverMessage(supabase, {
+          kind: "telegram_change_request",
+          data: { changeId: waiting.changeId },
+          ...about,
+        }),
       );
       return { ok: true as const, confirmed: false };
     }
 
     // The new time already holds: the owner is only told (and picks an
     // employee if there is none yet), and the client gets it by email.
-    const endIso = end.toISOString();
-    const manageToken = normalizeToken(token);
-    after(async () => {
-      const choices = row.staff_id
-        ? []
-        : await staffChoicesFor(supabase, row.workspace_id, {
-            id: row.id,
-            serviceIds,
-            startTime: notice.startTime,
-            endTime: endIso,
-          }).catch(() => []);
-      await Promise.all([
-        notifySalonTelegram(
-          row.workspace_id,
-          "changes",
-          formatTelegramBooking(CLIENT_MOVED_TITLE, notice),
-          row.staff_id
-            ? calendarLinkKeyboard(origin)
-            : staffChoiceKeyboard(row.id, choices, origin),
-        ),
-        // A visitor's sandbox holds made-up addresses; nobody is emailed.
-        (await isRealSalon(supabase, row.workspace_id))
-          ? sendConfirmedEmail(supabase, row.workspace_id, {
-              appointmentId: row.id,
-              staffId: row.staff_id,
-              serviceIds,
-              manageToken,
-              clientName: row.client_name,
-              phone: row.phone,
-              email: row.email,
-              startTime: notice.startTime,
-              endTime: endIso,
-              note: row.note ?? "",
-              origin,
-            })
-          : null,
-      ]);
-    });
+    after(() =>
+      Promise.all([
+        deliverMessage(supabase, {
+          kind: "telegram_moved",
+          data: { previousStart: row.start_time },
+          ...about,
+        }),
+        deliverMessage(supabase, { kind: "email_confirmed", data: {}, ...about }),
+      ]),
+    );
 
     return { ok: true as const, confirmed: true };
   } catch (error) {
@@ -528,8 +411,6 @@ export const withdrawChangeByManageToken = async (token: string) => {
       };
     }
     const { requestedStart } = removed;
-    const serviceIds = await linkedServiceIds(supabase, row.id, row.service_id);
-    const serviceName = await serviceNamesByIds(supabase, serviceIds);
     after(() =>
       recordAppointmentEvent(
         supabase,
@@ -539,13 +420,14 @@ export const withdrawChangeByManageToken = async (token: string) => {
         { meta: { requestedStart } },
       ),
     );
-    notifyOwner(row.workspace_id, "changes", CHANGE_WITHDRAWN_TITLE, {
-      clientName: row.client_name,
-      phone: row.phone,
-      email: row.email,
-      serviceName,
-      startTime: row.start_time,
-    });
+    after(() =>
+      deliverMessage(supabase, {
+        kind: "telegram_withdrawn",
+        workspaceId: row.workspace_id,
+        appointmentId: row.id,
+        data: {},
+      }),
+    );
     return { ok: true as const };
   } catch (error) {
     return failure("withdraw", error, "Greška pri odustajanju od promene.");

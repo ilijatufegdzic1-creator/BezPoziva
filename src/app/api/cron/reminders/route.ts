@@ -1,9 +1,11 @@
 import { expireWaitingChanges } from "@/lib/expire-pending";
 import { markJobDone } from "@/lib/job-runs";
+import { sendWaitingMessages } from "@/lib/outbox";
 import { reportError } from "@/lib/report-error";
 import { sendDueClientReminders } from "@/lib/send-client-reminders";
 import { sendDueReviewRequests } from "@/lib/send-review-requests";
 import { sendDueStaffReminders } from "@/lib/send-staff-reminders";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +23,8 @@ const isAuthorized = (request: Request) => {
  * confirmed appointment that starts within two hours and still has none, and
  * "rate us" emails to clients whose appointment ended as long ago as their
  * salon chose. First it closes the requests for another time that no salon
- * answered in time, so their clients hear soon that the old time stands.
+ * answered in time, so their clients hear soon that the old time stands. And
+ * it sends again the messages about appointments that did not go out.
  */
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
@@ -33,7 +36,8 @@ export async function GET(request: Request) {
   );
 
   // One kind failing must not hold back the others.
-  const [clients, staff, reviews] = await Promise.allSettled([
+  const [messages, clients, staff, reviews] = await Promise.allSettled([
+    sendWaitingMessages(createAdminClient()),
     sendDueClientReminders(),
     sendDueStaffReminders(),
     sendDueReviewRequests(),
@@ -50,13 +54,18 @@ export async function GET(request: Request) {
       reportError(`[cron] reminders ${name}`, "Neke poruke nisu poslate");
     }
   }
-  if ([clients, staff, reviews].every(({ status }) => status === "fulfilled")) {
+  // Each message that failed again has reported itself.
+  if (messages.status === "rejected") {
+    reportError("[cron] reminders messages", messages.reason);
+  }
+  if ([messages, clients, staff, reviews].every(({ status }) => status === "fulfilled")) {
     await markJobDone("reminders");
   }
   const message = (reason: unknown) =>
     reason instanceof Error ? reason.message : "Reminders failed";
 
   const failed =
+    messages.status === "rejected" ||
     clients.status === "rejected" ||
     staff.status === "rejected" ||
     reviews.status === "rejected" ||
@@ -68,6 +77,10 @@ export async function GET(request: Request) {
       ...(clients.status === "fulfilled"
         ? clients.value
         : { error: message(clients.reason) }),
+      messages:
+        messages.status === "fulfilled"
+          ? messages.value
+          : { error: message(messages.reason) },
       staff:
         staff.status === "fulfilled"
           ? staff.value

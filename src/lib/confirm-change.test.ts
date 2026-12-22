@@ -7,21 +7,17 @@ vi.mock("next/server", () => ({
 }));
 const mocks = vi.hoisted(() => ({
   record: vi.fn(),
-  notMade: vi.fn(),
+  deliver: vi.fn(),
+  queue: vi.fn(async () => vi.fn()),
   expire: vi.fn(),
 }));
 vi.mock("@/lib/salon-events-data", () => ({ recordAppointmentEvent: mocks.record }));
 vi.mock("@/lib/expire-pending", () => ({
   expireUnconfirmedAppointments: mocks.expire,
 }));
-vi.mock("@/lib/change-emails", () => ({
-  guestEmailContext: vi.fn(),
-  sendChangeNotMadeEmail: mocks.notMade,
-}));
-vi.mock("@/lib/admin/catalog", () => ({
-  fetchClientLoyalty: vi.fn(),
-  readLoyaltySettings: vi.fn(),
-  readSiteAppearance: vi.fn(),
+vi.mock("@/lib/outbox", () => ({
+  deliverMessage: mocks.deliver,
+  queueMessage: mocks.queue,
 }));
 vi.mock("@/lib/appointment-services", () => ({
   linkedServiceIds: async () => ["service"],
@@ -132,6 +128,14 @@ describe("confirming a request for another time", () => {
       "original",
       "confirmed",
       expect.objectContaining({ meta: { previousStart: row.change_from } }),
+    );
+    // The email is about the appointment, not about the request.
+    expect(mocks.queue).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        kind: "email_confirmed",
+        appointmentId: "original",
+      }),
     );
     expect(later).toHaveLength(1);
   });
@@ -281,11 +285,13 @@ describe("turning down a request for another time", () => {
       expect.objectContaining({ meta: { requestedStart } }),
     );
     await Promise.all(later.map((task) => task()));
-    expect(mocks.notMade).toHaveBeenCalledWith(
+    expect(mocks.deliver).toHaveBeenCalledWith(
       db,
-      "salon",
-      "original",
-      expect.objectContaining({ reason: "declined", requestedStart }),
+      expect.objectContaining({
+        kind: "email_change_not_made",
+        appointmentId: "original",
+        data: { reason: "declined", requestedStart },
+      }),
     );
   });
 

@@ -45,3 +45,17 @@ export const serviceNamesByIds = async (
     })),
   );
 };
+/** An employee's name for a message; undefined while nobody is assigned. */
+export const employeeName = async (
+  supabase: AdminClient,
+  staffId: string | null,
+) => {
+  if (!staffId) return undefined;
+  const { data, error } = await supabase
+    .from("employees")
+    .select("name")
+    .eq("id", staffId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.name as string | undefined) ?? undefined;
+};

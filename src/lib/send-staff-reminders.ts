@@ -1,6 +1,7 @@
 import "server-only";
 
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
+import { holdClaim } from "@/lib/claim-lease";
 import { formatTelegramBooking } from "@/lib/notify";
 import { reportError } from "@/lib/report-error";
 import { notifySalonTelegram } from "@/lib/salon-notify";
@@ -62,16 +63,26 @@ export const sendDueStaffReminders = async (): Promise<StaffRemindersResult> => 
 
     // Claim it; it must still be as read above, so one that was moved or
     // given an employee in between is not reminded about.
+    const claimedAt = new Date().toISOString();
+    const endClaim = await holdClaim(admin, {
+      workspaceId,
+      appointmentId: id,
+      column: "staff_reminder_sent_at",
+      claimedAt,
+    });
     const { data: claimed, error: claimError } = await admin
       .from("appointments")
-      .update({ staff_reminder_sent_at: new Date().toISOString() })
+      .update({ staff_reminder_sent_at: claimedAt })
       .eq("id", id)
       .eq("status", "confirmed")
       .eq("start_time", startTime)
       .is("staff_id", null)
       .is("staff_reminder_sent_at", null)
       .select("id");
-    if (claimError || !claimed?.length) continue;
+    if (claimError || !claimed?.length) {
+      await endClaim();
+      continue;
+    }
 
     let outcome: Awaited<ReturnType<typeof notifySalonTelegram>> = "failed";
     try {
@@ -119,6 +130,7 @@ export const sendDueStaffReminders = async (): Promise<StaffRemindersResult> => 
         .eq("id", id)
         .is("staff_id", null);
     }
+    await endClaim();
   }
   return result;
 };

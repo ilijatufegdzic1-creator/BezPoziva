@@ -544,6 +544,8 @@ type GuestEmail = {
   fromName?: string;
   /** The appointment as a calendar file, see calendar-file.ts. */
   calendarFile?: string;
+  /** One email per key, however many times it is sent; see emailKey. */
+  key?: string;
 };
 
 /**
@@ -564,28 +566,32 @@ export const sendGuestEmail = async (
 
     const resend = new Resend(apiKey);
     const replyTo = input.replyTo?.trim();
-    const sending = resend.emails.send({
-      from: emailFromSalon(from, input.fromName),
-      to,
-      subject: input.subject,
-      text: input.text,
-      ...(replyTo ? { replyTo } : {}),
-      ...(input.calendarFile
-        ? {
-            attachments: [
-              {
-                filename: CALENDAR_FILE_NAME,
-                content: Buffer.from(input.calendarFile, "utf8"),
-                contentType: CALENDAR_CONTENT_TYPE,
-              },
-            ],
-          }
-        : {}),
-    });
+    const sending = resend.emails.send(
+      {
+        from: emailFromSalon(from, input.fromName),
+        to,
+        subject: input.subject,
+        text: input.text,
+        ...(replyTo ? { replyTo } : {}),
+        ...(input.calendarFile
+          ? {
+              attachments: [
+                {
+                  filename: CALENDAR_FILE_NAME,
+                  content: Buffer.from(input.calendarFile, "utf8"),
+                  contentType: CALENDAR_CONTENT_TYPE,
+                },
+              ],
+            }
+          : {}),
+      },
+      input.key ? { idempotencyKey: input.key } : {},
+    );
     const { error } = await withinTime(sending, EMAIL_TIMEOUT_MS);
     if (error) {
       console.error("[email]", error.statusCode, error.name, error.message);
-      return error.name === "validation_error" && /invalid `to`/i.test(error.message)
+      return error.name === "validation_error" &&
+        /invalid `to`/i.test(error.message)
         ? "rejected"
         : "failed";
     }
@@ -596,7 +602,3 @@ export const sendGuestEmail = async (
     return "failed";
   }
 };
-
-/** True once Resend has accepted the email. Never throws. */
-export const notifyGuestEmail = async (input: GuestEmail) =>
-  (await sendGuestEmail(input)) === "sent";

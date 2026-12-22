@@ -1,4 +1,5 @@
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
+import { holdClaim } from "@/lib/claim-lease";
 import {
   CLIENT_REMINDER_MAX_LEAD_MS,
   type ClientReminder,
@@ -183,6 +184,12 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
     // Claim it; the start must still be the one read above, so a move made
     // in between is reminded of its new time on the next run instead.
     const claimedAt = new Date().toISOString();
+    const endClaim = await holdClaim(admin, {
+      workspaceId: salon.id,
+      appointmentId: row.id as string,
+      column: "reminder_sent_at",
+      claimedAt,
+    });
     const { data: claimed, error: claimError } = await admin
       .from("appointments")
       .update({ reminder_sent_at: claimedAt })
@@ -191,7 +198,10 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
       .eq("start_time", startTime)
       .is("reminder_sent_at", null)
       .select("id");
-    if (claimError || !claimed?.length) continue;
+    if (claimError || !claimed?.length) {
+      await endClaim();
+      continue;
+    }
 
     let outcome: Awaited<ReturnType<typeof sendGuestEmail>> = "failed";
     try {
@@ -225,6 +235,7 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
 
     if (outcome !== "failed") {
       result[outcome] += 1;
+      await endClaim();
       continue;
     }
     result.failed += 1;
@@ -233,6 +244,7 @@ export const sendDueClientReminders = async (): Promise<ClientRemindersResult> =
       .update({ reminder_sent_at: null })
       .eq("id", row.id as string)
       .eq("reminder_sent_at", claimedAt);
+    await endClaim();
   }
 
   return result;

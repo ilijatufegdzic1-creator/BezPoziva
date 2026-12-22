@@ -1,6 +1,7 @@
 import "server-only";
 
 import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
+import { holdClaim } from "@/lib/claim-lease";
 import {
   REVIEW_DELAY_MAX_MS,
   REVIEW_REQUEST_GRACE_MS,
@@ -91,6 +92,12 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
     result.due += 1;
 
     const claimedAt = new Date().toISOString();
+    const endClaim = await holdClaim(admin, {
+      workspaceId: salon.id,
+      appointmentId: row.id as string,
+      column: "review_request_sent_at",
+      claimedAt,
+    });
     // An appointment the owner entered by hand may have no link yet.
     const token = text(row.manage_token) || createManageToken();
     const { data: claimed, error: claimError } = await admin
@@ -100,7 +107,10 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
       .in("status", ["confirmed", "completed"])
       .is("review_request_sent_at", null)
       .select("id");
-    if (claimError || !claimed?.length) continue;
+    if (claimError || !claimed?.length) {
+      await endClaim();
+      continue;
+    }
 
     let outcome: Awaited<ReturnType<typeof sendGuestEmail>> = "failed";
     try {
@@ -133,6 +143,7 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
 
     if (outcome !== "failed") {
       result[outcome] += 1;
+      await endClaim();
       continue;
     }
     result.failed += 1;
@@ -141,6 +152,7 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
       .update({ review_request_sent_at: null })
       .eq("id", row.id as string)
       .eq("review_request_sent_at", claimedAt);
+    await endClaim();
   }
 
   return result;

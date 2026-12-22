@@ -8,7 +8,6 @@ vi.mock("resend", () => ({
 }));
 
 import {
-  notifyGuestEmail,
   sendGuestEmail,
   sendTelegramMessage,
 } from "@/lib/notify";
@@ -29,21 +28,21 @@ afterEach(() => {
   send.mockReset();
 });
 
-describe("notifyGuestEmail", () => {
+describe("the log of an email", () => {
   const email = { to: "petar@gmail.com", subject: "Termin", text: "Tekst" };
 
   it("logs why an email was refused, without the address", async () => {
     send.mockResolvedValue({
       error: { statusCode: 429, name: "rate_limit_exceeded", message: "Slow" },
     });
-    expect(await notifyGuestEmail(email)).toBe(false);
+    expect(await sendGuestEmail(email)).toBe("failed");
     expect(logged()).toContain("rate_limit_exceeded");
     expect(logged()).not.toContain("petar@gmail.com");
   });
 
   it("logs nothing when it was sent", async () => {
     send.mockResolvedValue({ error: null });
-    expect(await notifyGuestEmail(email)).toBe(true);
+    expect(await sendGuestEmail(email)).toBe("sent");
     expect(console.error).not.toHaveBeenCalled();
   });
 });

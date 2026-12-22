@@ -43,11 +43,12 @@ export const salonOrigin = async (supabase: AdminClient, workspaceId: string) =>
  * and not a visitor's sandbox, where clients' emails are made up.
  */
 export const isRealSalon = async (supabase: AdminClient, workspaceId: string) => {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("demo_workspaces")
     .select("kind")
     .eq("id", workspaceId)
     .maybeSingle();
+  if (error) throw new Error(error.message);
   return data?.kind === "client" || data?.kind === "canonical";
 };
 

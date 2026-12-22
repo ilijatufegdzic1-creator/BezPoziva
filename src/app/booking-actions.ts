@@ -8,7 +8,6 @@ import {
   BOOKING_FIELD_LIMITS,
   bookingHorizonMessage,
   combinedDuration,
-  combinedServiceName,
   employeesOfferingAll,
   employeeCanTake,
   formatTime,
@@ -51,20 +50,9 @@ import {
 import { siteAssetUrl } from "@/lib/theme";
 import { getPublicWorkspaceId } from "@/lib/workspace";
 import { demoVisitorContact } from "@/lib/demo-booking";
-import { sendConfirmedEmail } from "@/lib/confirm-appointment";
-import { createManageToken, getAppOrigin } from "@/lib/manage-token";
-import { formatTelegramBooking } from "@/lib/notify";
+import { getAppOrigin } from "@/lib/manage-token";
+import { deliverMessage } from "@/lib/outbox";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
-import { notifySalonTelegram } from "@/lib/salon-notify";
-import {
-  calendarLinkKeyboard,
-  CONFIRMED_BOOKING_TITLE,
-  NEW_BOOKING_TITLE,
-  pendingKeyboard,
-  PICK_STAFF_TITLE,
-  staffChoiceKeyboard,
-  type TelegramKeyboard,
-} from "@/lib/telegram-actions";
 import { getSiteWorkspace } from "@/lib/tenant";
 import { consumeRateLimit, RATE_LIMITED_MESSAGE } from "@/lib/rate-limit";
 
@@ -524,123 +512,34 @@ export const createAppointment = async (input: {
     };
   }
 
-  // A salon with „Uvek potvrdi“ on had it confirmed by the database, which
-  // may also have picked the employee; read back what it decided.
+  // A salon with „Uvek potvrdi“ on had it confirmed by the database.
   const { data: saved } = await admin
     .from("appointments")
-    .select("status, staff_id, manage_token")
+    .select("status")
     .eq("id", appointmentId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   const confirmed = saved?.status === "confirmed";
-  const savedStaffId = confirmed
-    ? ((saved?.staff_id as string | null) ?? null)
-    : staffId;
-  const savedStaffName = catalog.employees.find(
-    (item) => item.id === savedStaffId,
-  )?.name;
   const origin = await getAppOrigin();
-  const notice = {
-    clientName,
-    phone,
-    email,
-    serviceName: combinedServiceName(selectedServices),
-    startTime: start.toISOString(),
-    note,
-  };
-
-  const tellSalon = async (text: string, keyboard: TelegramKeyboard) => {
-    if (!isDemo) {
-      await notifySalonTelegram(workspaceId, "bookings", text, keyboard);
-    }
-  };
-
-  if (!confirmed) {
-    // The owner confirms or cancels with the buttons under the message.
-    after(() =>
-      Promise.all([
-        recordAppointmentEvent(admin, workspaceId, appointmentId, "booked"),
-        tellSalon(
-          formatTelegramBooking(NEW_BOOKING_TITLE, {
-            ...notice,
-            staffName: savedStaffName ?? "Prvi slobodni",
-          }),
-          pendingKeyboard(appointmentId, origin),
-        ),
-      ]),
-    );
-    return { ok: true as const, confirmed: false };
-  }
-
-  // The link in the client's email needs a token; a repeated request keeps
-  // the one it already has.
-  let manageToken =
-    typeof saved?.manage_token === "string" ? saved.manage_token.trim() : "";
-  if (!manageToken) {
-    manageToken = createManageToken();
-    const { error: tokenError } = await admin
-      .from("appointments")
-      .update({ manage_token: manageToken })
-      .eq("id", appointmentId)
-      .eq("workspace_id", workspaceId);
-    if (tokenError) {
-      reportError("[createAppointment] manage token", tokenError);
-      manageToken = "";
-    }
-  }
-
-  // Without an employee the owner picks one with the buttons; otherwise the
-  // message only tells them, with a link to the calendar.
-  const busyIds = new Set(
-    catalog.appointments
-      .filter(
-        (item) =>
-          item.staffId &&
-          new Date(item.startTime).getTime() < end.getTime() &&
-          new Date(item.endTime).getTime() > start.getTime(),
-      )
-      .map((item) => item.staffId),
-  );
-  const choices = savedStaffId
-    ? []
-    : candidates
-        .filter((item) => !busyIds.has(item.id))
-        .map(({ id, name }) => ({ id, name }));
-  const serviceIds = selectedServices.map((item) => item.id);
-  after(async () => {
-    await Promise.all([
+  const about = { workspaceId, appointmentId, origin };
+  after(() =>
+    Promise.all([
       recordAppointmentEvent(
         admin,
         workspaceId,
         appointmentId,
-        "booked_confirmed",
+        confirmed ? "booked_confirmed" : "booked",
       ),
-      tellSalon(
-        formatTelegramBooking(
-          savedStaffId ? CONFIRMED_BOOKING_TITLE : PICK_STAFF_TITLE,
-          { ...notice, staffName: savedStaffName },
-        ),
-        savedStaffId
-          ? calendarLinkKeyboard(origin)
-          : staffChoiceKeyboard(appointmentId, choices, origin),
-      ),
-      manageToken && !isDemo
-        ? sendConfirmedEmail(admin, workspaceId, {
-            appointmentId,
-            staffId: savedStaffId,
-            serviceIds,
-            manageToken,
-            clientName,
-            phone,
-            email,
-            startTime: start.toISOString(),
-            endTime: end.toISOString(),
-            note,
-            origin,
-          })
-        : null,
-    ]);
-  });
-
-  return { ok: true as const, confirmed: true };
+      ...(isDemo
+        ? []
+        : [
+            // With buttons to confirm it, or to pick the employee.
+            deliverMessage(admin, { kind: "telegram_booking", data: {}, ...about }),
+            ...(confirmed
+              ? [deliverMessage(admin, { kind: "email_confirmed", data: {}, ...about })]
+              : []),
+          ]),
+    ]),
+  );
+  return { ok: true as const, confirmed };
 };

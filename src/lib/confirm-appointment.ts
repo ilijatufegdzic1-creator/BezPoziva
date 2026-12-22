@@ -1,28 +1,13 @@
 import "server-only";
 
 import { after } from "next/server";
-import { normalizePhone, todayInSalon } from "@/lib/booking";
-import { fetchClientLoyalty, readLoyaltySettings, readSiteAppearance } from "@/lib/admin/catalog";
-import { linkedServiceIds, serviceNamesByIds } from "@/lib/appointment-services";
+import { linkedServiceIds } from "@/lib/appointment-services";
 import { CHANGE_EXPIRED_ERROR } from "@/lib/appointment-change";
 import { removeWaitingChange } from "@/lib/appointment-change-data";
 import { APPOINTMENT_COLUMNS } from "@/lib/appointments-data";
-import { guestEmailContext, sendChangeNotMadeEmail } from "@/lib/change-emails";
-import { appointmentCalendarFile } from "@/lib/calendar-file";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
-import { type ClientLoyalty, loyaltyActiveOn } from "@/lib/loyalty";
-import {
-  calendarPath,
-  createManageToken,
-  getAppOrigin,
-  manageAppointmentPath,
-} from "@/lib/manage-token";
-import {
-  formatConfirmedGuestEmail,
-  formatRejectedGuestEmail,
-  notifyGuestEmail,
-} from "@/lib/notify";
-import { reportError } from "@/lib/report-error";
+import { createManageToken } from "@/lib/manage-token";
+import { deliverMessage, queueMessage } from "@/lib/outbox";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -145,106 +130,6 @@ export const lateStaffConflict = async (
     error: "Termin više nije slobodan.",
   };
 
-const guestEmailLoyalty = async (
-  supabase: AdminClient,
-  workspaceId: string,
-  phone: string,
-): Promise<ClientLoyalty | null> => {
-  try {
-    const phoneKey = normalizePhone(phone ?? "");
-    if (!phoneKey) return null;
-    const settings = await readLoyaltySettings(supabase, workspaceId);
-    if (!loyaltyActiveOn(settings, todayInSalon())) return null;
-    const loyalty = await fetchClientLoyalty(supabase, workspaceId, [phoneKey]);
-    return loyalty.get(phoneKey) ?? null;
-  } catch {
-    return null;
-  }
-};
-
-/**
- * The "your appointment is confirmed" email; a failed send is ignored.
- * `origin` is the salon's own address for the link in the email. Leave it out
- * inside a request to the salon's site, where the request's host is used.
- */
-export const sendConfirmedEmail = async (
-  supabase: AdminClient,
-  workspaceId: string,
-  input: {
-    appointmentId: string;
-    /** Null while nobody is assigned: the email then names no employee. */
-    staffId: string | null;
-    serviceIds: string[];
-    manageToken: string;
-    clientName: string;
-    phone: string;
-    email: string;
-    startTime: string;
-    endTime: string;
-    note: string;
-    origin?: string;
-  },
-) => {
-  if (!input.email.trim()) return;
-  try {
-    const origin =
-      input.origin?.trim().replace(/\/+$/, "") || (await getAppOrigin());
-    const manageUrl = `${origin}${manageAppointmentPath(input.manageToken)}`;
-    const [{ data: employee }, appearance, serviceName, loyalty] =
-      await Promise.all([
-        input.staffId
-          ? supabase
-              .from("employees")
-              .select("name")
-              .eq("id", input.staffId)
-              .maybeSingle()
-          : { data: null },
-        readSiteAppearance(workspaceId),
-        serviceNamesByIds(supabase, input.serviceIds),
-        guestEmailLoyalty(supabase, workspaceId, input.phone),
-      ]);
-    const salon = appearance.salonName || "Salon";
-    const staffName = (employee?.name as string | undefined) ?? undefined;
-    const place = {
-      address: appearance.address,
-      salonPhone: appearance.contactPhone,
-    };
-    await notifyGuestEmail({
-      to: input.email,
-      subject: `${salon}: termin je potvrđen`,
-      text: formatConfirmedGuestEmail({
-        clientName: input.clientName,
-        phone: input.phone,
-        email: input.email,
-        serviceName,
-        startTime: input.startTime,
-        note: input.note,
-        staffName,
-        manageUrl,
-        loyalty,
-        salonName: appearance.salonName,
-        ...place,
-        calendarUrl: `${origin}${calendarPath(input.manageToken)}`,
-      }),
-      calendarFile: appointmentCalendarFile({
-        id: input.appointmentId,
-        salonName: salon,
-        serviceName,
-        staffName,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        manageUrl,
-        ...place,
-      }),
-      replyTo: appearance.contactEmail,
-      fromName: appearance.salonName,
-    });
-  } catch (error) {
-    // The appointment is already saved.
-    reportError("[confirmed email]", error);
-  }
-};
-
 /**
  * Confirms a waiting reservation of one salon; the caller has already checked
  * who is asking. When it overlaps another appointment of the same employee
@@ -275,8 +160,8 @@ export const confirmPendingAppointment = async (
      * Collects the email instead of sending it, for a caller that confirms
      * many at once and sends them one by one.
      */
-    emailQueue?: Array<() => Promise<void>>;
-    /** See sendConfirmedEmail. */
+    emailQueue?: Array<() => Promise<unknown>>;
+    /** The salon's own address; empty inside a request to its site. */
     origin?: string;
     /** The employee confirming from their own page; empty for the owner. */
     actorName?: string;
@@ -466,20 +351,13 @@ export const confirmPendingAppointment = async (
   });
 
   if (options.sendEmail) {
-    const send = () =>
-      sendConfirmedEmail(supabase, workspaceId, {
-        appointmentId: finalId,
-        staffId: assignedStaffId,
-        serviceIds,
-        manageToken,
-        clientName: row.client_name as string,
-        phone: row.phone as string,
-        email: (row.email as string | null) ?? "",
-        startTime: row.start_time as string,
-        endTime: row.end_time as string,
-        note: (row.note as string | null) ?? "",
-        origin: options.origin,
-      });
+    const send = await queueMessage(supabase, {
+      kind: "email_confirmed",
+      workspaceId,
+      appointmentId: finalId,
+      data: {},
+      origin: options.origin,
+    });
     // Whoever confirmed it does not wait for the email.
     if (options.emailQueue) options.emailQueue.push(send);
     else after(send);
@@ -492,7 +370,7 @@ export const confirmPendingAppointment = async (
  * Turns down a waiting reservation of one salon; the caller has already
  * checked who is asking. Only a reservation that still waits is touched, so
  * two answers at once cannot both land. With `sendEmail` the client is told,
- * with the way to ask for another time; a failed send is ignored.
+ * with the way to ask for another time.
  *
  * Turning down a request for another time leaves the client's appointment as
  * it was, and the email says so.
@@ -503,7 +381,7 @@ export const rejectPendingAppointment = async (
   appointmentId: string,
   options: {
     sendEmail: boolean;
-    /** See sendConfirmedEmail. */
+    /** The salon's own address; empty inside a request to its site. */
     origin?: string;
     /** The employee doing it from their own page; empty for the owner. */
     actorName?: string;
@@ -523,9 +401,11 @@ export const rejectPendingAppointment = async (
       if (options.sendEmail) {
         // Whoever turned it down does not wait for the email.
         after(() =>
-          sendChangeNotMadeEmail(supabase, workspaceId, change.appointmentId, {
-            reason: "declined",
-            requestedStart,
+          deliverMessage(supabase, {
+            kind: "email_change_not_made",
+            workspaceId,
+            appointmentId: change.appointmentId,
+            data: { reason: "declined", requestedStart },
             origin: options.origin,
           }),
         );
@@ -545,7 +425,7 @@ export const rejectPendingAppointment = async (
     .eq("id", appointmentId)
     .eq("workspace_id", workspaceId)
     .eq("status", "pending")
-    .select("id, service_id, staff_id, email, start_time");
+    .select("id, email");
   if (error) return { ok: false as const, error: error.message };
   const row = data?.[0];
   if (!row) return { ok: false as const, error: NOT_PENDING_ERROR };
@@ -561,35 +441,15 @@ export const rejectPendingAppointment = async (
   const email = ((row.email as string | null) ?? "").trim();
   if (options.sendEmail && email) {
     // Whoever turned it down does not wait for the email.
-    after(async () => {
-      try {
-        const context = await guestEmailContext(
-          supabase,
-          workspaceId,
-          {
-            id: appointmentId,
-            serviceId: row.service_id as string,
-            staffId: (row.staff_id as string | null) ?? null,
-          },
-          options.origin,
-        );
-        await notifyGuestEmail({
-          to: email,
-          subject: `${context.salon}: zahtev za termin nije prihvaćen`,
-          text: formatRejectedGuestEmail({
-            serviceName: context.serviceName,
-            startTime: row.start_time as string,
-            staffName: context.staffName,
-            bookingUrl: context.bookingUrl,
-            salonPhone: context.salonPhone,
-          }),
-          ...context.sender,
-        });
-      } catch (error) {
-        // The reservation is already turned down.
-        reportError("[rejected email]", error);
-      }
-    });
+    after(() =>
+      deliverMessage(supabase, {
+        kind: "email_rejected",
+        workspaceId,
+        appointmentId,
+        data: {},
+        origin: options.origin,
+      }),
+    );
   }
 
   return { ok: true as const };

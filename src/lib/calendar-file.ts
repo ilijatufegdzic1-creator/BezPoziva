@@ -10,7 +10,8 @@ export type CalendarEvent = {
 };
 
 export const CALENDAR_FILE_NAME = "termin.ics";
-export const CALENDAR_CONTENT_TYPE = "text/calendar; charset=utf-8; method=PUBLISH";
+export const CALENDAR_CONTENT_TYPE =
+  "text/calendar; charset=utf-8; method=PUBLISH";
 
 const utcStamp = (value: string | number) =>
   new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -79,18 +80,25 @@ export const appointmentCalendarFile = (input: {
   address?: string;
   salonPhone?: string;
   manageUrl?: string;
+  /** When the message with it was made; see SEQUENCE. Now when left out. */
+  madeAt?: number;
 }) =>
-  calendarFile({
-    id: input.id,
-    title: `${input.serviceName}, ${input.salonName}`,
-    startTime: input.startTime,
-    endTime: input.endTime,
-    address: input.address,
-    description: [
-      input.staffName ? `Zaposleni: ${input.staffName}` : "",
-      input.salonPhone?.trim() ? `Telefon salona: ${input.salonPhone.trim()}` : "",
-      input.manageUrl ? `Otkazivanje i promena: ${input.manageUrl}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  });
+  calendarFile(
+    {
+      id: input.id,
+      title: `${input.serviceName}, ${input.salonName}`,
+      startTime: input.startTime,
+      endTime: input.endTime,
+      address: input.address,
+      description: [
+        input.staffName ? `Zaposleni: ${input.staffName}` : "",
+        input.salonPhone?.trim()
+          ? `Telefon salona: ${input.salonPhone.trim()}`
+          : "",
+        input.manageUrl ? `Otkazivanje i promena: ${input.manageUrl}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    input.madeAt,
+  );

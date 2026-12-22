@@ -27,17 +27,16 @@ import {
   withAppointmentServices,
 } from "@/lib/appointments-data";
 import { getEmployees, readStaffSchedule } from "@/lib/admin/catalog";
-import { sendSalonChangeEmail } from "@/lib/change-emails";
 import {
   employeeIdsOfferingAll,
   lateStaffConflict,
   NOT_PENDING_ERROR,
   SAME_START_ERROR,
-  sendConfirmedEmail,
   staffWriteError,
 } from "@/lib/confirm-appointment";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createManageToken } from "@/lib/manage-token";
+import { deliverMessage } from "@/lib/outbox";
 import { recordAppointmentEvent } from "@/lib/salon-events-data";
 import {
   appointmentDuration,
@@ -132,8 +131,11 @@ export const setAppointmentStatus = async (
   ) {
     // Whoever cancelled it does not wait for the email.
     after(() =>
-      sendSalonChangeEmail(supabase, workspaceId, appointmentId, {
-        kind: "cancelled",
+      deliverMessage(supabase, {
+        kind: "email_cancelled",
+        workspaceId,
+        appointmentId,
+        data: {},
       }),
     );
   }
@@ -331,9 +333,11 @@ export const moveSalonAppointment = async (
     );
     if (sendEmail && !pending) {
       after(() =>
-        sendSalonChangeEmail(supabase, workspaceId, nextAppointmentId, {
-          kind: "moved",
-          previousStart,
+        deliverMessage(supabase, {
+          kind: "email_moved",
+          workspaceId,
+          appointmentId: nextAppointmentId,
+          data: { previousStart },
         }),
       );
     }
@@ -614,17 +618,11 @@ export const createSalonAppointment = async (
 
   if (sendEmail && email) {
     after(() =>
-      sendConfirmedEmail(supabase, workspaceId, {
+      deliverMessage(supabase, {
+        kind: "email_confirmed",
+        workspaceId,
         appointmentId: id,
-        staffId,
-        serviceIds,
-        manageToken,
-        clientName,
-        phone,
-        email,
-        startTime: start.toISOString(),
-        endTime: end.toISOString(),
-        note,
+        data: {},
       }),
     );
   }
