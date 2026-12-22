@@ -35,7 +35,7 @@ export function StepShell({
   children,
 }: StepShellProps) {
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)] text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <main className="mx-auto flex h-full w-full max-w-lg flex-col px-6 pt-8 pb-4">
         <header className="mb-6 flex shrink-0 items-center justify-between">
           <button

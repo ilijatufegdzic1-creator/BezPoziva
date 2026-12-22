@@ -125,7 +125,7 @@ export function DetailsForm({
       <button
         type="button"
         onClick={onSubmit}
-        className="mt-auto rounded-full bg-accent px-6 py-3 font-display font-medium text-on-accent transition hover:bg-accent-hover"
+        className="mt-auto rounded-full bg-accent px-6 py-3 font-semibold text-on-accent transition hover:bg-accent-hover"
       >
         Rezerviši
       </button>

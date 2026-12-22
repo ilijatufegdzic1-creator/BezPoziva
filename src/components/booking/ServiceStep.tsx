@@ -265,7 +265,7 @@ export function ServiceStep({
           type="button"
           disabled={activeSelectedIds.length === 0}
           onClick={onContinue}
-          className="w-full rounded-full bg-accent px-6 py-4 font-display text-lg font-medium text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="w-full rounded-full bg-accent px-6 py-4 text-lg font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
           Izaberi termin
         </button>

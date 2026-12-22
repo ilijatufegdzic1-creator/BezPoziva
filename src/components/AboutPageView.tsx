@@ -38,7 +38,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
                 return (
                   <div
                     key={image.id}
-                    className="relative h-72 w-[88%] shrink-0 overflow-hidden rounded-3xl border border-accent-muted/25 bg-surface sm:w-80 lg:h-64 lg:w-auto lg:shrink"
+                    className="relative h-72 w-[88%] shrink-0 overflow-hidden rounded-2xl border border-accent-muted/25 bg-surface sm:w-80 lg:h-64 lg:w-auto lg:shrink"
                   >
                     <Image
                       src={image.url}
@@ -99,7 +99,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
 
         <Link
           href="/?rezervisi=1"
-          className="mb-4 flex w-full items-center justify-center rounded-full bg-accent px-6 py-4 font-display text-lg font-medium text-on-accent transition hover:bg-accent-hover lg:w-auto lg:min-w-[14rem] lg:px-10"
+          className="mb-4 flex w-full items-center justify-center rounded-full bg-accent px-6 py-4 text-lg font-semibold text-on-accent transition hover:bg-accent-hover lg:inline-flex lg:w-auto lg:min-w-[14rem] lg:px-10"
         >
           Rezerviši
         </Link>

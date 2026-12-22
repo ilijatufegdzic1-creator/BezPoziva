@@ -41,7 +41,7 @@ export function FinalConfirmModal({
       onClose={onCancel}
       labelledBy="final-confirm-title"
       allowEscape={!busy}
-      className="animate-modal-panel w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
+      className="animate-modal-panel w-full max-w-md rounded-2xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
     >
       <h3 id="final-confirm-title" className="text-xl font-semibold">
         Potvrdi zahtev

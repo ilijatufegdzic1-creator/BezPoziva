@@ -48,7 +48,7 @@ export function OfferModal({ onClose, variant = "public" }: OfferModalProps) {
       labelledBy="offer-title"
       closeOnBackdropClick
       backdropClassName="animate-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
-      className="animate-modal-panel w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
+      className="animate-modal-panel w-full max-w-md rounded-2xl border border-accent-muted/30 bg-surface text-foreground shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
         <div className="min-w-0">

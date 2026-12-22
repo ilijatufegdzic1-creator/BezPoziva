@@ -17,7 +17,7 @@ export function ServiceDetailsModal({
     <Dialog
       onClose={onClose}
       labelledBy="service-details-title"
-      className="animate-modal-panel w-full max-w-md rounded-3xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
+      className="animate-modal-panel w-full max-w-md rounded-2xl border border-accent-muted/30 bg-surface p-6 text-foreground shadow-2xl"
     >
       <h3 id="service-details-title" className="text-xl font-semibold">
         {name}
