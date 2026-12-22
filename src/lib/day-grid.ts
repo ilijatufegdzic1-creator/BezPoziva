@@ -186,7 +186,8 @@ const freeGaps = (working: MinuteRange | null, blocks: MinuteRange[]) => {
 
 /**
  * One column per employee (or only `onlyEmployeeId`), plus a column for
- * appointments whose employee is unknown. The hour range covers everyone's
+ * appointments whose employee is unknown. An archived employee has a column
+ * only on days with appointments of theirs, with nothing free in it. The hour range covers everyone's
  * working hours and every appointment, rounded out to whole hours; `pad`
  * widens it by that many minutes each way, and `cover` is a stretch that has
  * to be inside it too (an appointment being placed).
@@ -202,7 +203,7 @@ export const buildDayGrid = ({
 }: {
   dateKey: string;
   appointments: Appointment[];
-  employees: Array<{ id: string; name: string }>;
+  employees: Array<{ id: string; name: string; archived?: boolean }>;
   schedule: StaffSchedule;
   onlyEmployeeId?: string | null;
   pad?: number;
@@ -224,15 +225,20 @@ export const buildDayGrid = ({
 
   const shown = onlyEmployeeId
     ? employees.filter((item) => item.id === onlyEmployeeId)
-    : employees;
+    : employees.filter(
+        (item) =>
+          !item.archived ||
+          ranged.some((block) => block.appointment.staffId === item.id),
+      );
 
   const columns: GridColumn[] = shown.map((employee) => {
+    const own = ranged.filter((item) => item.appointment.staffId === employee.id);
+    const gone = employee.archived === true;
     const timeOff = awayOn(schedule, employee.id, dateKey);
     const working =
-      closed || timeOff
+      closed || timeOff || (gone && own.length === 0)
         ? null
         : workingRange(schedule.hoursByEmployee[employee.id], weekday);
-    const own = ranged.filter((item) => item.appointment.staffId === employee.id);
     const pauses = pauseRanges(
       schedule.hoursByEmployee[employee.id],
       weekday,
@@ -245,7 +251,7 @@ export const buildDayGrid = ({
       timeOff,
       pauses,
       blocks: placeBlocks(own),
-      gaps: freeGaps(working, [...own, ...pauses]),
+      gaps: gone ? [] : freeGaps(working, [...own, ...pauses]),
     };
   });
 

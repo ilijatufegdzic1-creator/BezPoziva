@@ -8,11 +8,13 @@ import {
   uploadEmployeeAboutPhoto,
 } from "@/app/admin/actions/about";
 import {
-  deleteEmployee,
+  archiveEmployee,
   renameEmployee,
+  restoreEmployee,
   type EmployeeProfileData,
 } from "@/app/admin/actions/employees";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
+import { BusyButton } from "@/components/BusyButton";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { EmployeeAccessCard } from "@/components/EmployeeAccessCard";
 import { HoursSummaryList } from "@/components/HoursSummaryList";
@@ -77,7 +79,7 @@ export function EmployeeProfilePage({
   const [draftName, setDraftName] = useState(name);
   const [draftBio, setDraftBio] = useState(bio);
   const [uploading, setUploading] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [message, setMessage] = useState("");
 
   const back = (
@@ -156,15 +158,21 @@ export function EmployeeProfilePage({
     setMessage("");
   };
 
-  const remove = async () => {
-    const result = await deleteEmployee(employeeId);
-    setConfirmDelete(false);
+  const archive = async () => {
+    const result = await archiveEmployee(employeeId);
+    setConfirmArchive(false);
     if (!result.ok) {
       setMessage(result.error);
       return;
     }
     router.push("/admin/zaposleni");
     router.refresh();
+  };
+
+  const bringBack = async () => {
+    const result = await restoreEmployee(employeeId);
+    // The page comes back with the action, which expires the salon's cache.
+    setMessage(result.ok ? "" : result.error);
   };
 
   const pause = initial.hours
@@ -195,7 +203,7 @@ export function EmployeeProfilePage({
               <p className="mt-1 text-sm whitespace-pre-line text-muted">
                 {bio || "Bez opisa."}
               </p>
-              {!editing ? (
+              {!editing && !initial.archived ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -296,92 +304,108 @@ export function EmployeeProfilePage({
           </p>
         ) : null}
 
-        <Card
-          title="Radno vreme"
-          action={
-            <PendingLink href={hoursHref} className={editLinkClass}>
-              Izmeni
-            </PendingLink>
-          }
-        >
-          <HoursSummaryList
-            hours={initial.hours}
-            variant="compact"
-            className="space-y-1"
-          />
-          {pause ? (
-            <p className="mt-2 text-xs text-muted">
-              Pauza {pause.start}–{pause.end}
+        {initial.archived ? (
+          <section className={cardClass}>
+            <h2 className="font-semibold">U arhivi</h2>
+            <p className="mt-1 text-sm text-muted">
+              Klijenti ne mogu da zakažu kod ove osobe. Prošli termini i ocene
+              su sačuvani. Ako je vratite, ima isto radno vreme i usluge kao
+              pre, a link za ulaz pravite ponovo.
             </p>
-          ) : null}
-        </Card>
+            <BusyButton onClick={bringBack} className={`mt-3 ${editLinkClass}`}>
+              Vrati
+            </BusyButton>
+          </section>
+        ) : (
+          <>
+            <Card
+              title="Radno vreme"
+              action={
+                <PendingLink href={hoursHref} className={editLinkClass}>
+                  Izmeni
+                </PendingLink>
+              }
+            >
+              <HoursSummaryList
+                hours={initial.hours}
+                variant="compact"
+                className="space-y-1"
+              />
+              {pause ? (
+                <p className="mt-2 text-xs text-muted">
+                  Pauza {pause.start}–{pause.end}
+                </p>
+              ) : null}
+            </Card>
 
-        <Card
-          title="Odmor"
-          action={
-            <PendingLink href={`${hoursHref}#odmor`} className={editLinkClass}>
-              {initial.timeOff.length > 0 ? "Izmeni" : "Dodaj"}
-            </PendingLink>
-          }
-        >
-          {initial.timeOff.length === 0 ? (
-            <p className="text-sm text-muted">Nema upisanog odmora.</p>
-          ) : (
-            <ul className="grid gap-1 text-sm">
-              {initial.timeOff.map((item) => (
-                <li key={item.id}>
-                  {timeOffLabel(item, initial.today)}
-                  {item.start <= initial.today ? (
-                    <span className="text-xs text-accent-text">
-                      {" "}
-                      · sada na odmoru
-                    </span>
-                  ) : null}
-                  {item.booked > 0 ? (
-                    <span className="text-xs text-muted">
-                      {" "}
-                      · već upisano: {termsLabel(item.booked)}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+            <Card
+              title="Odmor"
+              action={
+                <PendingLink href={`${hoursHref}#odmor`} className={editLinkClass}>
+                  {initial.timeOff.length > 0 ? "Izmeni" : "Dodaj"}
+                </PendingLink>
+              }
+            >
+              {initial.timeOff.length === 0 ? (
+                <p className="text-sm text-muted">Nema upisanog odmora.</p>
+              ) : (
+                <ul className="grid gap-1 text-sm">
+                  {initial.timeOff.map((item) => (
+                    <li key={item.id}>
+                      {timeOffLabel(item, initial.today)}
+                      {item.start <= initial.today ? (
+                        <span className="text-xs text-accent-text">
+                          {" "}
+                          · sada na odmoru
+                        </span>
+                      ) : null}
+                      {item.booked > 0 ? (
+                        <span className="text-xs text-muted">
+                          {" "}
+                          · već upisano: {termsLabel(item.booked)}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
-        <Card
-          title="Usluge koje radi"
-          action={
-            <PendingLink href={`${hoursHref}#usluge`} className={editLinkClass}>
-              Izmeni
-            </PendingLink>
-          }
-        >
-          {initial.serviceNames.length === 0 ? (
-            <p className="text-sm text-muted">
-              {initial.serviceCount === 0
-                ? "Salon još nema usluga."
-                : "Ne radi nijednu uslugu, pa klijenti ne mogu da zakažu kod ove osobe."}
-            </p>
-          ) : (
-            <ul className="flex flex-wrap gap-1.5">
-              {initial.serviceNames.map((service) => (
-                <li
-                  key={service}
-                  className="rounded-full border border-accent-muted/30 px-2.5 py-1 text-xs"
-                >
-                  {service}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+            <Card
+              title="Usluge koje radi"
+              action={
+                <PendingLink href={`${hoursHref}#usluge`} className={editLinkClass}>
+                  Izmeni
+                </PendingLink>
+              }
+            >
+              {initial.serviceNames.length === 0 ? (
+                <p className="text-sm text-muted">
+                  {initial.serviceCount === 0
+                    ? "Salon još nema usluga."
+                    : "Ne radi nijednu uslugu, pa klijenti ne mogu da zakažu kod ove osobe."}
+                </p>
+              ) : (
+                <ul className="flex flex-wrap gap-1.5">
+                  {initial.serviceNames.map((service) => (
+                    <li
+                      key={service}
+                      className="rounded-full border border-accent-muted/30 px-2.5 py-1 text-xs"
+                    >
+                      {service}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
-        <EmployeeAccessCard
-          employeeId={employeeId}
-          name={name}
-          initial={initial.access}
-        />
+            <EmployeeAccessCard
+              employeeId={employeeId}
+              name={name}
+              initial={initial.access}
+            />
+          </>
+        )}
 
         {initial.reviews.enabled || initial.reviews.count > 0 ? (
           <Card
@@ -475,29 +499,35 @@ export function EmployeeProfilePage({
           Termini: {name}
         </PendingLink>
 
-        <div>
-          <button
-            type="button"
-            disabled={initial.onlyEmployee}
-            onClick={() => setConfirmDelete(true)}
-            className="w-full rounded-full border border-danger/40 px-6 py-3 text-sm text-danger transition hover:bg-danger/10 disabled:opacity-50"
-          >
-            Obriši zaposlenog
-          </button>
-          {initial.onlyEmployee ? (
-            <p className="mt-2 text-center text-xs text-muted">
-              Mora ostati bar jedan zaposleni.
-            </p>
-          ) : null}
-        </div>
+        {initial.archived ? null : (
+          <div>
+            <button
+              type="button"
+              disabled={initial.onlyEmployee}
+              onClick={() => setConfirmArchive(true)}
+              className="w-full rounded-full border border-danger/40 px-6 py-3 text-sm text-danger transition hover:bg-danger/10 disabled:opacity-50"
+            >
+              Arhiviraj zaposlenog
+            </button>
+            {initial.onlyEmployee ? (
+              <p className="mt-2 text-center text-xs text-muted">
+                Mora ostati bar jedan zaposleni.
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
 
-      {confirmDelete ? (
+      {confirmArchive ? (
         <ConfirmCancelModal
-          message={`Zaposleni „${name}“ će biti obrisan. Termini koji su već upisani ostaju u kalendaru bez zaposlenog.`}
-          confirmLabel="Obriši"
-          onConfirm={() => remove()}
-          onClose={() => setConfirmDelete(false)}
+          message={`Klijenti više neće moći da zakažu kod zaposlenog „${name}“, a link za ulaz prestaje da važi. Prošli termini i ocene ostaju.${
+            initial.aheadCount > 0
+              ? ` Budući termini (${initial.aheadCount}) ostaju bez zaposlenog, pa im izaberite drugog. Ako osobu vratite, ti termini joj se ne vraćaju sami.`
+              : ""
+          }`}
+          confirmLabel="Arhiviraj"
+          onConfirm={() => archive()}
+          onClose={() => setConfirmArchive(false)}
         />
       ) : null}
     </AdminPageFrame>

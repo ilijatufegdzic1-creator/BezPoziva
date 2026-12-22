@@ -18,13 +18,15 @@ import {
  * so the page does not have to ask again.
  */
 const readServicesAdmin = async (workspaceId: string) => {
-  const [services, categories, appearance] = await Promise.all([
-    getServices(workspaceId),
+  const [all, categories, appearance] = await Promise.all([
+    getServices(workspaceId, { withArchived: true }),
     getServiceCategories(workspaceId),
     readSiteAppearance(workspaceId),
   ]);
   return {
-    services,
+    services: all.filter((item) => !item.archived),
+    /** No longer offered; the owner can bring them back. */
+    archivedServices: all.filter((item) => item.archived),
     categories,
     allowMultiService: appearance.allowMultiService,
     // Services whose price clients now see lowered by the running promotion.
@@ -208,34 +210,39 @@ export const reorderServiceList = async (input: {
   return { ok: true as const };
 };
 
-export const deleteService = async (id: string) => {
+/**
+ * Takes a service off the list without deleting it: the appointments it is
+ * written into keep its name and price.
+ */
+export const archiveService = async (id: string) => {
   const { supabase, workspaceId, remapService } = await adminWriteScope();
-  const serviceId = remapService(id);
-  const { count, error: countError } = await supabase
-    .from("services")
-    .select("id", { count: "exact", head: true })
-    .eq("workspace_id", workspaceId);
-
-  if (countError) return { ok: false as const, error: countError.message };
-  if ((count ?? 0) <= 1) {
+  const { data: outcome, error } = await supabase.rpc("archive_service", {
+    p_workspace_id: workspaceId,
+    p_service_id: remapService(id),
+  });
+  if (error) return { ok: false as const, error: error.message };
+  if (outcome === "last") {
     return { ok: false as const, error: "Mora ostati bar jedna usluga." };
   }
-
-  const { error } = await supabase
-    .from("services")
-    .delete()
-    .eq("id", serviceId)
-    .eq("workspace_id", workspaceId);
-  if (error) {
-    if (error.code === "23503") {
-      return {
-        ok: false as const,
-        error: "Ne može se obrisati usluga dok postoje rezervacije.",
-      };
-    }
-    return { ok: false as const, error: error.message };
+  if (outcome !== "archived") {
+    return { ok: false as const, error: "Usluga nije pronađena." };
   }
-  return { ok: true as const };
+  return { ok: true as const, data: await readServicesAdmin(workspaceId) };
+};
+
+/** Offers an archived service again, as it was. */
+export const restoreService = async (id: string) => {
+  const { supabase, workspaceId, remapService } = await adminWriteScope();
+  const { data, error } = await supabase
+    .from("services")
+    .update({ archived_at: null })
+    .eq("id", remapService(id))
+    .eq("workspace_id", workspaceId)
+    .select("id")
+    .maybeSingle();
+  if (error) return { ok: false as const, error: error.message };
+  if (!data) return { ok: false as const, error: "Usluga nije pronađena." };
+  return { ok: true as const, data: await readServicesAdmin(workspaceId) };
 };
 
 export const createServiceCategory = async (name: string) => {

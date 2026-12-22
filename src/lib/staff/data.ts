@@ -167,7 +167,7 @@ export const loadStaffHome = async (scope: StaffScope, earlier?: string) => {
     waiting,
   ] = await Promise.all([
       getEmployees(workspaceId),
-      getServices(workspaceId),
+      getServices(workspaceId, { withArchived: true }),
       readStaffSchedule(workspaceId),
       supabase
         .from("employee_services")

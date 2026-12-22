@@ -427,8 +427,8 @@ export const getWeekStats = async (
         p_staff_id: staffFilter,
         p_weekly: weekly,
       }),
-      getServices(workspaceId),
-      getEmployees(workspaceId),
+      getServices(workspaceId, { withArchived: true }),
+      getEmployees(workspaceId, { withArchived: true }),
       readSalonHours(workspaceId),
       readDaysOff(workspaceId, staffFilter),
     ]);
@@ -495,9 +495,12 @@ export const getWeekStats = async (
   };
   const catalogIds = new Set(services.map((service) => service.id));
   const byService = [
-    ...services.map((service) =>
-      breakdownFrom(service.id, service.name, serviceRows.get(service.id)),
-    ),
+    // What is archived is listed only where the period still has some of it.
+    ...services
+      .filter((service) => !service.archived || serviceRows.has(service.id))
+      .map((service) =>
+        breakdownFrom(service.id, service.name, serviceRows.get(service.id)),
+      ),
     ...[...serviceRows.keys()]
       .filter((id) => !catalogIds.has(id))
       .map((id) => breakdownFrom(id, "Usluga", serviceRows.get(id))),
@@ -508,11 +511,14 @@ export const getWeekStats = async (
       .map((item) => [String(item.id), item]),
   );
   const unassigned = payload.employees.find((item) => !item.id);
+  const team = employees.filter(
+    (employee) => !employee.archived || employeeRows.has(employee.id),
+  );
   const byEmployee =
-    staffFilter || employees.length <= 1
+    staffFilter || team.length <= 1
       ? null
       : [
-          ...employees
+          ...team
             .map((employee) =>
               breakdownFrom(
                 employee.id,

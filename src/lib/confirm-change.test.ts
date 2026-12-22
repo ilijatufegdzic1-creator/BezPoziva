@@ -33,6 +33,8 @@ import {
   confirmPendingAppointment,
   NOT_PENDING_ERROR,
   rejectPendingAppointment,
+  SAME_START_ERROR,
+  staffWriteError,
 } from "@/lib/confirm-appointment";
 
 const HOUR = 3_600_000;
@@ -299,5 +301,17 @@ describe("turning down a request for another time", () => {
         ["not", ["change_of", "is", null]],
       ]),
     );
+  });
+});
+
+describe("what the salon is told when the database refuses", () => {
+  it("names the reason instead of the database's own words", () => {
+    expect(staffWriteError({ code: "23505", message: "duplicate key" })).toBe(
+      SAME_START_ERROR,
+    );
+    expect(staffWriteError({ code: "P0001", message: "slot_taken" })).toBe(
+      "Taj zaposleni više nije u salonu. Izaberite drugog.",
+    );
+    expect(staffWriteError({ message: "timeout" })).toBe("timeout");
   });
 });

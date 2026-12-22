@@ -42,7 +42,7 @@ export function ServiceEditor({
   onSaved,
   onCreated,
   onClose,
-  onRequestDelete,
+  onRequestArchive,
 }: {
   service: Service | null;
   /** The type a new service starts in. */
@@ -53,7 +53,7 @@ export function ServiceEditor({
   onSaved: (service: Service) => void;
   onCreated: (service: Service) => void;
   onClose: () => void;
-  onRequestDelete?: () => void;
+  onRequestArchive?: () => void;
 }) {
   const [draft, setDraft] = useState<ServiceDraft>(() =>
     service
@@ -294,13 +294,13 @@ export function ServiceEditor({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-accent-muted/20 pt-4">
-        {service && onRequestDelete ? (
+        {service && onRequestArchive ? (
           <button
             type="button"
-            onClick={onRequestDelete}
+            onClick={onRequestArchive}
             className="rounded-full px-2 py-2 text-sm text-danger transition hover:underline"
           >
-            Obriši
+            Arhiviraj
           </button>
         ) : null}
         <div className="ml-auto flex items-center gap-2">

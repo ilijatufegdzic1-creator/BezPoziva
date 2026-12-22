@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   createEmployee,
+  restoreEmployee,
   type EmployeesOverview,
 } from "@/app/admin/actions/employees";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
+import { ArchivedList } from "@/components/ArchivedList";
 import { PendingLink } from "@/components/PendingLink";
 import { SaveButton } from "@/components/SaveButton";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -260,6 +262,12 @@ export function EmployeesPage({
     return true;
   };
 
+  const bringBack = async (id: string) => {
+    const result = await restoreEmployee(id);
+    // The list itself comes back with the action, which expires the cache.
+    setMessage(result.ok ? "" : result.error);
+  };
+
   return (
     <AdminPageFrame title="Zaposleni" subtitle="Ko radi i koliko je zauzet">
       {!initial ? (
@@ -346,6 +354,17 @@ export function EmployeesPage({
               </p>
             ) : null}
           </div>
+
+          {initial.archived.length > 0 ? (
+            <div className="mt-6">
+              <ArchivedList
+                title="Arhivirani zaposleni"
+                items={initial.archived}
+                hrefFor={(id) => `/admin/zaposleni/${id}`}
+                onRestore={bringBack}
+              />
+            </div>
+          ) : null}
 
           <p className="mt-4 text-xs text-muted">
             Dodir na zaposlenog otvara njegovo radno vreme, usluge i termine.

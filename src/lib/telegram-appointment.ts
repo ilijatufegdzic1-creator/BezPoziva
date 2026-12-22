@@ -234,7 +234,8 @@ export const handleAppointmentTap = async (
     const { data: employees, error } = await supabase
       .from("employees")
       .select("id")
-      .eq("workspace_id", workspaceId);
+      .eq("workspace_id", workspaceId)
+      .is("archived_at", null);
     if (error) return current("Nije uspelo. Pokušajte ponovo.", true);
     const matches = (employees ?? []).filter((item) =>
       matchesStaffKey(item.id as string, tap.staffKey),

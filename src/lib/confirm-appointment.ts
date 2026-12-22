@@ -32,14 +32,28 @@ export const NOT_PENDING_ERROR = "Rezervacija više nije na čekanju.";
 export const SAME_START_ERROR =
   "Dva termina kod istog zaposlenog ne mogu da počnu u isto vreme. Pomerite početak za 5 minuta.";
 
-/** Employees who do every one of the given services. */
+/**
+ * What the salon is told when the database refuses to write an appointment
+ * into an employee's calendar.
+ */
+export const staffWriteError = (error: { code?: string; message: string }) => {
+  if (error.code === "23505") return SAME_START_ERROR;
+  // Archived a moment ago, while this was being answered.
+  if (error.message.includes("slot_taken")) {
+    return "Taj zaposleni više nije u salonu. Izaberite drugog.";
+  }
+  return error.message;
+};
+
+/** Employees who do every one of the given services, archived ones aside. */
 export const employeeIdsOfferingAll = async (
   supabase: AdminClient,
   serviceIds: string[],
 ) => {
   const { data, error } = await supabase
     .from("employee_services")
-    .select("employee_id, service_id")
+    .select("employee_id, service_id, employees!inner(id)")
+    .is("employees.archived_at", null)
     .in("service_id", serviceIds);
   if (error) throw new Error(error.message);
   const byEmployee = new Map<string, Set<string>>();
@@ -410,7 +424,7 @@ export const confirmPendingAppointment = async (
     if (error) {
       return {
         ok: false as const,
-        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+        error: staffWriteError(error),
       };
     }
     if (!acceptedId) return { ok: false as const, error: NOT_PENDING_ERROR };
@@ -432,7 +446,7 @@ export const confirmPendingAppointment = async (
     if (error) {
       return {
         ok: false as const,
-        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+        error: staffWriteError(error),
       };
     }
     if (outcome === "overlap") {

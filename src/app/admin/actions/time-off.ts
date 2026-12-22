@@ -36,6 +36,7 @@ export const addEmployeeTimeOff = async (
       .select("id")
       .eq("id", id)
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .maybeSingle(),
     supabase
       .from("employee_time_off")

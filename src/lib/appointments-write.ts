@@ -34,6 +34,7 @@ import {
   NOT_PENDING_ERROR,
   SAME_START_ERROR,
   sendConfirmedEmail,
+  staffWriteError,
 } from "@/lib/confirm-appointment";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { createManageToken } from "@/lib/manage-token";
@@ -206,7 +207,7 @@ export const loadRescheduleDay = async (
   const to = toDateTime(addCalendarDays(dateKey, 1), "00:00").toISOString();
   try {
     const [employees, schedule, offeringIds, rows] = await Promise.all([
-      getEmployees(workspaceId),
+      getEmployees(workspaceId, { withArchived: true }),
       readStaffSchedule(workspaceId),
       employeeIdsOfferingAll(supabase, appointmentServiceIds(appointment)),
       supabase
@@ -230,7 +231,7 @@ export const loadRescheduleDay = async (
       .filter((item) =>
         appointment.staffId
           ? item.id === appointment.staffId
-          : offeringIds.includes(item.id),
+          : !item.archived && offeringIds.includes(item.id),
       )
       .map((item) => ({ id: item.id, name: item.name }));
     const candidateIds = new Set(candidates.map((item) => item.id));
@@ -363,7 +364,7 @@ export const moveSalonAppointment = async (
     if (error) {
       return {
         ok: false as const,
-        error: error.code === "23505" ? SAME_START_ERROR : error.message,
+        error: staffWriteError(error),
       };
     }
     if (!moved?.length) {
@@ -503,7 +504,11 @@ export const createSalonAppointment = async (
   }
   const staff = catalog.employees.find((item) => item.id === staffId);
   if (!staff) return { ok: false as const, error: "Nepoznat zaposleni." };
-  if (!serviceIds.every((id) => catalog.services.some((item) => item.id === id))) {
+  if (
+    !serviceIds.every((id) =>
+      catalog.services.some((item) => item.id === id && !item.archived),
+    )
+  ) {
     return { ok: false as const, error: "Nepoznata usluga." };
   }
   if (!serviceIds.every((id) => staff.serviceIds.includes(id))) {
@@ -592,7 +597,7 @@ export const createSalonAppointment = async (
           : SAME_START_ERROR,
       };
     }
-    return { ok: false as const, error: insertError.message };
+    return { ok: false as const, error: staffWriteError(insertError) };
   }
   if (outcome !== "saved") {
     return lateStaffConflict(supabase, workspaceId, {

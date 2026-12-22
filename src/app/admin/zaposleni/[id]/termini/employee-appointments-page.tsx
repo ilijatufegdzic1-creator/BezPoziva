@@ -155,7 +155,7 @@ export function EmployeeAppointmentsPage({
   const name = initial?.employee.name ?? "";
   // The URL id can differ from the stored one (demo workspaces remap it).
   const focusId = initial?.employee.id ?? employeeId;
-  const employees: Array<{ id: string; name: string }> =
+  const employees: Array<{ id: string; name: string; archived?: boolean }> =
     initial?.employees ?? [];
   const services: Service[] = initial?.services ?? [];
   const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;

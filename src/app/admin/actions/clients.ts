@@ -303,8 +303,8 @@ const readClientHistory = async (
       .order("start_time", { ascending: false })
       .order("id")
       .range(offset, offset + CLIENT_HISTORY_PAGE_SIZE),
-    getServices(workspaceId),
-    getEmployees(workspaceId),
+    getServices(workspaceId, { withArchived: true }),
+    getEmployees(workspaceId, { withArchived: true }),
   ]);
   if (error) throw new Error(error.message);
 

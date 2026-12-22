@@ -90,7 +90,8 @@ export const getSettingsAdmin = async () => {
       supabase
         .from("services")
         .select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId),
+        .eq("workspace_id", workspaceId)
+        .is("archived_at", null),
       supabase
         .from("service_categories")
         .select("id", { count: "exact", head: true })

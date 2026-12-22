@@ -34,7 +34,7 @@ export function ReservationsPage({
   // Nothing on this page changes these, so they are read straight from what
   // the server sent. It sends the page anew when a demo guest's first change
   // moves them to their own copy of the salon, where every id is new.
-  const employees: Array<{ id: string; name: string }> =
+  const employees: Array<{ id: string; name: string; archived?: boolean }> =
     initial?.employees ?? [];
   const services: Service[] = initial?.services ?? [];
   const schedule: StaffSchedule = initial?.schedule ?? EMPTY_STAFF_SCHEDULE;

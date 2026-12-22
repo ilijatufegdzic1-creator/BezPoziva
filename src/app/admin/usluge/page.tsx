@@ -7,6 +7,7 @@ export default async function Page() {
   return (
     <ServicesPage
       initialServices={data?.services}
+      initialArchived={data?.archivedServices}
       initialCategories={data?.categories}
       initialAllowMultiService={data?.allowMultiService}
       initialPromoServiceIds={data?.promoServiceIds}

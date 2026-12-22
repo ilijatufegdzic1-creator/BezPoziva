@@ -187,8 +187,9 @@ export const getReservationsCalendar = async () => {
   const range = openingCalendarRange(todayInSalon());
   const [employees, services, appointments, schedule, employeeServices] =
     await Promise.all([
-      getEmployees(workspaceId),
-      getServices(workspaceId),
+      // Days that passed name who worked then and what was done.
+      getEmployees(workspaceId, { withArchived: true }),
+      getServices(workspaceId, { withArchived: true }),
       getCalendarAppointments(workspaceId, range),
       readStaffSchedule(workspaceId),
       getEmployeeServiceLinks(workspaceId),
@@ -238,7 +239,7 @@ export const getPendingReservations = async () => {
     automation,
   ] = await Promise.all([
     getEmployees(workspaceId),
-    getServices(workspaceId),
+    getServices(workspaceId, { withArchived: true }),
     getAppointmentsByStatus(workspaceId, "pending"),
     getUnassignedAppointments(workspaceId),
     getEmployeeServiceLinks(workspaceId),
@@ -273,8 +274,9 @@ export const getEmployeeAppointments = async (employeeId: string) => {
   const range = openingCalendarRange(todayInSalon());
   const [employees, services, appointments, schedule, employeeServices] =
     await Promise.all([
-      getEmployees(workspaceId),
-      getServices(workspaceId),
+      // Days that passed name who worked then and what was done.
+      getEmployees(workspaceId, { withArchived: true }),
+      getServices(workspaceId, { withArchived: true }),
       getCalendarAppointments(workspaceId, range, id),
       readStaffSchedule(workspaceId),
       getEmployeeServiceLinks(workspaceId),

@@ -49,8 +49,8 @@ export const readClientVisitsForStaff = async (
       .eq("phone_key", phoneKey)
       .neq("id", appointment.id)
       .eq("status", "no_show"),
-    getServices(scope.workspaceId),
-    getEmployees(scope.workspaceId),
+    getServices(scope.workspaceId, { withArchived: true }),
+    getEmployees(scope.workspaceId, { withArchived: true }),
   ]);
   if (visits.error) throw new Error(visits.error.message);
   if (missed.error) throw new Error(missed.error.message);

@@ -21,6 +21,7 @@ export const staffScope = cache(async () => {
       .select("id, name")
       .eq("id", session.employeeId)
       .eq("workspace_id", session.workspaceId)
+      .is("archived_at", null)
       .maybeSingle(),
     supabase
       .from("site_settings")

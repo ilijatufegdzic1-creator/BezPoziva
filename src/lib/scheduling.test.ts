@@ -192,6 +192,16 @@ describe("slotsForAppointment", () => {
     status: "pending",
   };
 
+  it("still moves an appointment whose service was archived since", () => {
+    const archived: SchedulingCatalog = {
+      ...catalog,
+      services: catalog.services.map((item) => ({ ...item, archived: true })),
+    };
+    expect(slotsForAppointment(pending, day, archived)).toEqual(
+      slotsForAppointment(pending, day, catalog),
+    );
+  });
+
   it("offers slots for the new length when one is given", () => {
     const usual = slotsForAppointment(pending, day, catalog);
     expect(usual.at(-1)).toBe("16:00");

@@ -253,9 +253,15 @@ export const buildGuestIdMaps = async (
     supabase
       .from("services")
       .select("id, name, sort_order")
-      .eq("workspace_id", destId),
+      .eq("workspace_id", destId)
+      // Archived first: where a name repeats, the one still offered wins.
+      .order("archived_at", { nullsFirst: false }),
     supabase.from("employees").select("id, name").eq("workspace_id", srcId),
-    supabase.from("employees").select("id, name").eq("workspace_id", destId),
+    supabase
+      .from("employees")
+      .select("id, name")
+      .eq("workspace_id", destId)
+      .order("archived_at", { nullsFirst: false }),
     supabase
       .from("service_categories")
       .select("id, name")

@@ -67,6 +67,20 @@ describe("buildDayGrid", () => {
     expect(grid?.columns[1].working).toEqual({ start: 12 * 60, end: 20 * 60 });
   });
 
+  it("shows an archived employee only on days with their appointments", () => {
+    const team = [employees[0], { ...employees[1], archived: true }];
+    const day = (appointments: Appointment[]) =>
+      buildDayGrid({ dateKey: DAY, appointments, employees: team, schedule: schedule() });
+    expect(day([])?.columns.map((item) => item.id)).toEqual(["marko"]);
+
+    const grid = day([appointment("1", "ana", "13:00", "14:00")]);
+    // Under their own name, not among those without an employee.
+    expect(grid?.columns.map((item) => item.name)).toEqual(["Marko", "Ana"]);
+    expect(grid?.columns[1].blocks).toHaveLength(1);
+    // And nothing new can be written in with them.
+    expect(grid?.columns[1].gaps).toEqual([]);
+  });
+
   it("puts appointments in their employee's column and finds the free gaps", () => {
     const grid = buildDayGrid({
       dateKey: DAY,

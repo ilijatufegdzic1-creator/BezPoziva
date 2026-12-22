@@ -27,7 +27,6 @@ import {
   type StaffSchedule,
   summarizeDay,
   termsLabel,
-  UNASSIGNED_COLUMN_ID,
 } from "@/lib/day-grid";
 import {
   type CalendarView,
@@ -71,7 +70,8 @@ const loadRescheduleModal = () =>
 const AdminNewAppointmentDialog = dynamic(loadNewAppointmentDialog);
 const RescheduleModal = dynamic(loadRescheduleModal);
 
-type EmployeeRef = { id: string; name: string };
+/** An archived one is still named on the days that passed. */
+type EmployeeRef = { id: string; name: string; archived?: boolean };
 
 type AdminReservationsCalendarProps = {
   appointments: Appointment[];
@@ -174,7 +174,10 @@ export function AdminReservationsCalendar({
     ? (appointments.find((item) => item.id === rescheduleId) ?? null)
     : null;
 
-  const showStaffFilter = employees.length > 1 && !focusEmployeeId;
+  const working = useMemo(
+    () => employees.filter((item) => !item.archived),
+    [employees],
+  );
   const shownEmployeeId = focusEmployeeId ?? staffFilterId;
   const colorFor = useMemo(() => staffColorResolver(employees), [employees]);
 
@@ -207,6 +210,13 @@ export function AdminReservationsCalendar({
     return next;
   }, [appointments, selectedDate]);
 
+  // Somebody archived can be picked only on a day with appointments of theirs.
+  const filterStaff = employees.filter(
+    (item) =>
+      !item.archived || dayCountByStaff.has(item.id) || item.id === staffFilterId,
+  );
+  const showStaffFilter = filterStaff.length > 1 && !focusEmployeeId;
+
   const grid = useMemo(
     () =>
       buildDayGrid({
@@ -222,13 +232,19 @@ export function AdminReservationsCalendar({
   const closed = schedule.closedDays.includes(selectedDate);
   // The form picks its own day, so the button is always there; free stretches
   // offer a new appointment only where one can still go.
-  const canAdd = Boolean(onCreate) && selectedDate >= today && !closed;
+  const canAdd =
+    Boolean(onCreate) &&
+    selectedDate >= today &&
+    !closed &&
+    (!focusEmployeeId || working.some((item) => item.id === focusEmployeeId));
   const selectedState = dayState(selectedDate);
 
   /** Opens the new-appointment form, from the button or a free stretch. */
   const openNew = (range: MinuteRange | null, columnId: string | null) => {
     const staffId =
-      columnId && columnId !== UNASSIGNED_COLUMN_ID ? columnId : shownEmployeeId;
+      [columnId, shownEmployeeId].find((id) =>
+        working.some((item) => item.id === id),
+      ) ?? null;
     let start = range?.start ?? null;
     // A free stretch that began earlier today starts now, not in the past.
     if (
@@ -257,7 +273,7 @@ export function AdminReservationsCalendar({
   // no employee yet. Without the links everybody is offered.
   const detailsStaffOptions =
     detailsAppointment && !detailsAppointment.staffId
-      ? employees.filter((employee) =>
+      ? working.filter((employee) =>
           employeeServices.length === 0
             ? true
             : appointmentServiceIds(detailsAppointment).every((serviceId) =>
@@ -290,7 +306,7 @@ export function AdminReservationsCalendar({
   // single employee open on "Lista", several employees on "Raspored".
   const resolvedView: CalendarView =
     savedView ??
-    (!narrow && employees.length > 1 && !focusEmployeeId ? "grid" : "list");
+    (!narrow && working.length > 1 && !focusEmployeeId ? "grid" : "list");
   const showList = resolvedView === "list";
   const showGrid = resolvedView === "grid";
 
@@ -451,7 +467,7 @@ export function AdminReservationsCalendar({
               >
                 Svi
               </button>
-              {employees.map((employee) => {
+              {filterStaff.map((employee) => {
                 const count = dayCountByStaff.get(employee.id) ?? 0;
                 return (
                   <button
@@ -617,10 +633,10 @@ export function AdminReservationsCalendar({
           initialStaffId={newAppointment.staffId}
           employees={
             focusEmployeeId
-              ? employees.filter((item) => item.id === focusEmployeeId)
-              : employees
+              ? working.filter((item) => item.id === focusEmployeeId)
+              : working
           }
-          services={services}
+          services={services.filter((item) => !item.archived)}
           employeeServices={employeeServices}
           schedule={schedule}
           appointments={appointments}

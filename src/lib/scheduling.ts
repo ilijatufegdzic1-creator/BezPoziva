@@ -98,6 +98,7 @@ export const loadSchedulingCatalog = async (
       .from("employees")
       .select(STAFF_SCHEDULE_COLUMNS)
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("created_at"),
     supabase
       .from("services")
@@ -129,6 +130,7 @@ export const loadSchedulingCatalog = async (
       salonRows as SalonHoursRow[] | null,
       "",
     ),
+    // Archived ones too: an appointment booked before that can still be moved.
     services: (services ?? []).map((item) =>
       mapServiceRow(item as Parameters<typeof mapServiceRow>[0]),
     ),
@@ -206,7 +208,7 @@ export const slotsForAppointment = (
     staffId: appointment.staffId,
     closedDays: catalog.closedDays,
     requiredServiceIds: appointmentServiceIds(appointment),
-    services: catalog.services,
+    services: catalog.services.filter((item) => !item.archived),
     rules: options.rules,
   });
 };

@@ -78,6 +78,7 @@ const loadAboutPage = async (workspaceId: string): Promise<AboutPageData> => {
           .from("employees")
           .select("id, name, about_bio, photo_path")
           .eq("workspace_id", workspaceId)
+          .is("archived_at", null)
           .order("created_at"),
         client
           .from("salon_hours")

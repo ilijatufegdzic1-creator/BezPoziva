@@ -603,6 +603,17 @@ export function PendingReservationsPage({
                           ))}
                         </select>
                       </label>
+                      {offering.length === 0 ? (
+                        <p className="mt-2 text-xs text-muted">
+                          {appointmentServiceIds(item).some(
+                            (id) =>
+                              services.find((service) => service.id === id)
+                                ?.archived,
+                          )
+                            ? "Uslugu niko ne radi, a u arhivi je. Vratite je na strani „Usluge“, pa je dodajte nekome na strani „Zaposleni“."
+                            : "Niko od zaposlenih ne radi ovu uslugu. Dodajte je nekome na strani „Zaposleni“."}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="grid border-t border-accent-muted/30">
                       <button

@@ -847,7 +847,7 @@ export function StaffApp({
           initialStart={adding.start}
           initialStaffId={employee.id}
           employees={self}
-          services={services}
+          services={services.filter((item) => !item.archived)}
           employeeServices={home.ownServiceIds.map((serviceId) => ({
             employeeId: employee.id,
             serviceId,

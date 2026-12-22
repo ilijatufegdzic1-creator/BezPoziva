@@ -3,10 +3,11 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  archiveService,
   createServiceCategory,
-  deleteService,
   deleteServiceCategory,
   reorderServiceList,
+  restoreService,
   type ServicesAdminData,
   updateServiceCategory,
   updateServicePrices,
@@ -30,6 +31,7 @@ import {
   roundAmount,
 } from "@/lib/service-list";
 import { AdminPageFrame } from "@/components/AdminPageFrame";
+import { ArchivedList } from "@/components/ArchivedList";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
 import { SaveButton } from "@/components/SaveButton";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -53,13 +55,24 @@ type Editing =
   | { kind: "new"; category: string }
   | null;
 
-type PendingDelete =
+/** What waits for a yes: deleting a type, or archiving a service. */
+type PendingRemoval =
   | { kind: "category"; id: string }
   | { kind: "service"; id: string };
 
-const DELETE_MESSAGES: Record<PendingDelete["kind"], string> = {
-  category: "Tip će biti obrisan. Njegove usluge ostaju, bez tipa.",
-  service: "Ova usluga će biti obrisana.",
+const REMOVAL_TEXT: Record<
+  PendingRemoval["kind"],
+  { message: string; confirmLabel: string }
+> = {
+  category: {
+    message: "Tip će biti obrisan. Njegove usluge ostaju, bez tipa.",
+    confirmLabel: "Obriši",
+  },
+  service: {
+    message:
+      "Klijenti više neće moći da zakažu ovu uslugu. Već zakazani termini, zarada i poeni ostaju isti, a uslugu možete da vratite.",
+    confirmLabel: "Arhiviraj",
+  },
 };
 
 const ghostButton =
@@ -119,18 +132,21 @@ function MoveButtons({
 
 export function ServicesPage({
   initialServices = [],
+  initialArchived = [],
   initialCategories = [],
   initialAllowMultiService = true,
   initialPromoServiceIds = [],
   loadError = "",
 }: {
   initialServices?: Service[];
+  initialArchived?: Service[];
   initialCategories?: ServiceCategory[];
   initialAllowMultiService?: boolean;
   initialPromoServiceIds?: string[];
   loadError?: string;
 }) {
   const [services, setServices] = useState(initialServices);
+  const [archived, setArchived] = useState(initialArchived);
   useEffect(() => onIdle(() => void loadServiceEditor().catch(() => {})), []);
   const [categories, setCategories] = useState(initialCategories);
   const [promoIds, setPromoIds] = useState(initialPromoServiceIds);
@@ -142,7 +158,7 @@ export function ServicesPage({
   const [editorError, setEditorError] = useState("");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState(loadError);
-  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
+  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(
     null,
   );
   // Prices mode: the amount typed for each service, and how many the last
@@ -180,6 +196,7 @@ export function ServicesPage({
   // takes them from the result instead of asking the server a second time.
   const adopt = useCallback((data: ServicesAdminData) => {
     setServices(data.services);
+    setArchived(data.archivedServices);
     setCategories(data.categories);
     setAllowMultiService(data.allowMultiService);
     setPromoIds(data.promoServiceIds);
@@ -222,15 +239,25 @@ export function ServicesPage({
       ? (services.find((item) => item.id === editing.id) ?? null)
       : null;
 
-  const handleDeleteService = async (id: string) => {
-    const result = await deleteService(id);
-    setPendingDelete(null);
+  const handleArchiveService = async (id: string) => {
+    const result = await archiveService(id);
+    setPendingRemoval(null);
     if (!result.ok) {
       setEditorError(result.error);
       return;
     }
-    setServices((current) => current.filter((item) => item.id !== id));
+    adopt(result.data);
     closeEditor();
+  };
+
+  const handleRestoreService = async (id: string) => {
+    const result = await restoreService(id);
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+    setNotice("");
+    adopt(result.data);
   };
 
   /* ---- types ---- */
@@ -260,7 +287,7 @@ export function ServicesPage({
 
   const handleDeleteCategory = async (id: string) => {
     const result = await deleteServiceCategory(id);
-    setPendingDelete(null);
+    setPendingRemoval(null);
     if (!result.ok) {
       setTypeError(result.error);
       return;
@@ -556,7 +583,7 @@ export function ServicesPage({
             <button
               type="button"
               onClick={() =>
-                setPendingDelete({ kind: "category", id: category.id })
+                setPendingRemoval({ kind: "category", id: category.id })
               }
               className="rounded-full px-2 py-1.5 text-sm text-danger transition hover:underline"
             >
@@ -842,6 +869,14 @@ export function ServicesPage({
             </div>
           ) : null}
 
+          {mode === "view" && !searching ? (
+            <ArchivedList
+              title="Arhivirane usluge"
+              items={archived}
+              onRestore={handleRestoreService}
+            />
+          ) : null}
+
           {mode === "prices" ? (
             <UnsavedBar message={priceMessage} error={notice}>
               <button
@@ -905,9 +940,9 @@ export function ServicesPage({
                 closeEditor();
               }}
               onClose={closeEditor}
-              onRequestDelete={
+              onRequestArchive={
                 editing.kind === "edit"
-                  ? () => setPendingDelete({ kind: "service", id: editing.id })
+                  ? () => setPendingRemoval({ kind: "service", id: editing.id })
                   : undefined
               }
             />
@@ -915,16 +950,15 @@ export function ServicesPage({
         ) : null}
       </div>
 
-      {pendingDelete ? (
+      {pendingRemoval ? (
         <ConfirmCancelModal
-          message={DELETE_MESSAGES[pendingDelete.kind]}
-          confirmLabel="Obriši"
+          {...REMOVAL_TEXT[pendingRemoval.kind]}
           onConfirm={() =>
-            pendingDelete.kind === "category"
-              ? handleDeleteCategory(pendingDelete.id)
-              : handleDeleteService(pendingDelete.id)
+            pendingRemoval.kind === "category"
+              ? handleDeleteCategory(pendingRemoval.id)
+              : handleArchiveService(pendingRemoval.id)
           }
-          onClose={() => setPendingDelete(null)}
+          onClose={() => setPendingRemoval(null)}
         />
       ) : null}
     </AdminPageFrame>

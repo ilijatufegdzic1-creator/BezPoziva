@@ -24,6 +24,7 @@ export const getHoursAdmin = async () => {
         "id, name, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end)",
       )
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("created_at"),
   ]);
   if (staff.error) throw new Error(staff.error.message);

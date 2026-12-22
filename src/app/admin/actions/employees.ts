@@ -57,8 +57,8 @@ export const getEmployeesOverview = async () => {
   // Through the next seven days, so "works again on Friday" can say how many
   // appointments already wait there.
   const until = addCalendarDays(today, 8);
-  const [employees, schedule, access, rows] = await Promise.all([
-    getEmployees(workspaceId),
+  const [everyone, schedule, access, rows] = await Promise.all([
+    getEmployees(workspaceId, { withArchived: true }),
     readStaffSchedule(workspaceId),
     supabase
       .from("employee_access")
@@ -93,7 +93,11 @@ export const getEmployeesOverview = async () => {
 
   return {
     today,
-    employees: employees.map((employee) => {
+    /** No longer in the salon; the owner can bring them back. */
+    archived: everyone
+      .filter((employee) => employee.archived)
+      .map(({ id, name }) => ({ id, name })),
+    employees: everyone.filter((employee) => !employee.archived).map((employee) => {
       const hours = schedule.hoursByEmployee[employee.id];
       const timeOff = schedule.timeOffByEmployee?.[employee.id] ?? [];
       const own = booked.filter((item) => item.staffId === employee.id);
@@ -156,10 +160,11 @@ export const getEmployeeProfile = async (id: string) => {
     reviews,
     access,
     timeOff,
+    ahead,
   ] = await Promise.all([
       supabase
         .from("employees")
-        .select("id, name, about_bio, photo_path")
+        .select("id, name, about_bio, photo_path, archived_at")
         .eq("id", employeeId)
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
@@ -175,6 +180,7 @@ export const getEmployeeProfile = async (id: string) => {
         .from("services")
         .select("id, name")
         .eq("workspace_id", workspaceId)
+        .is("archived_at", null)
         .order("sort_order")
         .order("created_at"),
       supabase
@@ -184,7 +190,8 @@ export const getEmployeeProfile = async (id: string) => {
       supabase
         .from("employees")
         .select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId),
+        .eq("workspace_id", workspaceId)
+        .is("archived_at", null),
       readEmployeeReviews(supabase, workspaceId, employeeId),
       supabase
         .from("employee_access")
@@ -193,10 +200,18 @@ export const getEmployeeProfile = async (id: string) => {
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
       readTimeOff(workspaceId, employeeId),
+      supabase
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId)
+        .eq("staff_id", employeeId)
+        .in("status", ["pending", "confirmed"])
+        .gt("start_time", new Date().toISOString()),
     ]);
   if (employee.error) throw new Error(employee.error.message);
   if (!employee.data) return null;
   if (access.error) throw new Error(access.error.message);
+  if (ahead.error) throw new Error(ahead.error.message);
   if (hours.error) throw new Error(hours.error.message);
   if (links.error) throw new Error(links.error.message);
   if (services.error) throw new Error(services.error.message);
@@ -221,7 +236,11 @@ export const getEmployeeProfile = async (id: string) => {
       .filter((item) => done.has(item.id as string))
       .map((item) => item.name as string),
     serviceCount: all.length,
-    /** The last employee cannot be deleted. */
+    /** No longer in the salon: only what has passed is left to see. */
+    archived: Boolean(employee.data.archived_at),
+    /** Appointments still ahead: archiving leaves them without an employee. */
+    aheadCount: ahead.count ?? 0,
+    /** The last employee cannot be archived. */
     onlyEmployee: (staffCount.count ?? 0) <= 1,
     reviews,
     /** The personal link to /tim, if the owner has made one. */
@@ -327,6 +346,7 @@ export const createEmployeeAccess = async (id: string) => {
     .select("id")
     .eq("id", employeeId)
     .eq("workspace_id", workspaceId)
+    .is("archived_at", null)
     .maybeSingle();
   if (employeeError) return { ok: false as const, error: employeeError.message };
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
@@ -361,25 +381,38 @@ export const revokeEmployeeAccess = async (id: string) => {
   return { ok: true as const };
 };
 
-export const deleteEmployee = async (id: string) => {
+/**
+ * For somebody who no longer works in the salon. Past appointments and
+ * ratings keep their name; those still ahead wait for another employee.
+ */
+export const archiveEmployee = async (id: string) => {
   const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
-  const employeeId = remapEmployee(id);
-  const { count, error: countError } = await supabase
-    .from("employees")
-    .select("id", { count: "exact", head: true })
-    .eq("workspace_id", workspaceId);
-
-  if (countError) return { ok: false as const, error: countError.message };
-  if ((count ?? 0) <= 1) {
+  const { data: outcome, error } = await supabase.rpc("archive_employee", {
+    p_workspace_id: workspaceId,
+    p_employee_id: remapEmployee(id),
+  });
+  if (error) return { ok: false as const, error: error.message };
+  if (outcome === "last") {
     return { ok: false as const, error: "Mora ostati bar jedan zaposleni." };
   }
+  if (outcome !== "archived") {
+    return { ok: false as const, error: "Nepoznat zaposleni." };
+  }
+  return { ok: true as const };
+};
 
-  const { error } = await supabase
+/** Back in the salon, with the same hours and services as before. */
+export const restoreEmployee = async (id: string) => {
+  const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
+  const { data, error } = await supabase
     .from("employees")
-    .delete()
-    .eq("id", employeeId)
-    .eq("workspace_id", workspaceId);
+    .update({ archived_at: null })
+    .eq("id", remapEmployee(id))
+    .eq("workspace_id", workspaceId)
+    .select("id")
+    .maybeSingle();
   if (error) return { ok: false as const, error: error.message };
+  if (!data) return { ok: false as const, error: "Nepoznat zaposleni." };
   return { ok: true as const };
 };
 
@@ -391,6 +424,7 @@ export const getEmployeeHours = async (id: string) => {
     .select("id, name, description")
     .eq("id", employeeId)
     .eq("workspace_id", workspaceId)
+    .is("archived_at", null)
     .maybeSingle();
 
   if (employeeError) throw new Error(employeeError.message);
@@ -416,6 +450,7 @@ export const getEmployeeHours = async (id: string) => {
       .from("services")
       .select(SERVICE_SELECT_COLUMNS)
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("sort_order")
       .order("created_at"),
     supabase

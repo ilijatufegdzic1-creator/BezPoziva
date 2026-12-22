@@ -16,6 +16,8 @@ export type Service = {
   sortOrder: number;
   category: string;
   details: string;
+  /** No longer offered; kept for the appointments it is written into. */
+  archived?: boolean;
 };
 
 export type ServiceCategory = {
@@ -709,7 +711,7 @@ export const staffLabel = (
 };
 
 export const SERVICE_SELECT_COLUMNS =
-  "id, name, duration, price, sort_order, category, details";
+  "id, name, duration, price, sort_order, category, details, archived_at";
 
 export const UNCATEGORIZED_LABEL = "Ostalo";
 
@@ -721,6 +723,7 @@ export const mapServiceRow = (item: {
   sort_order: number;
   category?: string | null;
   details?: string | null;
+  archived_at?: string | null;
 }): Service => ({
   id: item.id,
   name: item.name,
@@ -729,6 +732,7 @@ export const mapServiceRow = (item: {
   sortOrder: item.sort_order,
   category: item.category?.trim() ?? "",
   details: item.details?.trim() ?? "",
+  ...(item.archived_at ? { archived: true } : {}),
 });
 
 export const categoryKey = (service: Service) =>

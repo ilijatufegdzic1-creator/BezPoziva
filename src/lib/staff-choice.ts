@@ -10,7 +10,7 @@ import { linkedServiceIds } from "@/lib/appointment-services";
 import {
   employeeIdsOfferingAll,
   lateStaffConflict,
-  SAME_START_ERROR,
+  staffWriteError,
   staffConflict,
 } from "@/lib/confirm-appointment";
 import { loadSchedulingCatalog } from "@/lib/scheduling";
@@ -230,7 +230,7 @@ export const assignAppointmentStaff = async (
   if (error) {
     return {
       ok: false as const,
-      error: error.code === "23505" ? SAME_START_ERROR : error.message,
+      error: staffWriteError(error),
     };
   }
   if (outcome === "overlap") {

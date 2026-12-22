@@ -77,19 +77,29 @@ export const hoursRowValues = (item: BusinessHours) => ({
   break_end: item.breakEnd || null,
 });
 
-export const getEmployees = async (workspaceId: string) => {
+/**
+ * Who works in the salon. `withArchived` adds those who no longer do, marked
+ * `archived`: for what has passed, which still has to say their names.
+ */
+export const getEmployees = async (
+  workspaceId: string,
+  { withArchived = false }: { withArchived?: boolean } = {},
+) => {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("employees")
-    .select("id, name, description")
+    .select("id, name, description, archived_at")
     .eq("workspace_id", workspaceId)
     .order("created_at");
+  if (!withArchived) query = query.is("archived_at", null);
+  const { data, error } = await query;
 
   if (error) throw new Error(error.message);
   return (data ?? []).map((item) => ({
     id: item.id as string,
     name: item.name as string,
     description: ((item.description as string | null) ?? "").trim(),
+    archived: Boolean(item.archived_at),
   }));
 };
 
@@ -132,14 +142,20 @@ export const assertKnownCategory = async (
   return { ok: true as const };
 };
 
-export const getServices = async (workspaceId: string) => {
+/** What the salon offers; `withArchived` as in getEmployees. */
+export const getServices = async (
+  workspaceId: string,
+  { withArchived = false }: { withArchived?: boolean } = {},
+) => {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("services")
     .select(SERVICE_SELECT_COLUMNS)
     .eq("workspace_id", workspaceId)
     .order("sort_order")
     .order("created_at");
+  if (!withArchived) query = query.is("archived_at", null);
+  const { data, error } = await query;
 
   if (error) throw new Error(error.message);
   return (data ?? []).map((item) =>
@@ -268,8 +284,9 @@ export const readTimeOff = async (
   const today = todayInSalon();
   let query = supabase
     .from("employee_time_off")
-    .select("id, employee_id, start_date, end_date, employees(name)")
+    .select("id, employee_id, start_date, end_date, employees!inner(name)")
     .eq("workspace_id", workspaceId)
+    .is("employees.archived_at", null)
     .gte("end_date", today)
     .order("start_date")
     .order("created_at");

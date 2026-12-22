@@ -140,11 +140,13 @@ const loadCatalogRows = async (workspaceId: string) => {
       .from("employees")
       .select(STAFF_SCHEDULE_COLUMNS)
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("created_at"),
     admin
       .from("services")
       .select(SERVICE_SELECT_COLUMNS)
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("sort_order")
       .order("created_at"),
     admin

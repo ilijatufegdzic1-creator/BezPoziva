@@ -342,11 +342,13 @@ export const listDemoSalonEvents = async (
       .from("employees")
       .select("id, name")
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("created_at"),
     supabase
       .from("services")
       .select("id, name, price")
       .eq("workspace_id", workspaceId)
+      .is("archived_at", null)
       .order("sort_order"),
     supabase
       .from("salon_hours")
