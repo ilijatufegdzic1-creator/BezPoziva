@@ -43,6 +43,7 @@ import {
   fetchPublicSiteAppearance,
   fetchPublicSiteRows,
 } from "@/lib/site-appearance";
+import { siteAssetUrl } from "@/lib/theme";
 import { getPublicWorkspaceId } from "@/lib/workspace";
 import { sendConfirmedEmail } from "@/lib/confirm-appointment";
 import { createManageToken, getAppOrigin } from "@/lib/manage-token";
@@ -244,8 +245,15 @@ export const getBookingSnapshot = async ({
       ? loyaltySettings
       : null;
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+
   return {
     ...catalog,
+    // A face beside each name where the visitor chooses who they come to.
+    employees: catalog.employees.map((employee) => ({
+      ...employee,
+      photoUrl: siteAssetUrl(employee.photoPath, supabaseUrl),
+    })),
     availabilityLoaded: withAvailability,
     promoUrl: appearance.promoActive ? appearance.promoUrl : null,
     promoText: appearance.promoActive ? appearance.promoText : "",

@@ -1,11 +1,56 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
+import { FIRST_AVAILABLE_ID } from "@/lib/booking";
 
 type StaffOption = {
   id: string;
   name: string;
+  photoUrl?: string | null;
 };
+
+/**
+ * The person's photo, or their initial; a clock for "whoever is free first".
+ * Decorative: the name stands right beside it.
+ */
+function Face({ option }: { option: StaffOption }) {
+  const frame =
+    "relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border border-accent-muted/40 bg-background text-xs font-semibold text-accent-text";
+  if (option.photoUrl) {
+    return (
+      <span aria-hidden className={frame}>
+        <Image
+          src={option.photoUrl}
+          alt=""
+          fill
+          sizes="28px"
+          className="object-cover object-top"
+        />
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden className={frame}>
+      {option.id === FIRST_AVAILABLE_ID ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-3.5"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      ) : (
+        option.name.trim().charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
 
 type StaffSelectProps = {
   label?: string;
@@ -25,6 +70,9 @@ export function StaffSelect({
   const labelId = useId();
   const listId = useId();
   const selected = options.find((item) => item.id === value) ?? options[0];
+  // Faces only where the salon has photos; a column of bare initials would
+  // add nothing to a list of names.
+  const withFaces = options.some((item) => item.photoUrl);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +108,10 @@ export function StaffSelect({
         onClick={() => setOpen((current) => !current)}
         className="flex w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-muted/30 bg-background px-3 py-3 text-left text-base text-foreground"
       >
-        <span className="min-w-0 truncate">{selected?.name ?? ""}</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          {withFaces && selected ? <Face option={selected} /> : null}
+          <span className="min-w-0 truncate">{selected?.name ?? ""}</span>
+        </span>
         <svg
           viewBox="0 0 12 12"
           className={`h-3 w-3 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`}
@@ -82,7 +133,7 @@ export function StaffSelect({
             id={listId}
             role="listbox"
             aria-labelledby={labelId}
-            className="scroll-quiet max-h-60 overflow-y-auto rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
+            className="scroll-quiet max-h-72 overflow-y-auto rounded-xl border border-accent-muted/30 bg-surface py-1 shadow-lg"
           >
             {options.map((item) => {
               const isSelected = item.id === selected?.id;
@@ -96,11 +147,12 @@ export function StaffSelect({
                       onChange(item.id);
                       setOpen(false);
                     }}
-                    className={`block w-full px-3 py-2.5 text-left text-base transition hover:bg-accent-muted/20 ${
+                    className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-base transition hover:bg-accent-muted/20 ${
                       isSelected ? "bg-accent-muted/15 text-accent-text" : ""
                     }`}
                   >
-                    {item.name}
+                    {withFaces ? <Face option={item} /> : null}
+                    <span className="min-w-0 truncate">{item.name}</span>
                   </button>
                 </li>
               );

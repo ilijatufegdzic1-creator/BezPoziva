@@ -28,11 +28,12 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 
 /** One round trip: employees with their hours, time off and offered services embedded. */
 export const STAFF_SCHEDULE_COLUMNS =
-  "id, name, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_services(service_id), employee_time_off(start_date, end_date)";
+  "id, name, photo_path, employee_hours(employee_id, day, enabled, start_time, end_time, break_start, break_end), employee_services(service_id), employee_time_off(start_date, end_date)";
 
 type StaffScheduleRow = {
   id: string;
   name: string;
+  photo_path?: string | null;
   employee_hours: Array<HoursRow & { employee_id: string }> | null;
   employee_services: Array<{ service_id: string }> | null;
   employee_time_off: TimeOffRow[] | null;
@@ -53,6 +54,7 @@ export const mapStaffSchedule = (
   return ((rows ?? []) as StaffScheduleRow[]).map((row) => ({
     id: row.id,
     name: row.name,
+    photoPath: row.photo_path ?? null,
     hours: clampHoursToSalon(
       hoursForEmployee(row.employee_hours ?? [], row.id),
       salonHours,

@@ -165,6 +165,9 @@ export const timeOffAround = (
 export type Employee = {
   id: string;
   name: string;
+  /** Where the photo is stored; the booking page turns it into photoUrl. */
+  photoPath?: string | null;
+  photoUrl?: string | null;
   hours: BusinessHours[];
   serviceIds: string[];
   /** Days this person is away; nothing can be booked with them then. */

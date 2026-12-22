@@ -218,9 +218,29 @@ h3,
 
 /* A list that scrolls down: a thin bar in the salon's colour, no track. */
 @utility scroll-quiet {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent-muted) 55%, transparent)
-    transparent;
+  /* Chromium and Safari: drawn by hand, because the standard properties
+     below keep the arrow buttons on Windows. */
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent-muted) 55%, transparent);
+  }
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  /* Firefox. Elsewhere these would switch the rules above off. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--accent-muted) 55%, transparent)
+      transparent;
+  }
 }
 
 /* The landing photo melts into a dark page at its foot. On a light page the

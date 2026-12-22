@@ -576,7 +576,11 @@ export function BookingFlow({
         value={staffChoice}
         options={[
           firstAvailableOption,
-          ...employees.map((item) => ({ id: item.id, name: item.name })),
+          ...employees.map((item) => ({
+            id: item.id,
+            name: item.name,
+            photoUrl: item.photoUrl,
+          })),
         ]}
         onChange={applyStaffChoice}
       />
