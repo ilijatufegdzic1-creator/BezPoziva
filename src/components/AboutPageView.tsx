@@ -94,6 +94,7 @@ export function AboutPageView({ data }: { data: AboutPageData }) {
         <SalonContactInfo
           contactPhone={data.contactPhone}
           address={data.address}
+          salonName={data.salonName}
           className="mb-6 space-y-2 px-1 py-1 text-sm"
         />
 

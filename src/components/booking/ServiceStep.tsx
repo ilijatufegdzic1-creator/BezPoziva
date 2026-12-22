@@ -35,6 +35,7 @@ type ServiceStepProps = {
   selectedTotals: { current: string; original: string | null };
   contactPhone?: string;
   address?: string;
+  salonName?: string;
   onSelectCategory: (key: string) => void;
   onToggleService: (id: string) => void;
   onOpenDetails: (service: Service) => void;
@@ -61,6 +62,7 @@ export function ServiceStep({
   selectedTotals,
   contactPhone = "",
   address = "",
+  salonName = "",
   onSelectCategory,
   onToggleService,
   onOpenDetails,
@@ -211,7 +213,11 @@ export function ServiceStep({
           )}
         </section>
 
-        <SalonContactInfo contactPhone={contactPhone} address={address} />
+        <SalonContactInfo
+          contactPhone={contactPhone}
+          address={address}
+          salonName={salonName}
+        />
       </div>
 
       {comboError ? (

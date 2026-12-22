@@ -38,6 +38,7 @@ import {
   type ClientDetailsErrors,
 } from "@/lib/client-details";
 import { type LoyaltySettings } from "@/lib/loyalty";
+import type { BookingPreselect } from "@/lib/rebook";
 import { useBackStep } from "@/lib/use-back-step";
 import { DetailsForm } from "@/components/DetailsForm";
 import { FinalConfirmModal } from "@/components/FinalConfirmModal";
@@ -79,6 +80,8 @@ type BookingFlowProps = {
   refreshing?: boolean;
   onExit: () => void;
   onOpenOffer?: () => void;
+  /** Chosen by the link the visitor came with, such as „Zakaži ponovo“. */
+  preselect?: BookingPreselect | null;
   /** One of our demos: the form offers an example, the end leads to the admin. */
   demo?: boolean;
 };
@@ -111,13 +114,30 @@ export function BookingFlow({
   refreshing = false,
   onExit,
   onOpenOffer,
+  preselect = null,
   demo = false,
 }: BookingFlowProps) {
   const [step, setStep] = useState<Step>("service");
   const [direction, setDirection] = useState<Direction>("forward");
-  const [staffChoice, setStaffChoice] = useState(FIRST_AVAILABLE_ID);
-  const [category, setCategory] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // The services count more than the employee: one who no longer does them
+  // all is not chosen, and a service the salon dropped is left out.
+  const [preselectedIds] = useState(() =>
+    (preselect?.serviceIds ?? []).filter((id) =>
+      services.some((item) => item.id === id),
+    ),
+  );
+  const [staffChoice, setStaffChoice] = useState(() =>
+    preselectedIds.length > 0 &&
+    employeesOfferingAll(employees, preselectedIds).some(
+      (item) => item.id === preselect?.staffId,
+    )
+      ? (preselect?.staffId ?? FIRST_AVAILABLE_ID)
+      : FIRST_AVAILABLE_ID,
+  );
+  const [category, setCategory] = useState(
+    () => services.find((item) => item.id === preselectedIds[0])?.category ?? "",
+  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(preselectedIds);
   const [detailsService, setDetailsService] = useState<Service | null>(null);
   const [comboError, setComboError] = useState("");
   // Said once after choosing an employee took a chosen service away.
@@ -651,6 +671,7 @@ export function BookingFlow({
           selectedTotals={selectedTotals}
           contactPhone={contactPhone}
           address={address}
+          salonName={salonName}
           onSelectCategory={(key) => {
             setCategory(key);
             setComboError("");

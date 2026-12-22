@@ -38,6 +38,7 @@ const recordVisit = () => {
 };
 import { type Appointment } from "@/lib/booking";
 import { lockPageScroll, unlockPageScroll } from "@/lib/page-scroll-lock";
+import type { BookingPreselect } from "@/lib/rebook";
 import { useBackStep } from "@/lib/use-back-step";
 
 type Screen = "landing" | "booking";
@@ -47,12 +48,14 @@ type HomeClientProps = {
   snapshot: BookingSnapshot;
   loadError?: string;
   startBooking?: boolean;
+  preselect?: BookingPreselect | null;
 };
 
 export function HomeClient({
   snapshot,
   loadError: initialError = "",
   startBooking = false,
+  preselect = null,
 }: HomeClientProps) {
   const [screen, setScreen] = useState<Screen>(
     startBooking && !snapshot.bookingPausedMessage ? "booking" : "landing",
@@ -208,6 +211,7 @@ export function HomeClient({
             refreshing={refreshing || !data.availabilityLoaded}
             onExit={() => goTo("landing", "back")}
             onOpenOffer={data.isDemo ? openOffer : undefined}
+            preselect={preselect}
             demo={data.isDemo}
           />
         ) : null}

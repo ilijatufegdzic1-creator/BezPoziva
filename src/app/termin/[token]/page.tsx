@@ -1,15 +1,13 @@
 import type { Viewport } from "next";
 import { cache } from "react";
-import { preloadSalonFonts } from "@/app/site-fonts";
-import { RootTheme, themeColorFor } from "@/components/RootTheme";
+import { themeColorFor } from "@/components/RootTheme";
+import { SalonFrame } from "@/components/SalonFrame";
 import { ManageAppointmentPage } from "@/app/termin/[token]/manage-page";
-import { fontCssVars } from "@/lib/fonts";
 import {
-  appearanceFromRow,
+  fetchPublicSiteAppearance,
   fetchSiteAppearanceByWorkspace,
 } from "@/lib/site-appearance";
 import { loadManagedAppointment } from "@/lib/managed-appointment";
-import { themeCssVars } from "@/lib/theme";
 
 type PageProps = {
   params: Promise<{ token: string }>;
@@ -17,20 +15,21 @@ type PageProps = {
 
 /**
  * The appointment and its salon in one lookup: the appearance is read by the
- * salon id the appointment row carries, from the cached site settings.
+ * salon id the appointment row carries, from the cached site settings. A link
+ * to no appointment still belongs to a salon: the one whose address it is on.
  */
 const loadManagePage = cache(async (token: string) => {
   try {
     const result = await loadManagedAppointment(token);
     const appearance = result.ok
       ? await fetchSiteAppearanceByWorkspace(result.workspaceId)
-      : appearanceFromRow(null);
+      : await fetchPublicSiteAppearance();
     return { result, appearance };
   } catch (error) {
     console.error("[termin] load", error);
     return {
       result: { ok: false as const, error: "Greška pri učitavanju." },
-      appearance: appearanceFromRow(null),
+      appearance: await fetchPublicSiteAppearance(),
     };
   }
 });
@@ -46,23 +45,16 @@ export async function generateViewport({
 export default async function ManageTerminPage({ params }: PageProps) {
   const { token } = await params;
   const { result, appearance } = await loadManagePage(token);
-  preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
-    <div
-      id="appearance-root"
-      className={`flex min-h-full flex-1 flex-col bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)]`}
-      style={{
-        ...themeCssVars(appearance.theme),
-        ...fontCssVars(appearance.headingFont, appearance.bodyFont),
-      }}
-    >
-      <RootTheme theme={appearance.theme} />
+    <SalonFrame appearance={appearance}>
       <ManageAppointmentPage
         token={token}
         initial={result.ok ? result.appointment : null}
         initialError={result.ok ? "" : result.error}
+        salonName={appearance.salonName}
+        salonPhone={appearance.contactPhone}
       />
-    </div>
+    </SalonFrame>
   );
 }

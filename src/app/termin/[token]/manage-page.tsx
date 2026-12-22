@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   cancelByManageToken,
@@ -11,6 +12,7 @@ import {
 // it is taken for a server action and every action there fails to load.
 import type { ManagedAppointmentView } from "@/lib/managed-appointment";
 import { ConfirmCancelModal } from "@/components/ConfirmCancelModal";
+import { DeadEnd } from "@/components/DeadEnd";
 import { Dialog } from "@/components/Dialog";
 import {
   MONTH_FULL,
@@ -27,7 +29,12 @@ type ManagePageProps = {
   token: string;
   initial: ManagedAppointmentView | null;
   initialError?: string;
+  /** Whose site this is, for a link that leads to no appointment. */
+  salonName: string;
+  salonPhone: string;
 };
+
+const INVALID_LINK = "Link nije važeći.";
 
 const WEEKDAYS = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
 
@@ -82,6 +89,8 @@ export function ManageAppointmentPage({
   token,
   initial,
   initialError = "",
+  salonName,
+  salonPhone,
 }: ManagePageProps) {
   const [appointment, setAppointment] = useState<ManagedAppointmentView | null>(
     initial,
@@ -203,12 +212,17 @@ export function ManageAppointmentPage({
 
   if (!appointment) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-6 py-10 text-foreground">
-        <h1 className="font-display text-2xl font-semibold">Link nije važeći</h1>
-        <p className="mt-3 text-sm text-muted">
-          {error || "Ovaj link za upravljanje terminom nije pronađen."}
-        </p>
-      </main>
+      <DeadEnd
+        brand={salonName}
+        title="Termin nije pronađen"
+        message={
+          error === INVALID_LINK
+            ? "Link nije ceo ili više ne važi. Otvorite ga ponovo iz emaila ili pozovite salon."
+            : error
+        }
+        homeLabel="Idi na sajt salona"
+        phone={salonPhone}
+      />
     );
   }
 
@@ -282,6 +296,15 @@ export function ManageAppointmentPage({
           ) : null}
         </div>
       )}
+
+      {appointment.rebookPath ? (
+        <Link
+          href={appointment.rebookPath}
+          className="mt-6 rounded-full bg-accent px-6 py-3 text-center font-display font-medium text-on-accent transition hover:bg-accent-hover"
+        >
+          Zakaži ponovo
+        </Link>
+      ) : null}
 
       {appointment.canRequestChange ? (
         <p className="mt-4 text-xs text-muted">

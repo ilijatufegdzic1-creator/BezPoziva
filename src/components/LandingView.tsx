@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { mapsUrl } from "@/lib/maps";
 import { DEFAULT_HERO_SRC } from "@/lib/theme";
 
 type LandingViewProps = {
@@ -37,7 +38,7 @@ export function LandingView({
   const unoptimized = src.startsWith("data:") || /\.svg(?:$|\?)/i.test(src);
   // Where the salon is and whether it works today: what a visitor looks for
   // before anything else.
-  const facts = [address.trim(), todayLine].filter(Boolean);
+  const place = address.trim();
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[radial-gradient(circle_at_top,var(--glow)_0%,var(--background)_50%)] text-foreground">
@@ -48,9 +49,21 @@ export function LandingView({
           <h1 className="font-display text-4xl font-semibold tracking-wide md:text-5xl lg:text-6xl">
             {brand}
           </h1>
-          {facts.length > 0 ? (
+          {place || todayLine ? (
             <p className="mt-2 text-sm text-muted lg:mt-4 lg:text-base">
-              {facts.join(" · ")}
+              {place ? (
+                <a
+                  href={mapsUrl(place, salonName)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${place}, otvori na mapi`}
+                  className="underline decoration-accent-muted/50 underline-offset-4 transition hover:text-accent-text hover:decoration-current"
+                >
+                  {place}
+                </a>
+              ) : null}
+              {place && todayLine ? " · " : null}
+              {todayLine}
             </p>
           ) : null}
         </div>

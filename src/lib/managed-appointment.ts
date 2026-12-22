@@ -5,6 +5,7 @@ import type { AppointmentStatus } from "@/lib/booking";
 import { expireUnconfirmedAppointments } from "@/lib/expire-pending";
 import { readBookingAutomation } from "@/lib/booking-automation";
 import { cancelBlockFor, readBookingRules } from "@/lib/booking-rules-data";
+import { rebookPath } from "@/lib/rebook";
 import { fetchSiteAppearanceByWorkspace } from "@/lib/site-appearance";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,15 +30,17 @@ export type ManagedAppointmentView = {
   manageNotice: string;
   /** The salon confirms at once: a new time holds without waiting for it. */
   autoConfirm: boolean;
+  /** Booking the same again; empty while this appointment is still ahead. */
+  rebookPath: string;
 };
 
 // The appointment with everything the page names, in one request: its linked
 // services with their names, the first service as a fallback, and the
 // employee. Both paths to `services` exist, so each embed names its key.
 const VIEW_COLUMNS = `
-  id, workspace_id, client_name, phone_key, staff_id, start_time, end_time,
+  id, workspace_id, client_name, phone_key, service_id, staff_id, start_time, end_time,
   note, status, client_reschedule_requested,
-  appointment_services(sort_order, services(name)),
+  appointment_services(sort_order, service_id, services(name)),
   first_service:services!appointments_service_id_fkey(name),
   employee:employees!appointments_staff_id_fkey(name)
 `;
@@ -49,13 +52,18 @@ type ViewRow = {
   workspace_id: string;
   client_name: string;
   phone_key: string | null;
+  service_id: string;
   staff_id: string | null;
   start_time: string;
   end_time: string;
   note: string | null;
   status: string;
   client_reschedule_requested: boolean | null;
-  appointment_services: Array<{ sort_order: number; services: Named }> | null;
+  appointment_services: Array<{
+    sort_order: number;
+    service_id: string;
+    services: Named;
+  }> | null;
   first_service: Named;
   employee: Named;
 };
@@ -67,6 +75,13 @@ const serviceNameOf = (row: ViewRow) => {
     .filter((name): name is string => Boolean(name));
   if (linked.length > 0) return linked.join(" + ");
   return row.first_service?.name || "Usluga";
+};
+
+const serviceIdsOf = (row: ViewRow) => {
+  const linked = [...(row.appointment_services ?? [])]
+    .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+    .map((item) => item.service_id);
+  return linked.length > 0 ? linked : [row.service_id];
 };
 
 export type ManagedAppointmentLoad =
@@ -138,6 +153,9 @@ export const loadManagedAppointment = async (
       canRequestChange: changeable,
       manageNotice: cancelNotice ?? "",
       autoConfirm: automation.autoConfirm,
+      rebookPath: cancellable
+        ? ""
+        : rebookPath(serviceIdsOf(row), row.staff_id),
     },
   };
 };

@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cache } from "react";
-import { preloadSalonFonts } from "@/app/site-fonts";
-import { RootTheme, themeColorFor } from "@/components/RootTheme";
+import { themeColorFor } from "@/components/RootTheme";
+import { SalonFrame } from "@/components/SalonFrame";
 import { loadReviewView } from "@/lib/appointment-review";
-import { fontCssVars } from "@/lib/fonts";
 import {
-  appearanceFromRow,
+  fetchPublicSiteAppearance,
   fetchSiteAppearanceByWorkspace,
 } from "@/lib/site-appearance";
-import { themeCssVars } from "@/lib/theme";
 import { ReviewPage } from "./review-page";
 
 type PageProps = {
@@ -26,13 +24,13 @@ const loadPage = cache(async (token: string) => {
     const result = await loadReviewView(token);
     const appearance = result.ok
       ? await fetchSiteAppearanceByWorkspace(result.workspaceId)
-      : appearanceFromRow(null);
+      : await fetchPublicSiteAppearance();
     return { result, appearance };
   } catch (error) {
     console.error("[ocena] load", error);
     return {
       result: { ok: false as const, error: "Greška pri učitavanju." },
-      appearance: appearanceFromRow(null),
+      appearance: await fetchPublicSiteAppearance(),
     };
   }
 });
@@ -48,23 +46,16 @@ export async function generateViewport({
 export default async function ReviewTerminPage({ params }: PageProps) {
   const { token } = await params;
   const { result, appearance } = await loadPage(token);
-  preloadSalonFonts(appearance.headingFont, appearance.bodyFont);
 
   return (
-    <div
-      id="appearance-root"
-      className="flex min-h-full flex-1 flex-col bg-[radial-gradient(circle_at_top_right,var(--glow)_0%,var(--background)_45%)]"
-      style={{
-        ...themeCssVars(appearance.theme),
-        ...fontCssVars(appearance.headingFont, appearance.bodyFont),
-      }}
-    >
-      <RootTheme theme={appearance.theme} />
+    <SalonFrame appearance={appearance}>
       <ReviewPage
         token={token}
         initial={result.ok ? result.review : null}
         initialError={result.ok ? "" : result.error}
+        salonName={appearance.salonName}
+        salonPhone={appearance.contactPhone}
       />
-    </div>
+    </SalonFrame>
   );
 }

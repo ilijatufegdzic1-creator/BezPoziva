@@ -103,6 +103,8 @@ export function AdminDashboard({
         ) : initialSession.openDemo ? (
           <p className="mt-4 text-center text-sm text-muted">
             Samo razgledate?{" "}
+            {/* A page load, not the router: the way in sets a cookie. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/ulaz/demo"
               className="font-medium text-accent-text underline-offset-2 hover:underline"

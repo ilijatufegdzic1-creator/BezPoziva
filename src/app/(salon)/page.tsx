@@ -2,6 +2,7 @@ import { getBookingSnapshot } from "@/app/booking-actions";
 import { HomeClient } from "@/components/HomeClient";
 import { SalonLoadError } from "@/components/SalonLoadError";
 import { loadPageData } from "@/lib/load-page-data";
+import { parsePreselect } from "@/lib/rebook";
 
 export default async function Home({
   searchParams,
@@ -19,5 +20,11 @@ export default async function Home({
     getBookingSnapshot({ withAvailability: startBooking }),
   );
   if (!data) return <SalonLoadError message={error} />;
-  return <HomeClient snapshot={data} startBooking={startBooking} />;
+  return (
+    <HomeClient
+      snapshot={data}
+      startBooking={startBooking}
+      preselect={startBooking ? parsePreselect(params) : null}
+    />
+  );
 }

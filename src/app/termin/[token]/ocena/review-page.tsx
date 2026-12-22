@@ -5,6 +5,7 @@ import { submitReview } from "@/app/termin/actions";
 // The type comes straight from its module: re-exported from the actions file
 // it is taken for a server action and every action there fails to load.
 import type { ReviewView } from "@/lib/appointment-review";
+import { DeadEnd } from "@/components/DeadEnd";
 import { RatingStars } from "@/components/RatingStars";
 import { formatClosedDateLabel, toDateKey } from "@/lib/booking";
 import { MAX_REVIEW_COMMENT } from "@/lib/booking-rules";
@@ -15,10 +16,14 @@ export function ReviewPage({
   token,
   initial,
   initialError = "",
+  salonName,
+  salonPhone,
 }: {
   token: string;
   initial: ReviewView | null;
   initialError?: string;
+  salonName: string;
+  salonPhone: string;
 }) {
   const [saved, setSaved] = useState(initial?.rating ?? null);
   const [rating, setRating] = useState(initial?.rating ?? 0);
@@ -28,12 +33,13 @@ export function ReviewPage({
 
   if (!initial) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-6 py-10 text-foreground">
-        <h1 className="font-display text-2xl font-semibold">Link nije važeći</h1>
-        <p className="mt-3 text-sm text-muted">
-          {initialError || "Ovaj link za ocenu nije pronađen."}
-        </p>
-      </main>
+      <DeadEnd
+        brand={salonName}
+        title="Ocena nije dostupna"
+        message={initialError || "Ovaj link za ocenu nije pronađen."}
+        homeLabel="Idi na sajt salona"
+        phone={salonPhone}
+      />
     );
   }
 

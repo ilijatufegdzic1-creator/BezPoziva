@@ -1,12 +1,16 @@
+import { mapsUrl } from "@/lib/maps";
+
 type SalonContactInfoProps = {
   contactPhone?: string;
   address?: string;
+  salonName?: string;
   className?: string;
 };
 
 export function SalonContactInfo({
   contactPhone = "",
   address = "",
+  salonName = "",
   className = "space-y-2 px-1 py-1 text-sm",
 }: SalonContactInfoProps) {
   const phone = contactPhone.trim();
@@ -56,7 +60,15 @@ export function SalonContactInfo({
             />
             <circle cx="12" cy="10.8" r="2.1" />
           </svg>
-          <span className="text-muted">{place}</span>
+          <a
+            href={mapsUrl(place, salonName)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${place}, otvori na mapi`}
+            className="text-accent-text underline-offset-2 hover:underline"
+          >
+            {place}
+          </a>
         </p>
       ) : null}
     </section>
