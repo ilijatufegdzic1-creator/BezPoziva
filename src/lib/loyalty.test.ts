@@ -83,7 +83,7 @@ describe("loyaltySettingsFromRow", () => {
 describe("loyaltyPeriodLabel", () => {
   it("says when earlier appointments count too", () => {
     expect(loyaltyPeriodLabel({ startsOn: "", endsOn: "" })).toBe(
-      "Sa svim ranijim terminima, dok ga ne isključite",
+      "Sa svim ranijim terminima, dok ga ne isključiš",
     );
     expect(
       loyaltyPeriodLabel({ startsOn: "2026-12-21", endsOn: "2027-06-30" }),

@@ -51,7 +51,7 @@ const bookingNoticeLines = (input: BookingNoticeInput) => {
     : "";
   if (change) lines.push(`Promena: ${change}`);
   if (input.answerBy) {
-    lines.push(`Odgovorite do: ${formatEventWhen(input.answerBy)}`);
+    lines.push(`Odgovori do: ${formatEventWhen(input.answerBy)}`);
   }
   if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
   const note = input.note?.trim();
@@ -108,7 +108,7 @@ const lostAppointmentEmail = (opening: string, input: LostAppointmentInput) => {
   ];
   if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
   const bookingUrl = input.bookingUrl?.trim();
-  if (bookingUrl) lines.push("", "Izaberite drugi termin:", bookingUrl);
+  if (bookingUrl) lines.push("", "Izaberi drugi termin:", bookingUrl);
   const phone = input.salonPhone?.trim();
   if (phone) lines.push("", `Telefon salona: ${phone}`);
   return lines.join("\n");
@@ -120,7 +120,7 @@ const lostAppointmentEmail = (opening: string, input: LostAppointmentInput) => {
  */
 export const formatRejectedGuestEmail = (input: LostAppointmentInput) =>
   lostAppointmentEmail(
-    "Nažalost, salon ne može da prihvati Vaš zahtev za ovaj termin.",
+    "Nažalost, salon ne može da prihvati tvoj zahtev za ovaj termin.",
     input,
   );
 
@@ -140,8 +140,8 @@ export const formatChangeNotMadeEmail = (input: {
 }) => {
   const lines = [
     input.reason === "declined"
-      ? "Vaš dosadašnji termin i dalje važi. Salon nije mogao da prihvati promenu."
-      : "Vaš dosadašnji termin i dalje važi. Salon nije stigao da odgovori na zahtev za promenu.",
+      ? "Tvoj dosadašnji termin i dalje važi. Salon nije mogao da prihvati promenu."
+      : "Tvoj dosadašnji termin i dalje važi. Salon nije stigao da odgovori na zahtev za promenu.",
     "",
     `Usluga: ${input.serviceName}`,
     `Važi termin: ${formatVisitWhen(input.startTime)}`,
@@ -152,7 +152,7 @@ export const formatChangeNotMadeEmail = (input: {
   if (manageUrl) {
     lines.push(
       "",
-      "Ako ne možete da dođete, otkažite ili zatražite drugo vreme:",
+      "Ako ne možeš da dođeš, otkaži ili zatraži drugo vreme:",
       manageUrl,
     );
   }
@@ -163,7 +163,7 @@ export const formatChangeNotMadeEmail = (input: {
 
 /** The email for a confirmed appointment that the salon cancelled. */
 export const formatCancelledGuestEmail = (input: LostAppointmentInput) =>
-  lostAppointmentEmail("Nažalost, salon je otkazao Vaš termin.", input);
+  lostAppointmentEmail("Nažalost, salon je otkazao tvoj termin.", input);
 
 /** The email for a confirmed appointment that the salon moved. */
 export const formatMovedGuestEmail = (input: {
@@ -176,7 +176,7 @@ export const formatMovedGuestEmail = (input: {
   manageUrl?: string;
 }) => {
   const lines = [
-    "Salon je pomerio Vaš termin.",
+    "Salon je pomerio tvoj termin.",
     "",
     `Usluga: ${input.serviceName}`,
     `Novi termin: ${formatVisitWhen(input.startTime)}`,
@@ -187,7 +187,7 @@ export const formatMovedGuestEmail = (input: {
   if (manageUrl) {
     lines.push(
       "",
-      "Ako Vam novo vreme ne odgovara, otkažite ili zatražite drugi termin:",
+      "Ako ti novo vreme ne odgovara, otkaži ili zatraži drugi termin:",
       manageUrl,
     );
   }
@@ -205,7 +205,7 @@ export const formatReminderGuestEmail = (input: {
   manageUrl?: string;
 }) => {
   const lines = [
-    "Podsetnik za Vaš termin.",
+    "Podsetnik za tvoj termin.",
     "",
     `Usluga: ${input.serviceName}`,
     `Termin: ${formatVisitWhen(input.startTime)}`,
@@ -219,7 +219,7 @@ export const formatReminderGuestEmail = (input: {
   if (manageUrl) {
     lines.push(
       "",
-      "Ako ne možete da dođete, otkažite ili zatražite drugi termin:",
+      "Ako ne možeš da dođeš, otkaži ili zatraži drugi termin:",
       manageUrl,
     );
   }
@@ -235,7 +235,7 @@ export const formatReviewGuestEmail = (input: {
   reviewUrl: string;
 }) => {
   const lines = [
-    `Hvala što ste bili kod nas (${input.salonName}).`,
+    `Hvala na poseti (${input.salonName}).`,
     "",
     `Usluga: ${input.serviceName}`,
     `Termin: ${formatVisitWhen(input.startTime)}`,
@@ -243,7 +243,7 @@ export const formatReviewGuestEmail = (input: {
   if (input.staffName) lines.push(`Zaposleni: ${input.staffName}`);
   lines.push(
     "",
-    "Kako je bilo? Ocenite uslugu jednim dodirom:",
+    "Kako je bilo? Oceni uslugu jednim dodirom:",
     input.reviewUrl,
   );
   return lines.join("\n");

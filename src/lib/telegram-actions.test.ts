@@ -190,7 +190,7 @@ describe("appointmentNoticeTitle", () => {
     );
     expect(appointmentNoticeTitle("confirmed", false)).toBe("✅ Potvrđeno");
     expect(appointmentNoticeTitle("confirmed", false, false)).toBe(
-      "✅ Potvrđeno — izaberite zaposlenog",
+      "✅ Potvrđeno — izaberi zaposlenog",
     );
     expect(appointmentNoticeTitle("cancelled", true)).toBe("✖️ Otkazano");
     expect(appointmentNoticeTitle("no_show", false)).toBe("Klijent nije došao");

@@ -144,7 +144,7 @@ export const loyaltyRuleLines = (
 };
 
 export const LOYALTY_PHONE_NOTE =
-  "Pečati se pamte po broju telefona. Pri zakazivanju uvek upišite isti broj.";
+  "Pečati se pamte po broju telefona. Pri zakazivanju uvek upiši isti broj.";
 
 export const loyaltyPeriodLabel = (
   settings: Pick<LoyaltySettings, "startsOn" | "endsOn">,
@@ -154,7 +154,7 @@ export const loyaltyPeriodLabel = (
     : "Sa svim ranijim terminima";
   return settings.endsOn
     ? `${from} do ${formatLoyaltyDate(settings.endsOn)}`
-    : `${from}, dok ga ne isključite`;
+    : `${from}, dok ga ne isključiš`;
 };
 
 /**

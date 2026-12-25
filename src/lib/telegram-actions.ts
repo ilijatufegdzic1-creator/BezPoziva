@@ -205,8 +205,8 @@ export const CHANGE_WITHDRAWN_TITLE =
 /** A salon with „Uvek potvrdi“ on: the booking needs no answer. */
 export const CONFIRMED_BOOKING_TITLE = "✅ Nova rezervacija — potvrđena";
 /** Confirmed, and the owner chooses who takes it. */
-export const PICK_STAFF_TITLE = "✅ Potvrđeno — izaberite zaposlenog";
-export const STAFF_REMINDER_TITLE = "⏰ Za 2h — izaberite zaposlenog";
+export const PICK_STAFF_TITLE = "✅ Potvrđeno — izaberi zaposlenog";
+export const STAFF_REMINDER_TITLE = "⏰ Za 2h — izaberi zaposlenog";
 /** With „Uvek potvrdi“ on, a client's new time holds at once. */
 export const CLIENT_MOVED_TITLE = "Klijent je promenio termin";
 

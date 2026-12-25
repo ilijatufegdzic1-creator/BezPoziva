@@ -14,7 +14,7 @@ describe("formatRejectedGuestEmail", () => {
       bookingUrl: "https://luna.example/?rezervisi=1",
       salonPhone: "+381 62 345 6789",
     });
-    expect(text).toContain("ne može da prihvati Vaš zahtev");
+    expect(text).toContain("ne može da prihvati tvoj zahtev");
     expect(text).toContain("Usluga: Manikir");
     expect(text).toContain("10:00");
     expect(text).toContain("Zaposleni: Mila");
@@ -25,7 +25,7 @@ describe("formatRejectedGuestEmail", () => {
   it("leaves out what the salon has not given", () => {
     const text = formatRejectedGuestEmail(base);
     expect(text).not.toContain("Zaposleni");
-    expect(text).not.toContain("Izaberite drugi termin");
+    expect(text).not.toContain("Izaberi drugi termin");
     expect(text).not.toContain("Telefon salona");
   });
 });

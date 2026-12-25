@@ -35,7 +35,7 @@ type TelegramUpdate = {
 };
 
 const HELP =
-  "Ovaj bot šalje obaveštenja o rezervacijama. Da ga povežete sa svojim salonom, otvorite link koji ste dobili od BezPoziva.";
+  "Ovaj bot šalje obaveštenja o rezervacijama. Da ga povežeš sa svojim salonom, otvori link koji ti je poslao BezPoziva.";
 
 const connectChat = async (code: string, chatId: string) => {
   const supabase = createAdminClient();
@@ -45,7 +45,7 @@ const connectChat = async (code: string, chatId: string) => {
     .eq("telegram_link_code", code)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!account) return "Link nije važeći. Zatražite novi od BezPoziva.";
+  if (!account) return "Link nije važeći. Zatraži novi od BezPoziva.";
 
   const workspaceId = account.workspace_id as string;
   const { data: settings, error: settingsError } = await supabase
@@ -58,10 +58,10 @@ const connectChat = async (code: string, chatId: string) => {
 
   const chats = (account.telegram_chat_ids as string[] | null) ?? [];
   if (chats.includes(chatId)) {
-    return `Već ste povezani: ${salon}. Obaveštenja stižu ovde.`;
+    return `Ovaj Telegram je već povezan: ${salon}. Obaveštenja stižu ovde.`;
   }
   if (chats.length >= MAX_CHATS_PER_SALON) {
-    return "Ovaj salon je već povezan sa najvećim brojem telefona. Javite se BezPoziva.";
+    return "Ovaj salon je već povezan sa najvećim brojem telefona. Javi se BezPoziva.";
   }
   const { error: updateError } = await supabase
     .from("salon_accounts")
@@ -108,7 +108,7 @@ const answerTap = async (callback: TelegramCallback) => {
     reportError("[telegram webhook] tap", error);
     await answerTelegramCallback(
       callbackId,
-      "Nije uspelo. Pokušajte ponovo ili otvorite admin.",
+      "Nije uspelo. Pokušaj ponovo ili otvori admin.",
       true,
     );
   }

@@ -9,7 +9,7 @@ import {
 import { AccentSwitch } from "@/components/AccentSwitch";
 import { TELEGRAM_KIND_INFO, type TelegramKind } from "@/lib/telegram-notify";
 
-const SAVE_ERROR = "Izbor nije sačuvan. Pokušajte ponovo.";
+const SAVE_ERROR = "Izbor nije sačuvan. Pokušaj ponovo.";
 
 function PlaneIcon() {
   return (
@@ -96,7 +96,7 @@ export function TelegramChoices({
         <span className="min-w-0 flex-1">
           <span className="block font-medium">Telegram poruke</span>
           <span className="block text-muted">
-            Telegram nije povezan. Povežite ga da Vam obaveštenja stižu i kao
+            Telegram nije povezan. Poveži ga da ti obaveštenja stižu i kao
             poruke.
           </span>
         </span>
@@ -144,7 +144,7 @@ export function TelegramChoices({
       {open ? (
         <div id={panelId} className="border-t border-accent-muted/20 px-3.5 pb-2 pt-3">
           <p className="text-muted">
-            Izaberite šta Vam stiže i kao poruka na Telegram. Na ovoj stranici
+            Izaberi šta ti stiže i kao poruka na Telegram. Na ovoj stranici
             se i dalje vidi sve.
           </p>
           {error ? (
@@ -188,7 +188,7 @@ export function TelegramChoices({
                   ) : null}
                   {kind === "bookings" && !choices.bookings && initial.bookingsWait ? (
                     <p className="pb-1.5 pr-12 text-warning">
-                      Rezervacije čekaju Vašu potvrdu. Bez poruke ih potvrđujete
+                      Rezervacije čekaju tvoju potvrdu. Bez poruke ih potvrđuješ
                       samo na stranici Čekaju.
                     </p>
                   ) : null}

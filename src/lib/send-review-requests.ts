@@ -126,7 +126,7 @@ export const sendDueReviewRequests = async (): Promise<ReviewRequestsResult> => 
       const salonName = salon.name || "Salon";
       outcome = await sendGuestEmail({
         to: email,
-        subject: `${salonName}: ocenite uslugu`,
+        subject: `${salonName}: oceni uslugu`,
         text: formatReviewGuestEmail({
           salonName,
           serviceName,

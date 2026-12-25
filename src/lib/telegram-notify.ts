@@ -39,7 +39,7 @@ type KindInfo = {
 export const TELEGRAM_KIND_INFO: Record<TelegramKind, KindInfo> = {
   bookings: {
     label: "Nove rezervacije",
-    info: "Stiže kad klijent zakaže termin preko sajta. Ako rezervacije čekaju Vašu potvrdu, ispod poruke su dugmad Potvrdi i Otkaži.",
+    info: "Stiže kad klijent zakaže termin preko sajta. Ako rezervacije čekaju tvoju potvrdu, ispod poruke su dugmad Potvrdi i Otkaži.",
     defaultOn: true,
   },
   changes: {
@@ -54,12 +54,12 @@ export const TELEGRAM_KIND_INFO: Record<TelegramKind, KindInfo> = {
   },
   staff_pick: {
     label: "Izbor zaposlenog",
-    info: "Stiže 2 sata pre termina koji još nema zaposlenog, sa dugmadima da ga izaberete.",
+    info: "Stiže 2 sata pre termina koji još nema zaposlenog, sa dugmadima da ga izabereš.",
     defaultOn: true,
   },
   daily_review: {
     label: "Pregled dana",
-    info: "Stiže uveče, kad se završi radni dan: koliko je termina završeno, ko nije došao, kolika je zarada i šta Vas čeka sutra.",
+    info: "Stiže uveče, kad se završi radni dan: koliko je termina završeno, ko nije došao, kolika je zarada i šta te čeka sutra.",
     defaultOn: true,
   },
   reviews: {

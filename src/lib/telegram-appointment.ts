@@ -204,7 +204,7 @@ export const handleAppointmentTap = async (
       }
       return rejected.error === NOT_PENDING_ERROR
         ? current(CHANGE_NOT_WAITING)
-        : current("Odbijanje nije uspelo. Pokušajte ponovo.", true);
+        : current("Odbijanje nije uspelo. Pokušaj ponovo.", true);
     }
     const accepted = await confirmPendingAppointment(
       supabase,
@@ -221,7 +221,7 @@ export const handleAppointmentTap = async (
     }
     if ("conflict" in accepted || "needsStaff" in accepted) {
       return current(
-        `${accepted.error} Otvorite admin da završite potvrdu.`,
+        `${accepted.error} Otvori admin da završiš potvrdu.`,
         true,
       );
     }
@@ -236,13 +236,13 @@ export const handleAppointmentTap = async (
       .select("id")
       .eq("workspace_id", workspaceId)
       .is("archived_at", null);
-    if (error) return current("Nije uspelo. Pokušajte ponovo.", true);
+    if (error) return current("Nije uspelo. Pokušaj ponovo.", true);
     const matches = (employees ?? []).filter((item) =>
       matchesStaffKey(item.id as string, tap.staffKey),
     );
     // No match: the employee was removed since the message was sent.
     if (matches.length !== 1) {
-      return current("Zaposleni nije pronađen. Izaberite ponovo.", true);
+      return current("Zaposleni nije pronađen. Izaberi ponovo.", true);
     }
     const assigned = await assignAppointmentStaff(
       supabase,
@@ -253,7 +253,7 @@ export const handleAppointmentTap = async (
     if (assigned.ok) return current(`Dodeljeno: ${assigned.staffName}.`);
     // Picking someone who is busy needs a yes the buttons cannot ask for.
     if ("conflict" in assigned) {
-      return current(`${assigned.error} Otvorite admin da dodelite.`, true);
+      return current(`${assigned.error} Otvori admin da dodeliš.`, true);
     }
     return current(assigned.error, assigned.error !== STAFF_ALREADY_CHOSEN_ERROR);
   }
@@ -289,7 +289,7 @@ export const handleAppointmentTap = async (
     }
     return rejected.error === NOT_PENDING_ERROR
       ? current(NOT_PENDING_ERROR)
-      : current("Otkazivanje nije uspelo. Pokušajte ponovo.", true);
+      : current("Otkazivanje nije uspelo. Pokušaj ponovo.", true);
   }
 
   const result = await confirmPendingAppointment(
@@ -305,7 +305,7 @@ export const handleAppointmentTap = async (
   }
   // These two need a choice the buttons cannot offer.
   if ("conflict" in result || "needsStaff" in result) {
-    return current(`${result.error} Otvorite admin da završite potvrdu.`, true);
+    return current(`${result.error} Otvori admin da završiš potvrdu.`, true);
   }
   return current(result.error, result.error !== NOT_PENDING_ERROR);
 };

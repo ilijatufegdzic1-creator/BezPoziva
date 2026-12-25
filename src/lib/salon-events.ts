@@ -220,8 +220,8 @@ export const salonEventExtra = (event: SalonEvent) => {
   }
   if (event.type === "email_failed") {
     return event.meta.badAddress
-      ? "Email adresa nije ispravna. Javite klijentu telefonom."
-      : "Pokušavamo ponovo. Ako je hitno, javite klijentu telefonom.";
+      ? "Email adresa nije ispravna. Javi klijentu telefonom."
+      : "Pokušavamo ponovo. Ako je hitno, javi klijentu telefonom.";
   }
   if (event.meta.previousStart) {
     const before = formatEventWhen(event.meta.previousStart);

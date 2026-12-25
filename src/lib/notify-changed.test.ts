@@ -19,7 +19,7 @@ describe("formatCancelledGuestEmail", () => {
       bookingUrl: "https://luna.example/?rezervisi=1",
       salonPhone: "+381 62 345 6789",
     });
-    expect(text).toContain("salon je otkazao Vaš termin");
+    expect(text).toContain("salon je otkazao tvoj termin");
     expect(text).toContain("Usluga: Manikir");
     expect(text).toContain("10:00");
     expect(text).toContain("Zaposleni: Mila");
@@ -37,7 +37,7 @@ describe("formatChangeNotMadeEmail", () => {
         requestedStart: "2026-03-16T11:00:00.000Z",
         manageUrl: "https://luna.example/termin/abc",
       });
-      expect(text.startsWith("Vaš dosadašnji termin i dalje važi.")).toBe(true);
+      expect(text.startsWith("Tvoj dosadašnji termin i dalje važi.")).toBe(true);
       expect(text).toMatch(/Važi termin: .*10:00/);
       expect(text).toMatch(/Traženo vreme: .*12:00/);
       expect(text).toContain("https://luna.example/termin/abc");
@@ -56,7 +56,7 @@ describe("the salon's message about a change", () => {
       answerBy: "2026-03-16T07:30:00.000Z",
     });
     expect(text).toContain("<b>Promena</b>: sa 10:30 na 12:00");
-    expect(text).toContain("<b>Odgovorite do</b>: pon 16. mar u 08:30");
+    expect(text).toContain("<b>Odgovori do</b>: pon 16. mar u 08:30");
   });
 });
 
