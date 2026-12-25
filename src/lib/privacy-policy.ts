@@ -41,16 +41,16 @@ const TRANSFER =
   "Neke od ovih firmi imaju sedište van Srbije, pa podaci mogu da se obrađuju i u drugim zemljama. Podatke ne prodajemo i ne dajemo nikome za reklame.";
 
 const rightsSection = (how: string): PolicySection => ({
-  title: "Vaša prava",
+  title: "Tvoja prava",
   paragraphs: [
-    "Možete da tražite uvid u svoje podatke, kopiju, ispravku, brisanje ili ograničenje obrade, prenos podataka, i da uložite prigovor na obradu.",
-    `${how} Odgovor dobijate najkasnije za 30 dana i ne plaća se.`,
-    "Ako smatrate da se podaci ne koriste kako treba, možete da podnesete pritužbu Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti (poverenik.rs).",
+    "Možeš da tražiš uvid u svoje podatke, kopiju, ispravku, brisanje ili ograničenje obrade, prenos podataka, i da uložiš prigovor na obradu.",
+    `${how} Odgovor dobijaš najkasnije za 30 dana i ne plaća se.`,
+    "Ako smatraš da se podaci ne koriste kako treba, možeš da podneseš pritužbu Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti (poverenik.rs).",
   ],
 });
 
 const VISITS =
-  "Posete brojimo bez kolačića. Iz adrese uređaja na internetu (IP) i vrste pregledača pravi se oznaka koja važi samo jedan dan i iz koje se ne vidi ko ste. Oznake brišemo posle godinu dana.";
+  "Posete brojimo bez kolačića. Iz adrese uređaja na internetu (IP) i vrste pregledača pravi se oznaka koja važi samo jedan dan i iz koje se ne vidi ko si. Oznake brišemo posle godinu dana.";
 
 const ABUSE =
   "Da bismo sprečili zloupotrebu formi, IP adresu pamtimo najduže dva dana.";
@@ -61,23 +61,23 @@ export const salonPolicy = (contact: PolicyContact): PolicySection[] => {
   const reach = joinContact(contact);
   return [
     {
-      title: "Ko čuva Vaše podatke",
+      title: "Ko čuva tvoje podatke",
       paragraphs: [
-        `Podatke koje ostavite na ovom sajtu prikuplja i koristi ${name}${reach ? ` (${reach})` : ""}.`,
+        `Podatke koje ostaviš na ovom sajtu prikuplja i koristi ${name}${reach ? ` (${reach})` : ""}.`,
         `Sajt i zakazivanje za salon održava ${BRAND_NAME}, koji podatke obrađuje samo za potrebe salona.`,
       ],
     },
     {
       title: "Koje podatke i zašto",
       items: [
-        "Ime, telefon i email: da bi salon primio i potvrdio termin, javio Vam promenu i poslao podsetnik. Bez njih zakazivanje preko sajta nije moguće.",
-        "Usluga, vreme i zaposleni koje izaberete, i napomena ako je upišete. Molimo Vas da u napomenu ne pišete podatke o zdravlju.",
+        "Ime, telefon i email: da bi salon primio i potvrdio termin, javio ti promenu i poslao podsetnik. Bez njih zakazivanje preko sajta nije moguće.",
+        "Usluga, vreme i zaposleni koje izabereš, i napomena ako je upišeš. Molimo te da u napomenu ne pišeš podatke o zdravlju.",
         "Istorija termina, beleška salona i pečati lojalnosti, ako ih salon koristi: da bi salon vodio evidenciju o dolascima.",
-        "Ocena i komentar, ako ih ostavite posle termina.",
+        "Ocena i komentar, ako ih ostaviš posle termina.",
       ],
       paragraphs: [
-        "Podaci za zakazivanje su potrebni da bi se termin dogovorio i održao. Istorija, beleške, molba za ocenu i zaštita od zloupotrebe zasnivaju se na opravdanom interesu salona da uredno vodi posao; na to možete da uložite prigovor.",
-        "Ako salon uključi to pravilo, posle više nedolazaka online zakazivanje se za taj broj telefona automatski pauzira. Salon to na Vaš zahtev može da poništi.",
+        "Podaci za zakazivanje su potrebni da bi se termin dogovorio i održao. Istorija, beleške, molba za ocenu i zaštita od zloupotrebe zasnivaju se na opravdanom interesu salona da uredno vodi posao; na to možeš da uložiš prigovor.",
+        "Ako salon uključi to pravilo, posle više nedolazaka online zakazivanje se za taj broj telefona automatski pauzira. Salon to na tvoj zahtev može da poništi.",
       ],
     },
     {
@@ -93,7 +93,7 @@ export const salonPolicy = (contact: PolicyContact): PolicySection[] => {
     {
       title: "Koliko dugo",
       paragraphs: [
-        `Podatke o Vama čuvamo ${KEEP_CLIENT_MONTHS} meseci od poslednjeg termina, a onda ih brišemo. Ostaje samo podatak da je termin postojao, bez imena i kontakta. Na Vaš zahtev brišemo ih i ranije.`,
+        `Podatke o tebi čuvamo ${KEEP_CLIENT_MONTHS} meseci od poslednjeg termina, a onda ih brišemo. Ostaje samo podatak da je termin postojao, bez imena i kontakta. Na tvoj zahtev brišemo ih i ranije.`,
         "Obaveštenja u adminu salona brišu se posle 90 dana. Poruke koje su već stigle salonu na Telegram ili email salon briše sam.",
         ABUSE,
       ],
@@ -102,14 +102,14 @@ export const salonPolicy = (contact: PolicyContact): PolicySection[] => {
       title: "Kolačići i pamćenje na uređaju",
       paragraphs: [
         `Ne koristimo kolačiće za praćenje ni za reklame. ${VISITS}`,
-        "Posle zakazivanja Vaš pregledač pamti ime, telefon i email da ih ne biste kucali ponovo. To stoji samo na Vašem uređaju, a brišete ga dugmetom „Obriši ih“ u formi za zakazivanje.",
+        "Posle zakazivanja tvoj pregledač pamti ime, telefon i email da ne moraš ponovo da ih kucaš. To stoji samo na tvom uređaju, a brišeš ga dugmetom „Obriši ih“ u formi za zakazivanje.",
         "Kolačići za prijavu postoje samo za vlasnika i zaposlene.",
       ],
     },
     rightsSection(
       reach
-        ? `Javite se salonu (${reach}).`
-        : "Javite se salonu lično ili telefonom.",
+        ? `Javi se salonu (${reach}).`
+        : "Javi se salonu lično ili telefonom.",
     ),
   ];
 };
@@ -123,13 +123,13 @@ export const demoPolicy = (contact: PolicyContact): PolicySection[] => [
     ],
   },
   {
-    title: "Šta se dešava sa podacima koje upišete",
+    title: "Šta se dešava sa podacima koje upišeš",
     items: [
       "Telefon i email ne čuvamo: umesto njih se upisuje izmišljen primer, i nijedna poruka se ne šalje.",
-      "Ime, napomena i izabrani termin ostaju u demo adminu, koji može da otvori svako. Brišu se tokom noći, a iz kopija koje posetioci menjaju najkasnije za dva dana. Zato slobodno upišite izmišljeno ime.",
+      "Ime, napomena i izabrani termin ostaju u demo adminu, koji može da otvori svako. Brišu se tokom noći, a iz kopija koje posetioci menjaju najkasnije za dva dana. Zato slobodno upiši izmišljeno ime.",
     ],
     paragraphs: [
-      "Ovo radimo da biste mogli da isprobate zakazivanje, što je naš opravdani interes.",
+      "Ovo radimo da bi zakazivanje moglo da se isproba, što je naš opravdani interes.",
     ],
   },
   {
@@ -141,8 +141,8 @@ export const demoPolicy = (contact: PolicyContact): PolicySection[] => [
     title: "Kolačići i pamćenje na uređaju",
     paragraphs: [
       `Ne koristimo kolačiće za praćenje ni za reklame. ${VISITS} ${ABUSE}`,
-      "Kad uđete u demo admin, kolačić pamti da ste ušli i koja je kopija Vaša, da biste mogli da je menjate. Bez njega demo ne radi.",
-      "Posle zakazivanja Vaš pregledač pamti ono što ste upisali da ne biste kucali ponovo. To stoji samo na Vašem uređaju, a brišete ga u podešavanjima pregledača.",
+      "Kad uđeš u demo admin, kolačić pamti prijavu i koja je kopija tvoja, da možeš da je menjaš. Bez njega demo ne radi.",
+      "Posle zakazivanja tvoj pregledač pamti upisane podatke da ne moraš ponovo da ih kucaš. To stoji samo na tvom uređaju, a brišeš ga u podešavanjima pregledača.",
     ],
   },
   rightsSection(bezPozivaReach(contact)),
@@ -151,20 +151,20 @@ export const demoPolicy = (contact: PolicyContact): PolicySection[] => [
 /** bezpoziva.rs: the enquiry form and the visits. */
 export const marketingPolicy = (contact: PolicyContact): PolicySection[] => [
   {
-    title: "Ko čuva Vaše podatke",
+    title: "Ko čuva tvoje podatke",
     paragraphs: [
-      `Podatke koje ostavite na ovom sajtu prikuplja i koristi ${BRAND_NAME}.`,
+      `Podatke koje ostaviš na ovom sajtu prikuplja i koristi ${BRAND_NAME}.`,
       "Sajtovi salona koje pravimo imaju svoju politiku privatnosti, na dnu svog sajta.",
     ],
   },
   {
     title: "Koje podatke i zašto",
     items: [
-      "Ime, naziv salona i telefon iz kontakt forme: da bismo Vam se javili i dogovorili sajt. Bez njih ne možemo da odgovorimo na upit.",
-      "Grad ili adresa i poruka, ako ih upišete.",
+      "Ime, naziv salona i telefon iz kontakt forme: da bismo ti se javili i dogovorili sajt. Bez njih ne možemo da odgovorimo na upit.",
+      "Grad ili adresa i poruka, ako ih upišeš.",
     ],
     paragraphs: [
-      "Koristimo ih zato što ste nam se javili da se dogovorimo, i ni za šta drugo.",
+      "Koristimo ih da odgovorimo na tvoj upit i da se dogovorimo, i ni za šta drugo.",
     ],
   },
   {
@@ -176,7 +176,7 @@ export const marketingPolicy = (contact: PolicyContact): PolicySection[] => [
   {
     title: "Koliko dugo",
     paragraphs: [
-      "Upit čuvamo dok traje dogovor i dok sarađujemo, a na Vaš zahtev ga brišemo i ranije.",
+      "Upit čuvamo dok traje dogovor i dok sarađujemo, a na tvoj zahtev ga brišemo i ranije.",
       ABUSE,
     ],
   },
@@ -192,6 +192,6 @@ export const marketingPolicy = (contact: PolicyContact): PolicySection[] => [
 function bezPozivaReach(contact: PolicyContact) {
   const reach = joinContact(contact);
   return reach
-    ? `Javite nam se (${reach}) ili preko strane Kontakt na bezpoziva.rs.`
-    : "Javite nam se preko strane Kontakt na bezpoziva.rs.";
+    ? `Javi nam se (${reach}) ili preko strane Kontakt na bezpoziva.rs.`
+    : "Javi nam se preko strane Kontakt na bezpoziva.rs.";
 }

@@ -32,7 +32,7 @@ describe("privacy policy", () => {
     const text = textOf(salonPolicy({ name: "Luna", address: " ", phone: "" }));
     expect(text).toContain("koristi Luna.");
     expect(text).not.toMatch(/\((adresa|telefon|email|\))/);
-    expect(text).toContain("Javite se salonu lično ili telefonom.");
+    expect(text).toContain("Javi se salonu lično ili telefonom.");
   });
 
   it("asks nobody for company numbers", () => {
