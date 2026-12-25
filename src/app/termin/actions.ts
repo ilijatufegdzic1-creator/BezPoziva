@@ -230,7 +230,7 @@ const changeSlots = (
 export const getChangeSlots = async (token: string, date: string) => {
   try {
     const dateKey = normalizeDateKey(date);
-    if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+    if (!dateKey) return { ok: false as const, error: "Izaberi datum." };
     const loaded = await loadRowByToken(token);
     if (!loaded) return { ok: false as const, error: "Link nije važeći." };
     const { supabase, row } = loaded;
@@ -272,9 +272,9 @@ export const requestChangeByManageToken = async (
 ) => {
   try {
     const dateKey = normalizeDateKey(date);
-    if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+    if (!dateKey) return { ok: false as const, error: "Izaberi datum." };
     const slotValue = slot.trim();
-    if (!slotValue) return { ok: false as const, error: "Izaberite termin." };
+    if (!slotValue) return { ok: false as const, error: "Izaberi termin." };
     if (!(await consumeRateLimit("manage", 20, 60 * 60))) {
       return { ok: false as const, error: RATE_LIMITED_MESSAGE };
     }
@@ -311,7 +311,7 @@ export const requestChangeByManageToken = async (
 
     const start = toDateTime(dateKey, slotValue);
     if (Number.isNaN(start.getTime())) {
-      return { ok: false as const, error: "Izaberite termin." };
+      return { ok: false as const, error: "Izaberi termin." };
     }
     const end = new Date(
       start.getTime() + appointmentDuration(appointment, catalog) * 60 * 1000,
@@ -332,7 +332,7 @@ export const requestChangeByManageToken = async (
       return {
         ok: false as const,
         error:
-          "Već ste zatražili promenu. Sačekajte odgovor salona ili odustanite od nje.",
+          "Zahtev za promenu je već poslat. Sačekaj odgovor salona ili odustani od promene.",
       };
     }
     if (result.outcome === "not_confirmed") {
@@ -446,6 +446,6 @@ export const submitReview = async (
     }
     return await saveReview(token, rating, comment);
   } catch (error) {
-    return failure("review", error, "Ocena nije sačuvana. Pokušajte ponovo.");
+    return failure("review", error, "Ocena nije sačuvana. Pokušaj ponovo.");
   }
 };

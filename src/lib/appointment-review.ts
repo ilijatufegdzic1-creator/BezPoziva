@@ -75,7 +75,7 @@ const closedReasonFor = (row: ReviewRow, enabled: boolean) => {
     return "Ovaj termin se ne ocenjuje.";
   }
   if (new Date(row.end_time).getTime() > Date.now()) {
-    return "Ocenu možete dati kada termin prođe.";
+    return "Ocenu možeš dati kada termin prođe.";
   }
   return "";
 };
@@ -128,7 +128,7 @@ export const saveReview = async (
 ) => {
   const rating = parseRating(ratingInput);
   if (rating === null) {
-    return { ok: false as const, error: "Izaberite ocenu od 1 do 5." };
+    return { ok: false as const, error: "Izaberi ocenu od 1 do 5." };
   }
   const comment = String(commentInput ?? "").trim();
   if (comment.length > MAX_REVIEW_COMMENT) {
@@ -155,7 +155,7 @@ export const saveReview = async (
   });
   if (error && error.code !== "23505") {
     reportError("[reviews] save", error.message);
-    return { ok: false as const, error: "Ocena nije sačuvana. Pokušajte ponovo." };
+    return { ok: false as const, error: "Ocena nije sačuvana. Pokušaj ponovo." };
   }
   if (!error) {
     await recordAppointmentEvent(supabase, row.workspace_id, row.id, "review", {

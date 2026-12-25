@@ -221,7 +221,7 @@ export const getBookingAvailability = async () => {
 
 /** Shown instead of the booking steps while a salon's booking is paused. */
 const BOOKING_PAUSED_MESSAGE =
-  "Online zakazivanje trenutno nije dostupno. Pozovite salon da zakažete termin.";
+  "Online zakazivanje trenutno nije dostupno. Pozovi salon da zakažeš termin.";
 
 /**
  * Everything the public home page and the booking flow need. Pass
@@ -346,7 +346,7 @@ export const createAppointment = async (input: {
   const email = input.email.trim();
   const note = input.note.trim();
   if (!clientName || !phone || !email) {
-    return { ok: false as const, error: "Popunite ime, telefon i email." };
+    return { ok: false as const, error: "Popuni ime, telefon i email." };
   }
   if (
     clientName.length > BOOKING_FIELD_LIMITS.clientName ||
@@ -357,10 +357,10 @@ export const createAppointment = async (input: {
     return { ok: false as const, error: "Neko polje je predugačko." };
   }
   if (!isValidPhone(phone)) {
-    return { ok: false as const, error: "Unesite ispravan broj telefona." };
+    return { ok: false as const, error: "Unesi ispravan broj telefona." };
   }
   if (!isValidEmail(email)) {
-    return { ok: false as const, error: "Unesite ispravan email." };
+    return { ok: false as const, error: "Unesi ispravan email." };
   }
   const site = await getSiteWorkspace();
   if (site.status !== "active") {
@@ -445,7 +445,7 @@ export const createAppointment = async (input: {
     return {
       ok: false as const,
       error:
-        "Nijedan zaposleni ne radi sve izabrane usluge. Skinite kombinaciju ili izaberite drugog zaposlenog.",
+        "Nijedan zaposleni ne radi sve izabrane usluge. Skini kombinaciju ili izaberi drugog zaposlenog.",
     };
   }
   if (staffId && !offering.some((item) => item.id === staffId)) {
@@ -514,7 +514,7 @@ export const createAppointment = async (input: {
     reportError("[createAppointment] book_appointment", error);
     return {
       ok: false as const,
-      error: "Rezervacija nije uspela. Pokušajte ponovo.",
+      error: "Rezervacija nije uspela. Pokušaj ponovo.",
     };
   }
 

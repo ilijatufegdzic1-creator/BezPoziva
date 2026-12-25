@@ -317,7 +317,7 @@ describe("what the salon is told when the database refuses", () => {
       SAME_START_ERROR,
     );
     expect(staffWriteError({ code: "P0001", message: "slot_taken" })).toBe(
-      "Taj zaposleni više nije u salonu. Izaberite drugog.",
+      "Taj zaposleni više nije u salonu. Izaberi drugog.",
     );
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(staffWriteError({ message: "timeout" })).toBe(SAVE_FAILED);

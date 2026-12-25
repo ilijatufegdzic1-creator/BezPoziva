@@ -2,7 +2,7 @@ export const SLOT_TAKEN_MESSAGE = "Termin više nije slobodan.";
 
 /** The same name and email already have an appointment at that time. */
 export const ALREADY_BOOKED_MESSAGE =
-  "Na ovo ime već postoji termin u to vreme. Ako zakazujete za još nekoga, upišite ime te osobe.";
+  "Na ovo ime već postoji termin u to vreme. Ako zakazuješ za još nekoga, upiši ime te osobe.";
 
 /**
  * What a client is told when the database did not save their booking; null

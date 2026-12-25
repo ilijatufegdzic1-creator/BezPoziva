@@ -82,15 +82,15 @@ export const isCancelLimitReached = (
 /** What the client reads instead of the cancel button. */
 export const cancelLimitMessage = (rules: BookingRules, salonPhone?: string) => {
   const phone = salonPhone?.trim();
-  const call = phone ? `Pozovite salon: ${phone}.` : "Pozovite salon.";
-  return `Ovog meseca ste već iskoristili dozvoljena otkazivanja (${rules.cancelLimitPerMonth}). ${call}`;
+  const call = phone ? `Pozovi salon: ${phone}.` : "Pozovi salon.";
+  return `Dozvoljena otkazivanja za ovaj mesec su već iskorišćena (${rules.cancelLimitPerMonth}). ${call}`;
 };
 
 export const isBookingPaused = (rules: BookingRules, noShowCount: number) =>
   rules.noShowPauseEnabled && noShowCount >= rules.noShowPauseAfter;
 
 export const BOOKING_PAUSED_FOR_CLIENT_MESSAGE =
-  "Online zakazivanje za ovaj broj telefona trenutno nije dostupno. Pozovite salon da zakažete termin.";
+  "Online zakazivanje za ovaj broj telefona trenutno nije dostupno. Pozovi salon da zakažeš termin.";
 
 /** The first moment of the salon's current calendar month. */
 export const monthStartIso = (now = new Date()) =>

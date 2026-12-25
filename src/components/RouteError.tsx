@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { tellBrowserError } from "@/lib/browser-errors";
 
 export const ROUTE_ERROR_MESSAGE =
-  "Došlo je do greške pri učitavanju. Pokušajte ponovo za koji trenutak.";
+  "Došlo je do greške pri učitavanju. Pokušaj ponovo za koji trenutak.";
 
 /**
  * Shown in place of a part of the page that could not be made. What broke

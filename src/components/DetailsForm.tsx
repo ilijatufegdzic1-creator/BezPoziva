@@ -82,7 +82,7 @@ export function DetailsForm({
       {onFillExample ? (
         <div className="mb-4 rounded-xl border border-accent-muted/30 bg-surface p-3 text-sm">
           <p className="text-muted">
-            Ovo je demo: niko Vas neće zvati, email ne stiže i ništa se ne naplaćuje.
+            Ovo je demo: niko te neće zvati, email ne stiže i ništa se ne naplaćuje.
           </p>
           <button
             type="button"
@@ -106,7 +106,7 @@ export function DetailsForm({
               </button>
             </>
           ) : (
-            "Unesite podatke za rezervaciju."
+            "Unesi podatke za rezervaciju."
           )}
         </p>
       )}
@@ -160,7 +160,7 @@ export function DetailsForm({
         {/* Not on a demo: nothing is sent from there. */}
         {onFillExample ? null : (
           <p className="-mt-1.5 px-1 text-xs text-muted">
-            Na email Vam stiže link preko kog možete da pomerite ili otkažete
+            Na email ti stiže link preko kog možeš da pomeriš ili otkažeš
             termin.
           </p>
         )}

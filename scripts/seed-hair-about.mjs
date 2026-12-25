@@ -37,11 +37,11 @@ const assetsDir = resolve(
   ".cursor/projects/c-Users-ilija-OneDrive-Desktop-FSDemo/assets",
 );
 
-const ABOUT_TEXT = `Dobrodošli u naš frizerski salon. Ovde radimo šišanje, feniranje i negu kose u mirnoj, prijatnoj atmosferi — bez žurbe i sa pažnjom na svaki detalj.
+const ABOUT_TEXT = `U našem salonu radimo šišanje, feniranje i negu kose u mirnoj, prijatnoj atmosferi — bez žurbe i sa pažnjom na svaki detalj.
 
-Bilo da tražite klasičan muški fade, svežu žensku frizuru ili uređivanje brade, dogovorimo stil koji vam odgovara. Koristimo proverene tehnike i proizvode, a termin zakažete online u par klikova.
+Bilo da tražiš klasičan muški fade, svežu žensku frizuru ili uređivanje brade, dogovorimo stil koji ti odgovara. Koristimo proverene tehnike i proizvode, a termin zakažeš online u par klikova.
 
-Radujemo se vašoj poseti.`;
+Radujemo se tvojoj poseti.`;
 
 const EMPLOYEES = [
   {

@@ -17,7 +17,7 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 export const NOT_PENDING_ERROR = "Rezervacija više nije na čekanju.";
 
 export const SAME_START_ERROR =
-  "Dva termina kod istog zaposlenog ne mogu da počnu u isto vreme. Pomerite početak za 5 minuta.";
+  "Dva termina kod istog zaposlenog ne mogu da počnu u isto vreme. Pomeri početak za 5 minuta.";
 
 /**
  * What the salon is told when the database refuses to write an appointment
@@ -27,7 +27,7 @@ export const staffWriteError = (error: { code?: string; message: string }) => {
   if (error.code === "23505") return SAME_START_ERROR;
   // Archived a moment ago, while this was being answered.
   if (error.message.includes("slot_taken")) {
-    return "Taj zaposleni više nije u salonu. Izaberite drugog.";
+    return "Taj zaposleni više nije u salonu. Izaberi drugog.";
   }
   return refused("[appointments] staff write", error).error;
 };
@@ -90,7 +90,7 @@ export const staffConflict = async (
     .order("start_time")
     .limit(5);
 
-  if (error) return refused("[confirm-appointment] staffConflict", error, "Provera termina nije uspela. Pokušajte ponovo.");
+  if (error) return refused("[confirm-appointment] staffConflict", error, "Provera termina nije uspela. Pokušaj ponovo.");
   if (!conflicts || conflicts.length === 0) return null;
 
   const ownStart = new Date(input.startTime).getTime();
@@ -175,7 +175,7 @@ export const confirmPendingAppointment = async (
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  if (loadError) return refused("[confirm-appointment] confirmPendingAppointment", loadError, "Potvrda nije uspela. Pokušajte ponovo.");
+  if (loadError) return refused("[confirm-appointment] confirmPendingAppointment", loadError, "Potvrda nije uspela. Pokušaj ponovo.");
   if (!row) return { ok: false as const, error: "Rezervacija nije pronađena." };
   if (row.status !== "pending") {
     return { ok: false as const, error: NOT_PENDING_ERROR };
@@ -207,7 +207,7 @@ export const confirmPendingAppointment = async (
       .eq("id", changeOf)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
-    if (error) return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušajte ponovo.");
+    if (error) return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušaj ponovo.");
     if (!data) return { ok: false as const, error: NOT_PENDING_ERROR };
     originalStaffId = (data.staff_id as string | null) ?? null;
     savedToken = data.manage_token;
@@ -223,7 +223,7 @@ export const confirmPendingAppointment = async (
     );
     offeringIds = await employeeIdsOfferingAll(supabase, serviceIds);
   } catch (error) {
-    return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušajte ponovo.");
+    return refused("[confirm-appointment] confirmPendingAppointment", error, "Potvrda nije uspela. Pokušaj ponovo.");
   }
 
   // An employee may have been picked for the appointment since the request.
@@ -238,7 +238,7 @@ export const confirmPendingAppointment = async (
       return {
         ok: false as const,
         needsStaff: true as const,
-        error: "Izaberite zaposlenog pre potvrde.",
+        error: "Izaberi zaposlenog pre potvrde.",
       };
     }
 
@@ -251,7 +251,7 @@ export const confirmPendingAppointment = async (
         .maybeSingle();
 
       if (employeeError) {
-        return refused("[confirm-appointment] confirmPendingAppointment", employeeError, "Potvrda nije uspela. Pokušajte ponovo.");
+        return refused("[confirm-appointment] confirmPendingAppointment", employeeError, "Potvrda nije uspela. Pokušaj ponovo.");
       }
       if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
       if (!offeringIds.includes(nextStaffId)) {
@@ -411,7 +411,7 @@ export const rejectPendingAppointment = async (
       return { ok: true as const };
     }
   } catch (error) {
-    return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušajte ponovo.");
+    return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušaj ponovo.");
   }
 
   const { data, error } = await supabase
@@ -421,7 +421,7 @@ export const rejectPendingAppointment = async (
     .eq("workspace_id", workspaceId)
     .eq("status", "pending")
     .select("id, email");
-  if (error) return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušajte ponovo.");
+  if (error) return refused("[confirm-appointment] rejectPendingAppointment", error, "Odbijanje nije uspelo. Pokušaj ponovo.");
   const row = data?.[0];
   if (!row) return { ok: false as const, error: NOT_PENDING_ERROR };
 

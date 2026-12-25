@@ -183,7 +183,7 @@ export type RescheduleOptions = {
 
 const SLOT_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const DURATION_ERROR = "Unesite trajanje od 15 do 480 minuta, u koracima od 5.";
+export const DURATION_ERROR = "Unesi trajanje od 15 do 480 minuta, u koracima od 5.";
 
 export const isValidDuration = (minutes: number) =>
   Number.isInteger(minutes) &&
@@ -202,7 +202,7 @@ export const loadRescheduleDay = async (
   date: string,
 ) => {
   const dateKey = normalizeDateKey(date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  if (!dateKey) return { ok: false as const, error: "Izaberi datum." };
   const loaded = await appointmentForReschedule(supabase, workspaceId, id, true);
   if (!loaded.ok) return loaded;
   const { appointment } = loaded;
@@ -281,14 +281,14 @@ export const moveSalonAppointment = async (
   { sendEmail, actorName = "" }: SalonChangeOptions,
 ) => {
   const dateKey = normalizeDateKey(date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  if (!dateKey) return { ok: false as const, error: "Izaberi datum." };
   if (options.minutes !== undefined && !isValidDuration(options.minutes)) {
     return { ok: false as const, error: DURATION_ERROR };
   }
   if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
     return {
       ok: false as const,
-      error: "Izaberite vreme u koracima od 5 minuta.",
+      error: "Izaberi vreme u koracima od 5 minuta.",
     };
   }
   const loaded = await appointmentForReschedule(
@@ -302,7 +302,7 @@ export const moveSalonAppointment = async (
   const catalog = await loadSchedulingCatalog(supabase, workspaceId, dateKey);
   const start = toDateTime(dateKey, slot);
   if (Number.isNaN(start.getTime())) {
-    return { ok: false as const, error: "Izaberite termin." };
+    return { ok: false as const, error: "Izaberi termin." };
   }
   const minutes =
     options.minutes ?? appointmentDuration(loaded.appointment, catalog);
@@ -455,12 +455,12 @@ export const createSalonAppointment = async (
   },
 ) => {
   const dateKey = normalizeDateKey(input.date);
-  if (!dateKey) return { ok: false as const, error: "Izaberite datum." };
+  if (!dateKey) return { ok: false as const, error: "Izaberi datum." };
   const slot = input.slot.trim();
   if (!SLOT_PATTERN.test(slot) || Number(slot.slice(3)) % 5 !== 0) {
     return {
       ok: false as const,
-      error: "Izaberite vreme u koracima od 5 minuta.",
+      error: "Izaberi vreme u koracima od 5 minuta.",
     };
   }
   if (!isValidDuration(input.minutes)) {
@@ -470,7 +470,7 @@ export const createSalonAppointment = async (
   const phone = (input.phone ?? "").trim();
   const email = (input.email ?? "").trim();
   const note = (input.note ?? "").trim();
-  if (!clientName) return { ok: false as const, error: "Upišite ime klijenta." };
+  if (!clientName) return { ok: false as const, error: "Upiši ime klijenta." };
   if (
     clientName.length > BOOKING_FIELD_LIMITS.clientName ||
     phone.length > BOOKING_FIELD_LIMITS.phone ||
@@ -480,7 +480,7 @@ export const createSalonAppointment = async (
     return { ok: false as const, error: "Neko polje je predugačko." };
   }
   if (email && !isValidEmail(email)) {
-    return { ok: false as const, error: "Unesite ispravan email ili ga ostavite prazno." };
+    return { ok: false as const, error: "Unesi ispravan email ili ga ostavi prazno." };
   }
   if (dateKey < todayInSalon()) {
     return { ok: false as const, error: "Taj dan je prošao." };
@@ -490,9 +490,9 @@ export const createSalonAppointment = async (
   const serviceIds = [
     ...new Set(input.serviceIds.map((id) => id.trim()).filter(Boolean)),
   ];
-  if (!staffId) return { ok: false as const, error: "Izaberite zaposlenog." };
+  if (!staffId) return { ok: false as const, error: "Izaberi zaposlenog." };
   if (serviceIds.length === 0) {
-    return { ok: false as const, error: "Izaberite uslugu." };
+    return { ok: false as const, error: "Izaberi uslugu." };
   }
 
   let catalog: SchedulingCatalog;
@@ -516,7 +516,7 @@ export const createSalonAppointment = async (
 
   const start = toDateTime(dateKey, slot);
   if (Number.isNaN(start.getTime())) {
-    return { ok: false as const, error: "Izaberite termin." };
+    return { ok: false as const, error: "Izaberi termin." };
   }
   const end = new Date(start.getTime() + input.minutes * 60 * 1000);
   if (toDateKey(new Date(end.getTime() - 1)) !== dateKey) {

@@ -130,7 +130,7 @@ export function DaysStep({
         </div>
 
         <p className="mt-2 text-center text-xs text-muted">
-          Prevucite za još dana · rezervacije do {lastDateLabel}
+          Prevuci za još dana · rezervacije do {lastDateLabel}
         </p>
         {promoWeekdayHint ? (
           <p className="mt-2 text-sm text-muted">{promoWeekdayHint}</p>

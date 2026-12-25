@@ -243,7 +243,7 @@ export const salonShareImage = async (
               background: theme.accent,
             }}
           >
-            Zakažite termin online
+            Zakaži termin online
           </div>
         </div>
       </div>

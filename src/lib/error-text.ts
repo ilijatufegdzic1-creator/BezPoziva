@@ -5,9 +5,9 @@ import { tellBrowserError } from "@/lib/browser-errors";
 export class ShownError extends Error {}
 
 export const OFFLINE_TEXT =
-  "Nema veze sa internetom. Proverite vezu i pokušajte ponovo.";
+  "Nema veze sa internetom. Proveri vezu i pokušaj ponovo.";
 export const OLD_PAGE_TEXT =
-  "Stranica je u međuvremenu osvežena. Učitajte je ponovo.";
+  "Stranica je u međuvremenu osvežena. Učitaj je ponovo.";
 
 /**
  * What to show when a call to the server did not come back with an answer.

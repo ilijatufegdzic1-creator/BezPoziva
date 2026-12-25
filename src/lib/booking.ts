@@ -565,8 +565,8 @@ export const promoWeekdayHintForServices = (
   ).size;
   const prefix =
     weekdayServiceCount > 1
-      ? "Za izabrane usluge imate popust"
-      : "Za izabranu uslugu imate popust";
+      ? "Za izabrane usluge imaš popust"
+      : "Za izabranu uslugu imaš popust";
   return `${prefix} ${dayLabel}!`;
 };
 
@@ -789,11 +789,8 @@ export const uslugaCountLabel = (count: number) => {
   return `${count} usluga`;
 };
 
-export const selectedUslugaLabel = (count: number) => {
-  if (count === 1) return "Izabrali ste 1 uslugu";
-  if (count >= 2 && count <= 4) return `Izabrali ste ${count} usluge`;
-  return `Izabrali ste ${count} usluga`;
-};
+export const selectedUslugaLabel = (count: number) =>
+  `Izabrano: ${uslugaCountLabel(count)}`;
 
 export const detailsPreview = (details: string) => {
   const text = details.trim();

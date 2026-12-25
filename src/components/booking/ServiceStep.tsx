@@ -115,14 +115,14 @@ export function ServiceStep({
             </div>
           ) : (
             <h2 className="mb-3 text-xl font-semibold">
-              {allowMultiService ? "Izaberite usluge" : "Izaberite uslugu"}
+              {allowMultiService ? "Izaberi usluge" : "Izaberi uslugu"}
             </h2>
           )}
 
           {listedServices.length === 0 ? (
             <p className="rounded-xl border border-accent-muted/20 bg-surface p-3 text-sm text-muted">
               {employeesCount === 0
-                ? "Dodajte zaposlenog u adminu da bi rezervacija radila."
+                ? "Dodaj zaposlenog u adminu da bi rezervacija radila."
                 : showCategoryChips
                   ? "Nema usluga za izabrani tip."
                   : "Nema usluga za rezervaciju."}
@@ -247,7 +247,7 @@ export function ServiceStep({
           <div className="mb-1.5 flex items-center justify-between gap-3">
             <p className="text-xs text-muted">
               {activeSelectedIds.length === 0
-                ? "Možete izabrati više usluga"
+                ? "Možeš izabrati više usluga"
                 : selectedUslugaLabel(activeSelectedIds.length)}
             </p>
             {activeSelectedIds.length > 0 ? (

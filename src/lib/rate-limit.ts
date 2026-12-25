@@ -3,7 +3,7 @@ import { reportError } from "@/lib/report-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const RATE_LIMITED_MESSAGE =
-  "Previše pokušaja. Pokušajte ponovo za nekoliko minuta.";
+  "Previše pokušaja. Pokušaj ponovo za nekoliko minuta.";
 
 export const clientIp = async () => {
   const h = await headers();

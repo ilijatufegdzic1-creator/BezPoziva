@@ -465,7 +465,7 @@ export function BookingFlow({
     const offering = employeesOfferingAll(employees, activeSelectedIds);
     if (offering.length === 0) {
       setComboError(
-        "Nijedan zaposleni ne radi sve izabrane usluge. Skinite kombinaciju.",
+        "Nijedan zaposleni ne radi sve izabrane usluge. Skini kombinaciju.",
       );
       return;
     }
@@ -713,7 +713,7 @@ export function BookingFlow({
   } else if (step === "days") {
     stepContent = (
       <StepShell
-        title="Izaberite dan"
+        title="Izaberi dan"
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="days"
@@ -753,7 +753,7 @@ export function BookingFlow({
   } else if (step === "form") {
     stepContent = (
       <StepShell
-        title="Vaši podaci"
+        title="Tvoji podaci"
         onBack={goBack}
         onOpenOffer={onOpenOffer}
         stepKey="form"

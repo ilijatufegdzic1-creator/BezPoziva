@@ -16,7 +16,7 @@ type PageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Ocenite uslugu",
+  title: "Oceni uslugu",
   robots: { index: false, follow: false },
 };
 

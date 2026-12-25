@@ -1,10 +1,10 @@
 import { reportError } from "@/lib/report-error";
 
-export const SAVE_FAILED = "Čuvanje nije uspelo. Pokušajte ponovo.";
-export const ADD_FAILED = "Dodavanje nije uspelo. Pokušajte ponovo.";
-export const REMOVE_FAILED = "Brisanje nije uspelo. Pokušajte ponovo.";
-export const LOAD_FAILED = "Učitavanje nije uspelo. Pokušajte ponovo.";
-export const IMAGE_FAILED = "Slika nije sačuvana. Pokušajte ponovo.";
+export const SAVE_FAILED = "Čuvanje nije uspelo. Pokušaj ponovo.";
+export const ADD_FAILED = "Dodavanje nije uspelo. Pokušaj ponovo.";
+export const REMOVE_FAILED = "Brisanje nije uspelo. Pokušaj ponovo.";
+export const LOAD_FAILED = "Učitavanje nije uspelo. Pokušaj ponovo.";
+export const IMAGE_FAILED = "Slika nije sačuvana. Pokušaj ponovo.";
 
 /**
  * An action's answer when the database or the storage did not do its part:

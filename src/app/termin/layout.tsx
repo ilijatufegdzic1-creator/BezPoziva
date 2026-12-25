@@ -4,8 +4,8 @@ import { fetchPublicSiteAppearance } from "@/lib/site-appearance";
 export async function generateMetadata(): Promise<Metadata> {
   const { salonName } = await fetchPublicSiteAppearance();
   const name = salonName || "Salon";
-  const title = `Vaš termin | ${name}`;
-  const description = `Vaš termin u salonu ${name}`;
+  const title = `Tvoj termin | ${name}`;
+  const description = `Tvoj termin u salonu ${name}`;
   return {
     title: { default: title, template: `%s | ${name}` },
     description,

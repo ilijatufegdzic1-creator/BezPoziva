@@ -12,7 +12,7 @@ type ConfirmCancelModalProps = {
 };
 
 export function ConfirmCancelModal({
-  title = "Da li ste sigurni?",
+  title = "Da li sigurno želiš ovo?",
   message = "Ovaj termin će biti otkazan.",
   confirmLabel = "Otkaži",
   cancelLabel = "Odustani",

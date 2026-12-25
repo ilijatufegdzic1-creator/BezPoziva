@@ -81,7 +81,7 @@ export function ReviewPage({
         <div className="mt-6 grid justify-items-center gap-2 rounded-2xl border border-accent-muted/25 bg-surface p-6 text-center">
           <RatingStars value={saved} size="lg" />
           <p className="text-sm text-muted">
-            Vaša ocena: {saved} od 5. Vidi je samo salon.
+            Tvoja ocena: {saved} od 5. Vidi je samo salon.
           </p>
           {comment.trim() ? (
             <p className="mt-1 text-sm [overflow-wrap:anywhere]">
@@ -93,7 +93,7 @@ export function ReviewPage({
           {googleReviewUrl ? (
             <div className="mt-4 grid w-full justify-items-center gap-3 border-t border-accent-muted/20 pt-4">
               <p className="text-sm text-muted">
-                Ako želite, podelite utisak i javno.
+                Ako želiš, podeli utisak i javno.
               </p>
               <a
                 href={googleReviewUrl}
@@ -101,7 +101,7 @@ export function ReviewPage({
                 rel="noopener noreferrer"
                 className="rounded-full border border-accent px-5 py-2.5 text-sm font-medium text-accent-text transition hover:bg-accent-tint"
               >
-                Ocenite nas na Google-u
+                Oceni nas na Google-u
               </a>
             </div>
           ) : null}
@@ -115,8 +115,8 @@ export function ReviewPage({
           <div className="grid justify-items-center gap-2 rounded-2xl border border-accent-muted/25 bg-surface p-6">
             <p className="text-sm text-muted">
               {initial.staffName
-                ? `Ocenite uslugu kod: ${initial.staffName}`
-                : "Ocenite uslugu"}
+                ? `Oceni uslugu kod: ${initial.staffName}`
+                : "Oceni uslugu"}
             </p>
             <RatingStars value={rating} size="lg" onChange={setRating} />
             <p className="h-5 text-sm font-medium" aria-live="polite">

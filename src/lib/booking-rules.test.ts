@@ -70,10 +70,10 @@ describe("cancelling through the link", () => {
 
   it("tells the client what to do instead", () => {
     expect(cancelLimitMessage(rules, "0641234567")).toBe(
-      "Ovog meseca ste već iskoristili dozvoljena otkazivanja (2). Pozovite salon: 0641234567.",
+      "Dozvoljena otkazivanja za ovaj mesec su već iskorišćena (2). Pozovi salon: 0641234567.",
     );
     expect(cancelLimitMessage(rules)).toBe(
-      "Ovog meseca ste već iskoristili dozvoljena otkazivanja (2). Pozovite salon.",
+      "Dozvoljena otkazivanja za ovaj mesec su već iskorišćena (2). Pozovi salon.",
     );
   });
 });

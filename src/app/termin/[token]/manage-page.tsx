@@ -206,7 +206,7 @@ export function ManageAppointmentPage({
     setPickedSlot(null);
     setMessage(
       result.confirmed
-        ? "Termin je pomeren. Potvrda Vam stiže na email."
+        ? "Termin je pomeren. Potvrda ti stiže na email."
         : "Zahtev za promenu je poslat.",
     );
     await refresh();
@@ -219,7 +219,7 @@ export function ManageAppointmentPage({
     const result = await withdrawChangeByManageToken(token);
     setMessage(
       result.ok
-        ? "Odustali ste od promene. Važi Vaš dosadašnji termin."
+        ? "Zahtev za promenu je povučen. Važi tvoj dosadašnji termin."
         : result.error,
     );
     await refresh();
@@ -235,8 +235,8 @@ export function ManageAppointmentPage({
         }
         message={
           error === INVALID_LINK
-            ? "Link nije ceo ili više ne važi. Otvorite ga ponovo iz emaila ili pozovite salon."
-            : "Osvežite stranicu da vidite kako termin sada stoji."
+            ? "Link nije ceo ili više ne važi. Otvori ga ponovo iz emaila ili pozovi salon."
+            : "Osveži stranicu da vidiš kako termin sada stoji."
         }
         homeLabel="Idi na sajt salona"
         phone={salonPhone}
@@ -254,7 +254,7 @@ export function ManageAppointmentPage({
       <p className="font-display text-sm tracking-[0.25em] text-accent-text">
         {appointment.salonName}
       </p>
-      <h1 className="mt-3 text-2xl font-semibold">Vaš termin</h1>
+      <h1 className="mt-3 text-2xl font-semibold">Tvoj termin</h1>
 
       <div className="mt-6 rounded-2xl border border-accent-muted/25 bg-surface p-4 text-sm">
         <p className="font-medium">
@@ -302,7 +302,7 @@ export function ManageAppointmentPage({
             Traženo vreme: {formatEventWhen(appointment.change.startTime)}
           </p>
           <p className="mt-2 text-muted">
-            Dok salon ne potvrdi, važi termin iznad, a novo vreme Vam čuvamo.
+            Dok salon ne potvrdi, važi termin iznad, a novo vreme ti čuvamo.
             Ako salon ne odgovori do{" "}
             {formatEventWhen(appointment.change.answerBy)}, ostaje dosadašnji
             termin. Odgovor stiže na email.
@@ -365,7 +365,7 @@ export function ManageAppointmentPage({
         <p className="mt-4 text-xs text-muted">
           {appointment.autoConfirm
             ? "Novi termin važi odmah, a stari se oslobađa. Salon će biti obavešten."
-            : "Promenom šaljete zahtev salonu. Dok salon ne potvrdi novo vreme, važi ovaj termin."}
+            : "Promenom šalješ zahtev salonu. Dok salon ne potvrdi novo vreme, važi ovaj termin."}
         </p>
       ) : null}
 
@@ -394,8 +394,8 @@ export function ManageAppointmentPage({
                 </h3>
                 <p className="mt-2 text-sm text-muted">
                   {appointment.autoConfirm
-                    ? "Izaberite novi datum i sat. Novi termin važi odmah."
-                    : "Izaberite novi datum i sat. Sadašnji termin važi dok salon ne potvrdi novi."}
+                    ? "Izaberi novi datum i sat. Novi termin važi odmah."
+                    : "Izaberi novi datum i sat. Sadašnji termin važi dok salon ne potvrdi novi."}
                 </p>
 
                 <div className="mt-4 mb-3 flex items-center justify-between gap-3">

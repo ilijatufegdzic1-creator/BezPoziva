@@ -13,12 +13,12 @@ export const clientDetailsErrors = (
   const errors: ClientDetailsErrors = {};
   const phone = details.phone.trim();
   const email = details.email.trim();
-  if (!details.clientName.trim()) errors.clientName = "Unesite ime i prezime.";
-  if (!phone) errors.phone = "Unesite broj telefona.";
+  if (!details.clientName.trim()) errors.clientName = "Unesi ime i prezime.";
+  if (!phone) errors.phone = "Unesi broj telefona.";
   else if (!isValidPhone(phone)) {
     errors.phone = "Broj telefona nije ispravan. Primer: 061 234 5678.";
   }
-  if (!email) errors.email = "Unesite email.";
+  if (!email) errors.email = "Unesi email.";
   else if (!isValidEmail(email)) {
     errors.email = "Email nije ispravan. Primer: ime@gmail.com.";
   }

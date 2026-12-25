@@ -67,8 +67,8 @@ export function SuccessStep({
             ? "Termin je potvrđen. Na sajtu pravog salona klijentu sada stiže email."
             : "Salon će potvrditi termin. Na sajtu pravog salona klijentu tada stiže email."
           : confirmed
-            ? "Termin je potvrđen. Potvrda Vam stiže na email."
-            : "Salon će potvrditi termin. Kad ga potvrdi, stiže Vam email."}
+            ? "Termin je potvrđen. Potvrda ti stiže na email."
+            : "Salon će potvrditi termin. Kad ga potvrdi, stiže ti email."}
       </p>
       <div className="mt-6 w-full max-w-sm rounded-2xl border border-accent-muted/25 bg-surface px-4 py-4 text-left text-sm">
         {selectedName ? (
@@ -110,15 +110,15 @@ export function SuccessStep({
           <>
             <p className="text-sm text-muted">
               {confirmed
-                ? "Ovako to vidi klijent. Pogledajte termin u kalendaru salona."
-                : "Ovako to vidi klijent. Sad ga potvrdite kao salon."}
+                ? "Ovako to vidi klijent. Pogledaj termin u kalendaru salona."
+                : "Ovako to vidi klijent. Sad ga potvrdi kao salon."}
             </p>
             {/* A page load, not the router: the way in sets a cookie. */}
             <a
               href={adminHref}
               className="rounded-full bg-accent px-6 py-3 font-medium text-on-accent transition hover:bg-accent-hover"
             >
-              {confirmed ? "Otvori admin" : "Pogledajte zahtev u adminu"}
+              {confirmed ? "Otvori admin" : "Pogledaj zahtev u adminu"}
             </a>
           </>
         ) : null}

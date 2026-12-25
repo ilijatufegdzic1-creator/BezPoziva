@@ -37,11 +37,11 @@ const assetsDir = resolve(
   ".cursor/projects/c-Users-ilija-OneDrive-Desktop-FSDemo/assets",
 );
 
-const ABOUT_TEXT = `Dobrodošli u Studio LUNA — kozmetički studio za negu lica, noktiju i lepote u mirnoj, pažljivo uređenoj atmosferi.
+const ABOUT_TEXT = `Studio LUNA je kozmetički studio za negu lica, noktiju i lepote u mirnoj, pažljivo uređenoj atmosferi.
 
-Radimo manikir, tretmane lica, trepavice, obrve i više, uz savete prilagođene vašoj koži i ritmu. Termin zakažete online u par klikova.
+Radimo manikir, tretmane lica, trepavice, obrve i više, uz savete prilagođene tvojoj koži i ritmu. Termin zakažeš online u par klikova.
 
-Radujemo se vašoj poseti.`;
+Radujemo se tvojoj poseti.`;
 
 const EMPLOYEES = [
   {
