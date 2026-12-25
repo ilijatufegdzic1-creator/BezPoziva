@@ -11,8 +11,8 @@ import sara from "./shots/sara.png";
 import svi from "./shots/svi.png";
 
 const LABEL =
-  "Primer statistike: iz menija otvorite zaradu i broj termina za 7 dana, dodirnete ime zaposlene i vidite samo njene brojke, a uveče na telefon stiže pregled dana.";
-const STEPS = ["Otvorite statistiku", "Izaberete zaposlenog", "Uveče stiže pregled"] as const;
+  "Primer statistike: iz menija otvoriš zaradu i broj termina za 7 dana, dodirneš ime zaposlene i vidiš samo njene brojke, a uveče na telefon stiže pregled dana.";
+const STEPS = ["Otvoriš statistiku", "Izabereš zaposlenog", "Uveče stiže pregled"] as const;
 
 /** Where things are on the screenshots, in their pixels. */
 const MENU_ITEM = { left: 420, top: 1183, width: 449, height: 144 };

@@ -22,7 +22,7 @@ export function FaqSection() {
             event={MARKETING_CTA_EVENT}
             where="pitanja"
           >
-            Pišite nam
+            Piši nam
           </SiteButton>
         </div>
         <div className="site-rise border-t border-accent-muted/45">

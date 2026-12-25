@@ -4,7 +4,7 @@ import type { SalonEventType } from "@/lib/salon-events";
 import css from "./events.module.css";
 
 const LABEL =
-  "Primer: u Obaveštenja jedno za drugim stižu otkazivanje, zahtev za drugi termin i nova ocena, a prekidačem uključite da ocene stižu i na Telegram.";
+  "Primer: u Obaveštenja jedno za drugim stižu otkazivanje, zahtev za drugi termin i nova ocena, a prekidačem uključiš da ocene stižu i na Telegram.";
 
 /** Newest first, as the page lists them. The first three come in one by one. */
 const EVENTS: readonly { type: SalonEventType; title: string; detail: string; time: string }[] = [

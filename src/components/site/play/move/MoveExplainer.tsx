@@ -12,8 +12,8 @@ import raspored from "./shots/raspored.png";
 import termin from "./shots/termin.png";
 
 const LABEL =
-  "Primer pomeranja termina: u rasporedu dana dodirnete termin i otvorite izmenu, prevučete ga sa 09:30 na 10:30 i potvrdite.";
-const STEPS = ["Dodirnete termin", "Prevučete na novo vreme", "Potvrdite"] as const;
+  "Primer pomeranja termina: u rasporedu dana dodirneš termin i otvoriš izmenu, prevučeš ga sa 09:30 na 10:30 i potvrdiš.";
+const STEPS = ["Dodirneš termin", "Prevučeš na novo vreme", "Potvrdiš"] as const;
 
 /** Where things are on the screenshots, in their pixels. */
 const APPOINTMENT = { left: 492, top: 1277, width: 310, height: 125 };

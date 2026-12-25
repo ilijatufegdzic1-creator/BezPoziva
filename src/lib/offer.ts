@@ -7,11 +7,11 @@ export const OFFER_ADMIN_LINK_LABEL = "Otvori admin";
 export const OFFER_REQUEST_LABEL = "Želim ovakav sajt";
 export const OFFER_REQUEST_HREF = MARKETING_CONTACT_URL;
 
-export const OFFER_TITLE = "Vaš salon, online zakazivanje";
+export const OFFER_TITLE = "Tvoj salon, online zakazivanje";
 export const OFFER_SUBTITLE =
-  "Ovo je BezPoziva demo — klijenti zakazuju sami, Vi vodite termine iz admina.";
+  "Ovo je BezPoziva demo — klijenti zakazuju sami, ti vodiš termine iz admina.";
 export const OFFER_DEMO_ADMIN_NOTE =
-  "Dugme „Admin“ neće stajati na Vašem sajtu. Ovde je radi lakšeg snalaženja u demo verziji.";
+  "Dugme „Admin“ neće stajati na tvom sajtu. Ovde je radi lakšeg snalaženja u demo verziji.";
 
 export const OFFER_MONTHLY_PRICE = "30 €";
 export const OFFER_YEARLY_PRICE = "300 €";
@@ -21,7 +21,7 @@ export const OFFER_OUTCOMES = [
     text: "Klijenti zakazuju 24/7 sa telefona, bez poziva i poruka.",
   },
   {
-    text: "Na telefon Vam stigne obaveštenje čim neko pošalje zahtev.",
+    text: "Na telefon ti stigne obaveštenje čim neko pošalje zahtev.",
     sampleImage: "/telegram-notice.png?v=3",
     sampleImageAlt: "Primer obaveštenja na telefonu",
     sampleButton: "Prikaži primer",
@@ -31,10 +31,10 @@ export const OFFER_OUTCOMES = [
 export const OFFER_SETUP_ITEMS = [
   {
     title: "Sajt kao ovaj demo",
-    body: "Pomažemo Vam u podešavanju Vašeg salona (usluge, zaposleni, izgled, admin).",
+    body: "Pomažemo ti u podešavanju tvog salona (usluge, zaposleni, izgled, admin).",
   },
   {
-    title: "Sami menjate sve",
+    title: "Sve možeš da menjaš",
     body: "Cene, termine i akcije, bez programera.",
   },
 ] as const;
@@ -42,7 +42,7 @@ export const OFFER_SETUP_ITEMS = [
 export const OFFER_SUBSCRIPTION_ITEMS = [
   {
     title: "Hosting sajta",
-    body: "Sajt je online 24/7, sa Vašim domenom.",
+    body: "Sajt je online 24/7, sa tvojim domenom.",
   },
   {
     title: "Baza rezervacija",
@@ -50,7 +50,7 @@ export const OFFER_SUBSCRIPTION_ITEMS = [
   },
   {
     title: "Notifikacije",
-    body: "Poruka na telefon čim stigne zahtev, email klijentu kad potvrdite i podsetnik pred termin.",
+    body: "Poruka na telefon čim stigne zahtev, email klijentu kad potvrdiš i podsetnik pred termin.",
   },
   {
     title: "Održavanje",
@@ -59,7 +59,7 @@ export const OFFER_SUBSCRIPTION_ITEMS = [
 ] as const;
 
 export const OFFER_DOMAIN_NOTE =
-  "Domen nije u ceni. Ako ga nemate, obično je oko 10 € godišnje.";
+  "Domen nije u ceni. Ako ga nemaš, obično je oko 10 € godišnje.";
 
 export const OFFER_BENEFITS = [
   {
@@ -75,7 +75,7 @@ export const OFFER_BENEFITS = [
     body: "Slika, tekst i nova cena — vidi se odmah, nestaje kad istekne.",
   },
   {
-    title: "Izgled koji je Vaš.",
-    body: "Boje, fontovi, fotka i naziv menjate kad god želite.",
+    title: "Izgled koji je tvoj.",
+    body: "Boje, fontovi, fotka i naziv menjaš kad god želiš.",
   },
 ] as const;

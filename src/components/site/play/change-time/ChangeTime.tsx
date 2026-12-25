@@ -15,7 +15,7 @@ export function ChangeTime() {
     <MiniPlay label={LABEL} className={css.root}>
       <div className="rounded-2xl bg-glow/70 p-4">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold">Vaš termin</span>
+          <span className="text-sm font-semibold">Tvoj termin</span>
           <span className="text-xs text-muted">utorak, 22. decembar</span>
         </div>
 

@@ -33,7 +33,7 @@ export function ReminderReview() {
               <span className="font-semibold text-foreground">Studio LUNA</span>
               <span className="ml-auto">sada</span>
             </div>
-            <p className="mt-1.5 text-sm font-semibold">Podsetnik za Vaš termin</p>
+            <p className="mt-1.5 text-sm font-semibold">Podsetnik za tvoj termin</p>
             <p className="text-xs text-muted">utorak, 22. decembar 11:30</p>
           </div>
         </div>

@@ -3,7 +3,7 @@ import { MiniPlay } from "@/components/site/play/MiniPlay";
 import css from "./clients.module.css";
 
 const LABEL =
-  "Primer: u listi klijenata dodirnete ime i otvori se kartica: 8 rezervacija, 8 dolazaka, nijedan nedolazak, kada je klijentkinja bila poslednji put, Vaša beleška i raniji termini.";
+  "Primer: u listi klijenata dodirneš ime i otvori se kartica: 8 rezervacija, 8 dolazaka, nijedan nedolazak, kada je klijentkinja bila poslednji put, tvoja beleška i raniji termini.";
 
 const CLIENTS = [
   { name: "Milica Vasić", visits: 8, days: 12, stamps: "" },

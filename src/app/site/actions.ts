@@ -35,7 +35,7 @@ export const sendMarketingLead = async (
   const message = read(formData, "message");
 
   if (!name || !salon || !phone) {
-    return { ok: false, error: "Popunite ime, naziv salona i telefon." };
+    return { ok: false, error: "Popuni ime, naziv salona i telefon." };
   }
   if (
     name.length > LEAD_FIELD_LIMITS.name ||
@@ -70,7 +70,7 @@ export const sendMarketingLead = async (
     if (saved) return { ok: true };
     return {
       ok: false,
-      error: "Poruka trenutno ne može da se pošalje. Pišite nam emailom.",
+      error: "Poruka trenutno ne može da se pošalje. Piši nam emailom.",
     };
   }
 
@@ -93,7 +93,7 @@ export const sendMarketingLead = async (
     });
     if (error) reportError("[sendMarketingLead] email", error);
     if (error && !saved) {
-      return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
+      return { ok: false, error: "Slanje nije uspelo. Pokušaj ponovo." };
     }
 
     // Marketing host only (/site/kontakt). Salon clones never call this action
@@ -114,6 +114,6 @@ export const sendMarketingLead = async (
   } catch (error) {
     reportError("[sendMarketingLead] email", error);
     if (saved) return { ok: true };
-    return { ok: false, error: "Slanje nije uspelo. Pokušajte ponovo." };
+    return { ok: false, error: "Slanje nije uspelo. Pokušaj ponovo." };
   }
 };

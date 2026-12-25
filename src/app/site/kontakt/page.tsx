@@ -13,7 +13,7 @@ import {
 
 const title = `Kontakt | ${BRAND_NAME}`;
 const description =
-  "Javite nam se za sajt salona sa online zakazivanjem. Odgovaramo u najkraćem roku.";
+  "Javi nam se za sajt salona sa online zakazivanjem. Odgovaramo u najkraćem roku.";
 
 export const metadata: Metadata = {
   title,

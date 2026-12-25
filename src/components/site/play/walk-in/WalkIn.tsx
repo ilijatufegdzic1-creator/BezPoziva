@@ -3,7 +3,7 @@ import { MiniPlay } from "@/components/site/play/MiniPlay";
 import css from "./walk-in.module.css";
 
 const LABEL =
-  "Primer: dodirnete Novi termin, upišete ime i izaberete uslugu i vreme, i Jelena Marković je u slobodnom satu, od 11 do 12.";
+  "Primer: dodirneš Novi termin, upišeš ime i izabereš uslugu i vreme, i Jelena Marković je u slobodnom satu, od 11 do 12.";
 
 const HOURS = ["10:00", "11:00", "12:00"];
 
