@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isWorkspaceId } from "@/lib/tenant-host";
 
 const fail = (error: string) => ({ ok: false as const, error });
-const SESSION_EXPIRED = "Sesija je istekla. Prijavite se ponovo.";
+const SESSION_EXPIRED = "Sesija je istekla. Prijavi se ponovo.";
 
 const ownerClient = async () => {
   try {
@@ -29,7 +29,7 @@ export const addAgent = async (name: string) => {
   const supabase = await ownerClient();
   if (!supabase) return fail(SESSION_EXPIRED);
   const trimmed = name.trim().slice(0, 60);
-  if (!trimmed) return fail("Unesite ime agenta.");
+  if (!trimmed) return fail("Unesi ime agenta.");
   const { data: last, error: lastError } = await supabase
     .from("field_workers")
     .select("sort_order")
@@ -66,7 +66,7 @@ export const addCommission = async (input: {
 }) => {
   const supabase = await ownerClient();
   if (!supabase) return fail(SESSION_EXPIRED);
-  if (!isWorkspaceId(input.agentId)) return fail("Izaberite agenta.");
+  if (!isWorkspaceId(input.agentId)) return fail("Izaberi agenta.");
   if (
     !Number.isFinite(input.amountEur) ||
     input.amountEur <= 0 ||

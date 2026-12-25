@@ -221,7 +221,7 @@ function NewCommission({
           required
           onChange={(event) => setAgentId(event.target.value)}
         >
-          <option value="">Izaberite</option>
+          <option value="">Izaberi</option>
           {agents
             .filter((agent) => agent.active)
             .map((agent) => (

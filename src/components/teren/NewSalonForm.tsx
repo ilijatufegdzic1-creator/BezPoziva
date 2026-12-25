@@ -57,7 +57,7 @@ const STARTS: { id: SalonStart; title: string; body: string }[] = [
   {
     id: "later",
     title: "Uneću kasnije",
-    body: "Uplatu ili period unosite na kartici salona.",
+    body: "Uplatu ili period unosiš na kartici salona.",
   },
 ];
 
@@ -75,7 +75,7 @@ const TEMPLATES: { id: SalonTemplate; title: string; body: string }[] = [
   {
     id: "blank",
     title: "Prazan",
-    body: "Samo izgled i radno vreme. Usluge i zaposlene unosite od nule.",
+    body: "Samo izgled i radno vreme. Usluge i zaposlene unosiš od nule.",
   },
 ];
 
@@ -107,7 +107,7 @@ function Created({ salon }: { salon: CreatedSalon }) {
       <Panel title={`${salon.name} je napravljen`}>
         <p className="text-sm text-muted">
           Sajt je već na adresi ispod. Lozinka se prikazuje samo sada; ako je
-          izgubite, na kartici salona pravite novu.
+          izgubiš, na kartici salona praviš novu.
         </p>
         <div className="mt-2 divide-y divide-foreground/10">
           <Row label="Sajt" value={salon.siteUrl} />
@@ -137,7 +137,7 @@ function Created({ salon }: { salon: CreatedSalon }) {
       <Panel title="Šta dalje">
         <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
           <li>
-            Otvorite{" "}
+            Otvori{" "}
             <a
               href={salon.adminUrl}
               target="_blank"
@@ -146,11 +146,11 @@ function Created({ salon }: { salon: CreatedSalon }) {
             >
               admin salona
             </a>{" "}
-            i unesite usluge, cene, zaposlene i radno vreme.
+            i unesi usluge, cene, zaposlene i radno vreme.
           </li>
-          <li>Pošaljite klijentu poruku iznad.</li>
+          <li>Pošalji klijentu poruku iznad.</li>
           <li>
-            Ako salon ima svoj domen, dodajte ga na{" "}
+            Ako salon ima svoj domen, dodaj ga na{" "}
             <Link href={`/teren/saloni/${salon.id}`} className={linkClass}>
               kartici salona
             </Link>
@@ -385,7 +385,7 @@ export function NewSalonForm({
           </Field>
           <Field
             label="Provizija agentu (€)"
-            hint="Ostavite prazno ako se provizija ne obračunava sada."
+            hint="Ostavi prazno ako se provizija ne obračunava sada."
           >
             <input
               className={inputClass}

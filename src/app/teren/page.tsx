@@ -17,7 +17,7 @@ export default async function TerenPage() {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-5 py-12">
       <h1 className="font-display text-3xl font-bold">Teren</h1>
-      <p className="mt-2 text-sm text-muted">Izaberite ko ide u obilazak.</p>
+      <p className="mt-2 text-sm text-muted">Izaberi ko ide u obilazak.</p>
       <div className="mt-6 grid gap-3">
         {workers.map((worker) => (
           <Link

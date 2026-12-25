@@ -7,7 +7,7 @@ import { refused } from "@/lib/refused";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const fail = (error: string) => ({ ok: false as const, error });
-const SESSION_EXPIRED = "Sesija je istekla. Prijavite se ponovo.";
+const SESSION_EXPIRED = "Sesija je istekla. Prijavi se ponovo.";
 
 const STATUSES: readonly LeadStatus[] = ["new", "contacted", "won", "lost"];
 

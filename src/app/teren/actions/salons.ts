@@ -43,7 +43,7 @@ import { copyClonedAssets } from "@/lib/workspace";
 type Failure = { ok: false; error: string };
 const fail = (error: string): Failure => ({ ok: false, error });
 
-const SESSION_EXPIRED = "Sesija je istekla. Prijavite se ponovo.";
+const SESSION_EXPIRED = "Sesija je istekla. Prijavi se ponovo.";
 
 const ownerClient = async () => {
   try {
@@ -107,14 +107,14 @@ export const createSalon = async (
 
   const name = clean(input.name, 80);
   const slug = input.slug.trim().toLowerCase();
-  if (!name) return fail("Unesite ime salona.");
+  if (!name) return fail("Unesi ime salona.");
   if (!isValidSlug(slug)) {
     return fail(
       "Adresa može da ima mala slova, cifre i crtice, bez razmaka, i ne sme biti rezervisana reč.",
     );
   }
   if (input.plan !== "monthly" && input.plan !== "yearly") {
-    return fail("Izaberite plan.");
+    return fail("Izaberi plan.");
   }
   if (!validAmount(input.priceEur)) return fail("Cena nije ispravna.");
   const today = todayInSalon();
@@ -153,7 +153,7 @@ export const createSalon = async (
       return fail(`Adresa ${slugHost(slug)} je već zauzeta.`);
     }
     reportError("[createSalon]", error);
-    return fail("Salon nije napravljen. Pokušajte ponovo.");
+    return fail("Salon nije napravljen. Pokušaj ponovo.");
   }
   const id = created;
 
@@ -362,7 +362,7 @@ export const addSalonHost = async (workspaceId: string, domain: string) => {
   const supabase = await ownerClient();
   if (!supabase) return fail(SESSION_EXPIRED);
   const host = parseCustomDomain(domain);
-  if (!host) return fail("Unesite domen, na primer mojsalon.rs.");
+  if (!host) return fail("Unesi domen, na primer mojsalon.rs.");
   if (host === SALON_BASE_DOMAIN || host.endsWith(`.${SALON_BASE_DOMAIN}`)) {
     return fail(
       `Adresu pod ${SALON_BASE_DOMAIN} salon dobija sam; ovde se unosi njegov domen.`,
@@ -419,7 +419,7 @@ export const recordSalonPayment = async (
   }
   const isSubscription = input.kind === "subscription";
   if (isSubscription && !isDateKey(input.coversUntil)) {
-    return fail("Unesite do kog datuma uplata važi.");
+    return fail("Unesi do kog datuma uplata važi.");
   }
   const coversUntil = isSubscription ? input.coversUntil : null;
 

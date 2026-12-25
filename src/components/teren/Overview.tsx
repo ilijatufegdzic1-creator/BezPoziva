@@ -27,7 +27,7 @@ export function Overview({ data }: { data: BusinessOverview }) {
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
       <PageHeader
         title="Pregled"
-        lead="Gde biznis stoji danas i šta čeka na Vas."
+        lead="Gde biznis stoji danas i šta čeka na tebe."
         action={
           <Link href="/teren/saloni/novi" className={primaryButtonClass}>
             Novi salon
@@ -98,7 +98,7 @@ export function Overview({ data }: { data: BusinessOverview }) {
 
       <Panel title="Demo saloni" className="mt-6">
         <p className="mb-3 text-sm text-muted">
-          Ulazite kao šef, bez lozinke: izmene idu pravo na demo koji
+          Ulaziš kao šef, bez lozinke: izmene idu pravo na demo koji
           posetioci vide.
         </p>
         <DemoOwnerLinks />

@@ -259,15 +259,15 @@ export const addFieldVisit = async (input: {
   const locationLabel = input.locationLabel.trim();
   const rating = input.rating;
   if (!salonName || !locationLabel) {
-    return { ok: false as const, error: "Unesite ime salona i lokaciju." };
+    return { ok: false as const, error: "Unesi ime salona i lokaciju." };
   }
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return { ok: false as const, error: "Izaberite ocenu od 1 do 5." };
+    return { ok: false as const, error: "Izaberi ocenu od 1 do 5." };
   }
   const purchased = rating === 5 && input.purchased;
   const plan = purchased ? input.plan : null;
   if (purchased && plan !== "monthly" && plan !== "yearly") {
-    return { ok: false as const, error: "Izaberite mesečno ili godišnje." };
+    return { ok: false as const, error: "Izaberi mesečno ili godišnje." };
   }
 
   let lat = input.lat;

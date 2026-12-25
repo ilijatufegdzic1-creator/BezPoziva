@@ -304,7 +304,7 @@ function Payments({
             {kind === "subscription" ? (
               <Field
                 label="Plaćeno do"
-                hint="Izračunato po planu; promenite ako ste se drugačije dogovorili."
+                hint="Izračunato po planu; promeni ako je dogovoreno drugačije."
               >
                 <input
                   type="date"
@@ -376,7 +376,7 @@ function Payments({
                 onClick={() => {
                   if (
                     window.confirm(
-                      "Obrisati ovu uplatu? Datum „plaćeno do” se ne menja sam; ispravite ga u podacima ako treba.",
+                      "Obrisati ovu uplatu? Datum „plaćeno do” se ne menja sam; ispravi ga u podacima ako treba.",
                     )
                   ) {
                     void run(() => deleteSalonPayment(salon.id, payment.id));
@@ -667,7 +667,7 @@ function Commissions({
               required
               onChange={(event) => setAgentId(event.target.value)}
             >
-              <option value="">Izaberite</option>
+              <option value="">Izaberi</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -837,7 +837,7 @@ function Access({
           <p className="font-semibold">Lozinka za admin</p>
           <p className="mt-0.5 text-sm text-muted">
             Lozinka se ne čuva u čitljivom obliku. Ako je vlasnik izgubi,
-            napravite novu; stara tada prestaje da važi.
+            napravi novu; stara tada prestaje da važi.
           </p>
           <button
             type="button"

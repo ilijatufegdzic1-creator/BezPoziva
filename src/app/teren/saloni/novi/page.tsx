@@ -85,7 +85,7 @@ export default async function NoviSalonPage({
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <PageHeader
         title="Novi salon"
-        lead="Sajt radi čim sačuvate. Usluge i zaposlene posle unosite u adminu salona."
+        lead="Sajt radi čim sačuvaš. Usluge i zaposlene posle unosiš u adminu salona."
       />
       <div className="mt-6">
         <NewSalonForm

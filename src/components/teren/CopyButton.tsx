@@ -41,7 +41,7 @@ export const handoverMessage = (input: {
   telegramUrl: string;
 }) =>
   [
-    "Vaš sajt je spreman.",
+    "Tvoj sajt je spreman.",
     "",
     `Sajt za klijente: ${input.siteUrl}`,
     `Admin: ${input.adminUrl}`,
@@ -49,10 +49,10 @@ export const handoverMessage = (input: {
     ...(input.telegramUrl
       ? [
           "",
-          "Da Vam obaveštenja o rezervacijama stižu na telefon, otvorite ovaj link i pritisnite Start:",
+          "Da ti obaveštenja o rezervacijama stižu na telefon, otvori ovaj link i pritisni Start:",
           input.telegramUrl,
         ]
       : []),
     "",
-    "Link ka sajtu stavite u opis Instagram profila i pošaljite ga klijentima.",
+    "Link ka sajtu stavi u opis Instagram profila i pošalji ga klijentima.",
   ].join("\n");

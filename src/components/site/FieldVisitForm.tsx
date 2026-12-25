@@ -49,7 +49,7 @@ export function FieldVisitForm({
   const submit = () => {
     if (busy) return;
     if (rating == null) {
-      setError("Izaberite ocenu od 1 do 5.");
+      setError("Izaberi ocenu od 1 do 5.");
       return;
     }
     setBusy(true);
@@ -89,7 +89,7 @@ export function FieldVisitForm({
         </Link>
       </div>
       <p className="mt-2 text-sm text-muted">
-        Klik na mapu beleži mesto. Pinovi su saloni koje ste već obišli.
+        Klik na mapu beleži mesto. Pinovi su saloni koji su već obiđeni.
       </p>
       <div className="mt-4">
         <FieldMap visits={pins} pick={pick} onPick={onPick} />

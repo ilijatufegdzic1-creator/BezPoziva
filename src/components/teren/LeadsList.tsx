@@ -101,7 +101,7 @@ function LeadRow({ lead, dateLabel }: { lead: Lead; dateLabel: string }) {
             className={inputClass}
             value={notes}
             maxLength={2000}
-            placeholder="Šta ste se dogovorili"
+            placeholder="Šta je dogovoreno"
             onChange={(event) => setNotes(event.target.value)}
           />
         </label>
