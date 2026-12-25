@@ -70,11 +70,11 @@ type SwitchAsk = { kind: "autoConfirm" | "manualStaffChoice"; next: boolean };
 
 const SWITCH_QUESTIONS: Record<SwitchAsk["kind"], { on: string; off: string }> = {
   autoConfirm: {
-    on: "Nove rezervacije biće potvrđene odmah, bez Vaše potvrde, i klijent odmah dobija email. Rezervacije sa liste se potvrđuju.",
-    off: "Nove rezervacije će ponovo čekati Vašu potvrdu.",
+    on: "Nove rezervacije biće potvrđene odmah, bez tvoje potvrde, i klijent odmah dobija email. Rezervacije sa liste se potvrđuju.",
+    off: "Nove rezervacije će ponovo čekati tvoju potvrdu.",
   },
   manualStaffChoice: {
-    on: "Rezervacije na „Prvi slobodni“ ostaju bez zaposlenog dok ga Vi ne izaberete. Podsetnik stiže na Telegram 2h pre termina.",
+    on: "Rezervacije na „Prvi slobodni“ ostaju bez zaposlenog dok ga ti ne izabereš. Podsetnik stiže na Telegram 2h pre termina.",
     off: "Za rezervacije na „Prvi slobodni“ zaposlenog će birati aplikacija. Termini koji su već bez zaposlenog ostaju na ovoj listi.",
   },
 };
@@ -210,7 +210,7 @@ function ChangeLine({ item }: { item: Appointment & { change: AppointmentChange 
         Promena {changeLabel(item.change.from, item.startTime)}
       </span>
       <span className="mt-0.5 block text-xs text-muted">
-        Ako ne odgovorite do {formatEventWhen(item.change.answerBy)}, klijentu
+        Ako ne odgovoriš do {formatEventWhen(item.change.answerBy)}, klijentu
         ostaje stari termin.
       </span>
     </p>
@@ -535,7 +535,7 @@ export function PendingReservationsPage({
                 <p className="mt-1 text-muted">
                   {automation.autoConfirm
                     ? "Trenutno: Nove rezervacije se potvrđuju odmah i klijent odmah dobija email."
-                    : "Trenutno: Nove rezervacije čekaju Vašu potvrdu."}
+                    : "Trenutno: Nove rezervacije čekaju tvoju potvrdu."}
                 </p>
               </div>
               <AccentSwitch
@@ -551,7 +551,7 @@ export function PendingReservationsPage({
                   <p className="font-medium">Zaposlenog biram sam</p>
                   <p className="mt-1 text-muted">
                     {automation.manualStaffChoice
-                      ? "Rezervacije na „Prvi slobodni“ čekaju da izaberete zaposlenog. Podsetnik stiže na Telegram 2h pre termina."
+                      ? "Rezervacije na „Prvi slobodni“ čekaju da izabereš zaposlenog. Podsetnik stiže na Telegram 2h pre termina."
                       : "Za rezervacije na „Prvi slobodni“ zaposlenog bira aplikacija."}
                   </p>
                 </div>
@@ -596,7 +596,7 @@ export function PendingReservationsPage({
                           }
                           className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
                         >
-                          <option value="">Izaberite zaposlenog</option>
+                          <option value="">Izaberi zaposlenog</option>
                           {offering.map((employee) => (
                             <option key={employee.id} value={employee.id}>
                               {employee.name}
@@ -611,8 +611,8 @@ export function PendingReservationsPage({
                               services.find((service) => service.id === id)
                                 ?.archived,
                           )
-                            ? "Uslugu niko ne radi, a u arhivi je. Vratite je na strani „Usluge“, pa je dodajte nekome na strani „Zaposleni“."
-                            : "Niko od zaposlenih ne radi ovu uslugu. Dodajte je nekome na strani „Zaposleni“."}
+                            ? "Uslugu niko ne radi, a u arhivi je. Vrati je na strani „Usluge“, pa je dodaj nekome na strani „Zaposleni“."
+                            : "Niko od zaposlenih ne radi ovu uslugu. Dodaj je nekome na strani „Zaposleni“."}
                         </p>
                       ) : null}
                     </div>
@@ -719,7 +719,7 @@ export function PendingReservationsPage({
                           }
                           className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
                         >
-                          <option value="">Izaberite zaposlenog</option>
+                          <option value="">Izaberi zaposlenog</option>
                           {offering.map((employee) => (
                             <option key={employee.id} value={employee.id}>
                               {employee.name}
@@ -813,7 +813,7 @@ export function PendingReservationsPage({
       ) : null}
       {switchAsk ? (
         <ConfirmCancelModal
-          title="Da li ste sigurni?"
+          title="Da li sigurno želiš ovo?"
           message={
             SWITCH_QUESTIONS[switchAsk.kind][switchAsk.next ? "on" : "off"]
           }

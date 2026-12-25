@@ -115,7 +115,7 @@ export const hoursLabel = (minutes: number) => {
 
 export const slotRulesSummary = (rules: SlotRules) =>
   [
-    slotPresetOf(rules)?.label ?? "Vaša pravila",
+    slotPresetOf(rules)?.label ?? "Tvoja pravila",
     `do ${horizonLabel(rules.horizon).replace("1 mesec", "mesec dana")} unapred`,
   ].join(" · ");
 
@@ -170,7 +170,7 @@ export const withinCancelNotice = (
 
 export const cancelNoticeMessage = (rules: SlotRules, salonPhone = "") => {
   const phone = salonPhone.trim();
-  return `Otkazivanje i promena preko linka mogući su najkasnije ${hoursLabel(rules.cancelNoticeMinutes)} pre termina. Pozovite salon${phone ? `: ${phone}` : ""}.`;
+  return `Otkazivanje i promena preko linka mogući su najkasnije ${hoursLabel(rules.cancelNoticeMinutes)} pre termina. Pozovi salon${phone ? `: ${phone}` : ""}.`;
 };
 
 /** Times in milliseconds. */

@@ -60,7 +60,7 @@ export function AdminDashboard({
             Prijava
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Unesite lozinku salona da otvorite admin.
+            Unesi lozinku salona da otvoriš admin.
           </p>
         </div>
 
@@ -103,14 +103,14 @@ export function AdminDashboard({
           </p>
         ) : initialSession.openDemo ? (
           <p className="mt-4 text-center text-sm text-muted">
-            Samo razgledate?{" "}
+            Samo razgledaš?{" "}
             {/* A page load, not the router: the way in sets a cookie. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/ulaz/demo"
               className="font-medium text-accent-text underline-offset-2 hover:underline"
             >
-              Uđite u demo bez lozinke
+              Uđi u demo bez lozinke
             </a>
           </p>
         ) : null}

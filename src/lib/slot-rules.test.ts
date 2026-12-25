@@ -255,7 +255,7 @@ describe("slot rules in the settings", () => {
     expect(withinCancelNotice(rules, start, at("10:00"))).toBe(true);
     expect(withinCancelNotice(rules, start, at("10:01"))).toBe(false);
     expect(withinCancelNotice(DEFAULT_SLOT_RULES, start, at("11:59"))).toBe(true);
-    expect(cancelNoticeMessage(rules, "061")).toContain("2 sata pre termina. Pozovite salon: 061.");
+    expect(cancelNoticeMessage(rules, "061")).toContain("2 sata pre termina. Pozovi salon: 061.");
   });
 });
 

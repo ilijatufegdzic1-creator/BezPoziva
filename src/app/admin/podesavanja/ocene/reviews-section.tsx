@@ -46,7 +46,7 @@ export function ReviewsSection({
     <div className="grid max-w-xl gap-4">
       <RuleSwitchCard
         title="Ocene posle termina"
-        description="Klijent posle termina dobija mejl „Ocenite uslugu“ i jednim dodirom daje ocenu od 1 do 5 zaposlenom kod kog je bio."
+        description="Klijent posle termina dobija mejl „Oceni uslugu“ i jednim dodirom daje ocenu od 1 do 5 zaposlenom kod kog je bio."
         checked={settings.enabled}
         onToggle={(checked) => change({ enabled: checked })}
       >
@@ -81,7 +81,7 @@ export function ReviewsSection({
       </RuleSwitchCard>
 
       <p className="text-sm text-muted">
-        Ocene vidite samo Vi, na profilu svakog zaposlenog. Klijenti ih na
+        Ocene vidiš samo ti, na profilu svakog zaposlenog. Klijenti ih na
         sajtu ne vide. Mejl ne ide za termin na koji klijent nije došao ni za
         termin bez izabranog zaposlenog.
       </p>

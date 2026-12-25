@@ -40,7 +40,7 @@ export function SalonAccessSettings({
       setEditing(false);
       setSaved(true);
     } catch {
-      setError("Lozinka nije promenjena. Pokušajte ponovo.");
+      setError("Lozinka nije promenjena. Pokušaj ponovo.");
     } finally {
       setBusy(false);
     }
@@ -56,7 +56,7 @@ export function SalonAccessSettings({
           <p className="text-sm text-muted">
             {saved
               ? "Lozinka je promenjena. Od sledeće prijave važi nova."
-              : "Lozinka kojom se prijavljujete na ovu stranicu."}
+              : "Lozinka kojom se prijavljuješ na ovu stranicu."}
           </p>
         </div>
         <button
@@ -104,7 +104,7 @@ export function SalonAccessSettings({
             />
           </label>
           <label className="grid gap-1 text-sm">
-            <span className="text-muted">Ponovite novu lozinku</span>
+            <span className="text-muted">Ponovi novu lozinku</span>
             <input
               type="password"
               autoComplete="new-password"
@@ -137,7 +137,7 @@ export function SalonAccessSettings({
           <p className="text-sm text-muted">
             {access.telegramChats > 0
               ? `Povezano (${access.telegramChats}). Nove rezervacije i večernji pregled stižu na Telegram.`
-              : "Nije povezano. Povežite telefon da Vam nove rezervacije stižu odmah."}
+              : "Nije povezano. Poveži telefon da ti nove rezervacije stižu odmah."}
           </p>
         </div>
         {access.telegramUrl ? (

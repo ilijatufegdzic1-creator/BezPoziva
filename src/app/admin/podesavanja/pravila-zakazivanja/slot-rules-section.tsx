@@ -298,7 +298,7 @@ export function SlotRulesSection({ initial }: { initial: SlotRules }) {
 
       <p className="text-sm text-muted">
         Već zakazani termini se ne menjaju. Da li se rezervacije potvrđuju same
-        birate na strani{" "}
+        biraš na strani{" "}
         <PendingLink
           href="/admin/rezervacije"
           className="text-accent-text underline-offset-2 hover:underline"

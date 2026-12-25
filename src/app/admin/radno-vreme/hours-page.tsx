@@ -216,7 +216,7 @@ function ClosedDaysTab({ initial }: { initial: string[] }) {
   const add = async () => {
     const dateKey = dateKeyFromDmy(day, month, year);
     if (!dateKey) {
-      setError("Izaberite dan, mesec i godinu.");
+      setError("Izaberi dan, mesec i godinu.");
       return;
     }
     if (dateKey < todayInSalon()) {

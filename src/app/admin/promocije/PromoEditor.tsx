@@ -200,7 +200,7 @@ export function PromoEditor({
     }
     if (isDraftEmpty(draft, imageUrl)) {
       setSaveError(
-        "Promocija je prazna: dodajte bar jednu uslugu, sliku ili opis.",
+        "Promocija je prazna: dodaj bar jednu uslugu, sliku ili opis.",
       );
       return false;
     }
@@ -278,7 +278,7 @@ export function PromoEditor({
             headingRef={headingRef}
             title="Koje usluge su na popustu?"
           >
-            Upišite novu cenu i izaberite kojim danima važi.
+            Upiši novu cenu i izaberi kojim danima važi.
           </StepIntro>
 
           {chosen.length > 0 ? (
@@ -446,8 +446,8 @@ export function PromoEditor({
                 {upload.busy
                   ? "Slika se čuva…"
                   : imageUrl
-                    ? "Zamenite sliku"
-                    : "Izaberite sliku"}
+                    ? "Zameni sliku"
+                    : "Izaberi sliku"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/svg+xml"
@@ -461,7 +461,7 @@ export function PromoEditor({
                 />
               </label>
               <p className="mt-2 text-xs leading-snug text-muted">
-                Slika se čuva odmah, čim je izaberete: ne čeka dugme „Sačuvaj
+                Slika se čuva odmah, čim je izabereš: ne čeka dugme „Sačuvaj
                 promociju“. Preporuka za telefon: {PROMO_IMAGE_SIZE}.
               </p>
             </div>
@@ -486,7 +486,7 @@ export function PromoEditor({
                 const { value } = event.target;
                 onChange((current) => ({ ...current, text: value }));
               }}
-              placeholder="Npr. Praznična ponuda: sredite se pre Nove godine po nižoj ceni."
+              placeholder="Npr. Praznična ponuda: sredi se pre Nove godine po nižoj ceni."
               rows={4}
               className="w-full rounded-xl border border-accent-muted/30 bg-background p-3 text-sm"
             />
@@ -502,8 +502,8 @@ export function PromoEditor({
 
       {step === 4 ? (
         <section className="settle-in grid gap-4">
-          <StepIntro headingRef={headingRef} title="Proverite pre čuvanja">
-            Ovako će promocija izgledati kada je sačuvate.
+          <StepIntro headingRef={headingRef} title="Proveri pre čuvanja">
+            Ovako će promocija izgledati kada je sačuvaš.
           </StepIntro>
 
           <ExpiryNote status={status} />

@@ -216,7 +216,7 @@ export function SettingsPage({
 
         {!initial.isOwner ? (
           <p className="text-sm text-accent-text">
-            Slobodno radite izmene demo sajta :)
+            Slobodno menjaj demo sajt :)
           </p>
         ) : null}
       </div>

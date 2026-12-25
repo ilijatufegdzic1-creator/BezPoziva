@@ -222,7 +222,7 @@ export function RescheduleModal({
     status = "Termin mora da se završi istog dana.";
   } else if (placement.sameStart) {
     tone = "blocked";
-    status = "Već postoji termin sa istim početkom. Pomerite početak za 5 minuta.";
+    status = "Već postoji termin sa istim početkom. Pomeri početak za 5 minuta.";
   } else if (placement.overlaps.length > 0 || placement.offHours) {
     // With several people shown, the warning is about the one it suits best.
     const several = people.length > 1;
@@ -416,12 +416,12 @@ export function RescheduleModal({
           </p>
           {grid ? (
             <p className="px-1 pb-2 text-xs text-muted">
-              Prevucite termin ili dodirnite raspored tamo gde treba da počne.
+              Prevuci termin ili dodirni raspored tamo gde treba da počne.
             </p>
           ) : null}
           {!appointment.staffId && people.length > 1 ? (
             <p className="px-1 pb-2 text-xs text-muted">
-              Prikazani su svi koji rade ovu uslugu. Zaposlenog birate pri potvrdi.
+              Prikazani su svi koji rade ovu uslugu. Zaposlenog biraš pri potvrdi.
             </p>
           ) : null}
           {grid ? (

@@ -34,7 +34,7 @@ import { isWorkspaceId } from "@/lib/tenant-host";
  * salon allows the action, and that the appointment is the employee's own.
  */
 
-const SIGNED_OUT = "Link više ne važi. Zatražite nov od vlasnika salona.";
+const SIGNED_OUT = "Link više ne važi. Zatraži nov od vlasnika salona.";
 const NOT_ALLOWED = "Salon nije uključio ovu mogućnost.";
 const NOT_FOUND = "Termin nije pronađen.";
 
@@ -63,7 +63,7 @@ const withStaff = async <T>(
     return await work(scope);
   } catch (error) {
     reportError("[tim] action", error);
-    return fail("Nešto nije uspelo. Pokušajte ponovo.");
+    return fail("Nešto nije uspelo. Pokušaj ponovo.");
   }
 };
 

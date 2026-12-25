@@ -41,7 +41,7 @@ export function RulesSection({ initial }: { initial: BookingRules }) {
     <div className="grid max-w-xl gap-4">
       <RuleSwitchCard
         title="Limit otkazivanja"
-        description="Koliko puta mesečno isti klijent može sam da otkaže preko linka iz mejla. Posle toga mora da Vas pozove."
+        description="Koliko puta mesečno isti klijent može sam da otkaže preko linka iz mejla. Posle toga mora da te pozove."
         checked={rules.cancelLimitEnabled}
         onToggle={(checked) => change({ cancelLimitEnabled: checked })}
         stepper={{
@@ -55,7 +55,7 @@ export function RulesSection({ initial }: { initial: BookingRules }) {
 
       <RuleSwitchCard
         title="Pauza posle nedolazaka"
-        description="Klijent koji se više puta nije pojavio ne može da zakaže preko sajta dok mu Vi to ponovo ne dozvolite na njegovoj kartici."
+        description="Klijent koji se više puta nije pojavio ne može da zakaže preko sajta dok mu ti to ponovo ne dozvoliš na njegovoj kartici."
         checked={rules.noShowPauseEnabled}
         onToggle={(checked) => change({ noShowPauseEnabled: checked })}
         stepper={{
@@ -68,8 +68,8 @@ export function RulesSection({ initial }: { initial: BookingRules }) {
       />
 
       <p className="text-sm text-muted">
-        Pravila važe samo za klijente. Vi iz admina uvek možete da otkažete,
-        pomerite ili zakažete termin.
+        Pravila važe samo za klijente. Ti iz admina uvek možeš da otkažeš,
+        pomeri ili zakažeš termin.
       </p>
       {message ? (
         <p role="alert" className="text-sm text-danger">

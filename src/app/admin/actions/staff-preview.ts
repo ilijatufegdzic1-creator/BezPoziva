@@ -26,7 +26,7 @@ export const openStaffPreview = async (employeeId?: string) => {
     return { ok: true as const };
   } catch (error) {
     reportError("[admin] staff preview", error);
-    return { ok: false as const, error: "Prikaz nije otvoren. Pokušajte ponovo." };
+    return { ok: false as const, error: "Prikaz nije otvoren. Pokušaj ponovo." };
   }
 };
 

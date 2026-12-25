@@ -202,7 +202,7 @@ export const updateSalonHours = async (hours: BusinessHours[]) => {
 export const addSalonClosedDay = async (dateKey: string) => {
   const { supabase, workspaceId } = await adminWriteScope();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
-    return { ok: false as const, error: "Izaberite dan, mesec i godinu." };
+    return { ok: false as const, error: "Izaberi dan, mesec i godinu." };
   }
   if (dateKey < todayInSalon()) {
     return { ok: false as const, error: CLOSED_DAY_PAST_MESSAGE };
@@ -242,7 +242,7 @@ export const updateSalonContact = async (
   if (instagramUrl === null) {
     return {
       ok: false as const,
-      error: "Upišite Instagram ime, na primer @salon, ili link profila.",
+      error: "Upiši Instagram ime, na primer @salon, ili link profila.",
     };
   }
   const { supabase, workspaceId } = await adminWriteScope();
@@ -272,7 +272,7 @@ export const updateGoogleReviewLink = async (value: string) => {
   if (googleReviewUrl === null) {
     return {
       ok: false as const,
-      error: "Ovo nije Google link. Kopirajte ga sa svog Google profila.",
+      error: "Ovo nije Google link. Kopiraj ga sa svog Google profila.",
     };
   }
   const { supabase, workspaceId } = await adminWriteScope();

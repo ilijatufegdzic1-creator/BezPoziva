@@ -70,7 +70,7 @@ const REMOVAL_TEXT: Record<
   },
   service: {
     message:
-      "Klijenti više neće moći da zakažu ovu uslugu. Već zakazani termini, zarada i poeni ostaju isti, a uslugu možete da vratite.",
+      "Klijenti više neće moći da zakažu ovu uslugu. Već zakazani termini, zarada i poeni ostaju isti, a uslugu možeš da vratiš.",
     confirmLabel: "Arhiviraj",
   },
 };
@@ -354,7 +354,7 @@ export function ServicesPage({
       ),
     }));
     if (items.some((item) => !item.price)) {
-      setNotice("Unesite cenu za svaku uslugu.");
+      setNotice("Unesi cenu za svaku uslugu.");
       return false;
     }
     const result = await updateServicePrices(items);
@@ -708,7 +708,7 @@ export function ServicesPage({
             <div className="grid gap-2">
               <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-accent bg-accent-tint px-4 py-3 text-sm">
                 <p className="min-w-0 flex-1 basis-56">
-                  <span className="font-semibold">Menjate cene.</span> Upišite
+                  <span className="font-semibold">Menjaš cene.</span> Upiši
                   novu cenu pored usluge.
                 </p>
                 <button
@@ -746,8 +746,8 @@ export function ServicesPage({
 
           {mode === "order" ? (
             <p className="rounded-2xl border border-accent bg-accent-tint px-4 py-3 text-sm">
-              <span className="font-semibold">Menjate redosled.</span>{" "}
-              Strelicama pomerite usluge
+              <span className="font-semibold">Menjaš redosled.</span>{" "}
+              Strelicama pomeri usluge
               {hasTypes ? " i tipove" : ""}; tim redom ih vide i klijenti.
             </p>
           ) : null}
@@ -836,7 +836,7 @@ export function ServicesPage({
                   {hasTypes ? null : (
                     <p className="min-w-0 flex-1 basis-60 text-sm text-muted">
                       Tipovi dele usluge na grupe (npr. Muško i Žensko, Nokti i
-                      Tretmani). Ako radite jednu vrstu usluga, nisu potrebni.
+                      Tretmani). Ako radiš jednu vrstu usluga, nisu potrebni.
                     </p>
                   )}
                 </div>

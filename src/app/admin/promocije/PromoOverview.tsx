@@ -45,8 +45,8 @@ function PromoStatusCard({
         <div className="min-w-0 flex-1">
           <p className="text-[17px] font-semibold">Promocija je isključena</p>
           <p className="mt-0.5 text-sm text-muted">
-            Sačuvana je, ali je klijenti ne vide i cene su redovne. Uključite
-            je kad želite da ponovo važi.
+            Sačuvana je, ali je klijenti ne vide i cene su redovne. Uključi
+            je kad želiš da ponovo važi.
           </p>
         </div>
         {toggle}
@@ -64,7 +64,7 @@ function PromoStatusCard({
           Promocija je istekla {status.until}
         </p>
         <p className="mt-0.5 text-sm">
-          Klijenti je više ne vide na sajtu. Produžite rok da je ponovo vide.
+          Klijenti je više ne vide na sajtu. Produži rok da je ponovo vide.
         </p>
       </section>
     );
@@ -117,7 +117,7 @@ export function PromoOverview({
           aria-label="Nesačuvane izmene"
           className="settle-in rounded-2xl border border-accent/50 bg-accent-tint p-4"
         >
-          <p className="font-medium">Imate izmene koje nisu sačuvane.</p>
+          <p className="font-medium">Imaš izmene koje nisu sačuvane.</p>
           <p className="mt-0.5 text-sm text-muted">
             {saved.hasContent
               ? "Klijenti i dalje vide promociju kakva je ispod."
@@ -176,8 +176,8 @@ export function PromoOverview({
         <section className="rounded-2xl border border-dashed border-accent-muted/40 px-5 py-8 text-center">
           <h2 className="text-lg font-semibold">Nema promocije</h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            Spustite cenu neke usluge na nekoliko dana, dodajte sliku ili
-            poruku, i klijenti će ponudu videti na sajtu čim je sačuvate.
+            Spusti cenu neke usluge na nekoliko dana, dodaj sliku ili
+            poruku, i klijenti će ponudu videti na sajtu čim je sačuvaš.
           </p>
           <button
             type="button"

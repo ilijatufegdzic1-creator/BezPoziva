@@ -18,7 +18,7 @@ export function StaffViewButton({ className }: { className: string }) {
     startTransition(async () => {
       const result = await openStaffPreview().catch(() => null);
       if (result?.ok) router.push("/tim");
-      else setError(result?.error ?? "Prikaz nije otvoren. Pokušajte ponovo.");
+      else setError(result?.error ?? "Prikaz nije otvoren. Pokušaj ponovo.");
     });
   };
 

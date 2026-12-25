@@ -33,7 +33,7 @@ export function PromoServicePicker({
             <p>Sve usluge su već na ovoj promociji.</p>
           ) : (
             <>
-              <p>Još nema nijedne usluge. Prvo dodajte usluge i cene.</p>
+              <p>Još nema nijedne usluge. Prvo dodaj usluge i cene.</p>
               <PendingLink
                 href="/admin/usluge"
                 className="mt-3 inline-flex rounded-full border border-accent-muted/40 px-4 py-2 text-foreground transition hover:border-accent"

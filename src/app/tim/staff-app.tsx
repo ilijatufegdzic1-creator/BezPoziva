@@ -268,7 +268,7 @@ export function StaffApp({
       <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-6 py-10 text-foreground">
         <h1 className="font-display text-2xl font-semibold">Link više ne važi</h1>
         <p className="mt-3 text-sm text-muted">
-          Zatražite nov link od vlasnika salona.
+          Zatraži nov link od vlasnika salona.
         </p>
       </main>
     );
@@ -418,8 +418,8 @@ export function StaffApp({
                     ) : null}
                     {request.staffId ? null : (
                       <p className="mt-1 text-xs text-muted">
-                        Klijent je izabrao „Prvi slobodni”. Ako potvrdite,
-                        termin je Vaš.
+                        Klijent je izabrao „Prvi slobodni”. Ako potvrdiš,
+                        termin je tvoj.
                       </p>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -553,8 +553,8 @@ export function StaffApp({
             ) : (
               <p className="text-center text-sm text-muted">
                 {awayOn(home.schedule, employee.id, date)
-                  ? "Ovog dana ste na odmoru i nema upisanih termina."
-                  : "Ovog dana ne radite i nema upisanih termina."}
+                  ? "Ovog dana si na odmoru i nema upisanih termina."
+                  : "Ovog dana ne radiš i nema upisanih termina."}
               </p>
             )}
 
@@ -777,7 +777,7 @@ export function StaffApp({
           {...(home.requests.find((item) => item.id === rejectId)?.change
             ? DECLINE_CHANGE_QUESTION
             : {
-                title: "Odbijate ovaj zahtev?",
+                title: "Odbijaš ovaj zahtev?",
                 message: "Termin se otkazuje i oslobađa za druge klijente.",
                 confirmLabel: "Odbij zahtev",
                 cancelLabel: "Ostavi",
@@ -1001,7 +1001,7 @@ function WeekTab({
                           ? "Odmor"
                           : working && day
                             ? `${day.start}–${day.end}`
-                            : "Ne radite"}
+                            : "Ne radiš"}
                     </span>
                   </span>
                   <span aria-hidden className="text-muted">
@@ -1204,10 +1204,10 @@ function MeTab({
               hours={saved.hours}
               onChange={(next) => void saved.change(next)}
               offLabel="Ne radim"
-              pauseHint="Svakog radnog dana. U pauzi niko ne može da zakaže kod Vas."
+              pauseHint="Svakog radnog dana. U pauzi niko ne može da zakaže kod tebe."
             />
             <p className="mt-2 text-xs text-muted">
-              Čuva se čim promenite. Salon i dalje određuje krajnje granice.
+              Čuva se čim promeniš. Salon i dalje određuje krajnje granice.
             </p>
             {saved.error ? (
               <p role="alert" className="mt-2 text-sm text-danger">
@@ -1245,7 +1245,7 @@ function MeTab({
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted">
-            Tih dana klijenti ne mogu da zakažu kod Vas. Odmor upisuje vlasnik
+            Tih dana klijenti ne mogu da zakažu kod tebe. Odmor upisuje vlasnik
             salona.
           </p>
         </div>

@@ -26,7 +26,7 @@ export const timeOffProblem = (
   end: string | null,
   today: string,
 ) => {
-  if (!start || !end) return "Izaberite prvi i poslednji dan odmora.";
+  if (!start || !end) return "Izaberi prvi i poslednji dan odmora.";
   if (start > end) return "Prvi dan mora biti pre poslednjeg.";
   if (end < today) return "Taj period je već prošao.";
   if (timeOffLength({ start, end }) > MAX_TIME_OFF_DAYS) {

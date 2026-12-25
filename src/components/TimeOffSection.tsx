@@ -58,7 +58,7 @@ export function TimeOffSection({
 
   const add = async () => {
     if (!employeeId) {
-      setError("Izaberite zaposlenog.");
+      setError("Izaberi zaposlenog.");
       return false;
     }
     // One day off needs only the first date.
@@ -140,7 +140,7 @@ export function TimeOffSection({
         {entry.booked > 0 ? (
           <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-xs">
             U tom periodu je već upisano: {termsLabel(entry.booked)}. Ostaju
-            upisani, pa ih pomerite ili otkažite.{" "}
+            upisani, pa ih pomeri ili otkaži.{" "}
             <Link
               href={`/admin/zaposleni/${entry.employeeId}/termini`}
               className="text-accent-text underline underline-offset-2"
@@ -175,7 +175,7 @@ export function TimeOffSection({
                 }}
                 className={inputClass}
               >
-                <option value="">Izaberite</option>
+                <option value="">Izaberi</option>
                 {employees.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}

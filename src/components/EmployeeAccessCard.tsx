@@ -41,7 +41,7 @@ export function EmployeeAccessCard({
       return;
     }
     setAccess(result.access);
-    setNote("Link je napravljen. Pošaljite ga samo ovoj osobi.");
+    setNote("Link je napravljen. Pošalji ga samo ovoj osobi.");
   };
 
   const copy = async (link: string) => {
@@ -49,7 +49,7 @@ export function EmployeeAccessCard({
       await navigator.clipboard.writeText(link);
       setNote("Link je kopiran.");
     } catch {
-      setNote("Kopiranje nije uspelo. Označite link i kopirajte ga ručno.");
+      setNote("Kopiranje nije uspelo. Označi link i kopiraj ga ručno.");
     }
   };
 
@@ -137,7 +137,7 @@ export function EmployeeAccessCard({
         <>
           <p className="text-sm text-muted">
             {name} nema svoj link. Sa linkom na telefonu vidi svoje termine, a
-            šta još sme birate u dozvolama.
+            šta još sme biraš u dozvolama.
           </p>
           <button
             type="button"
@@ -163,7 +163,7 @@ export function EmployeeAccessCard({
 
       {confirmRevoke ? (
         <ConfirmCancelModal
-          message={`Link za „${name}“ prestaje da radi i telefon na kom je otvoren se odjavljuje. Novi link možete da napravite kad god hoćete.`}
+          message={`Link za „${name}“ prestaje da radi i telefon na kom je otvoren se odjavljuje. Novi link možeš da napraviš kad god hoćeš.`}
           confirmLabel="Poništi"
           onConfirm={() => revoke()}
           onClose={() => setConfirmRevoke(false)}

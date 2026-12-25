@@ -273,7 +273,7 @@ function FontPairCard({
         className="mt-0.5 block truncate text-xs text-muted"
         style={{ fontFamily: fontFamilyVar(bodyFont) }}
       >
-        Zakažite termin
+        Zakaži termin
       </span>
       <span className="mt-2 block text-sm font-medium">{label}</span>
       <span className="block text-[11px] leading-snug text-muted">{fonts}</span>
@@ -295,7 +295,7 @@ export function AppearanceSection({ initial }: { initial: AppearanceInitial }) {
   const [error, setError] = useState("");
   const objectUrlRef = useRef<string | null>(null);
 
-  const salonName = initial.salonName.trim() || "Vaš salon";
+  const salonName = initial.salonName.trim() || "Tvoj salon";
 
   const releaseObjectUrl = () => {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
@@ -480,7 +480,7 @@ export function AppearanceSection({ initial }: { initial: AppearanceInitial }) {
           {selectedPair ? null : (
             // A combination from before the pairs stays until another is picked.
             <FontPairCard
-              label="Vaša kombinacija"
+              label="Tvoja kombinacija"
               headingFont={headingFont}
               bodyFont={bodyFont}
               salonName={salonName}
@@ -527,7 +527,7 @@ export function AppearanceSection({ initial }: { initial: AppearanceInitial }) {
             </span>
             <div className="grid min-w-0 gap-2">
               <label className="inline-flex cursor-pointer items-center justify-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover">
-                Izaberite sliku
+                Izaberi sliku
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/svg+xml"
@@ -554,7 +554,7 @@ export function AppearanceSection({ initial }: { initial: AppearanceInitial }) {
           message={
             pendingPreset
               ? `Izabran je stil „${pendingPreset.label}” — još nije sačuvan`
-              : "Imate nesačuvane izmene"
+              : "Imaš nesačuvane izmene"
           }
         >
           {dirty ? (

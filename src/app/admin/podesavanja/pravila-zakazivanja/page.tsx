@@ -8,7 +8,7 @@ export default async function Page() {
   return (
     <SettingsSubpage
       title="Pravila zakazivanja"
-      subtitle="Važe za ono što klijenti zakazuju sami. Vi i dalje upisujete termin kad god želite."
+      subtitle="Važe za ono što klijenti zakazuju sami. Ti i dalje upisuješ termin kad god želiš."
     >
       {data ? (
         <SlotRulesSection initial={data.slotRules} />

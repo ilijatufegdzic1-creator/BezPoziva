@@ -139,7 +139,7 @@ export const setTelegramNotify = async (kind: string, on: boolean) => {
     };
   } catch (error) {
     reportError("[telegram notify] save", error);
-    return { ok: false as const, error: "Izbor nije sačuvan. Pokušajte ponovo." };
+    return { ok: false as const, error: "Izbor nije sačuvan. Pokušaj ponovo." };
   }
 };
 

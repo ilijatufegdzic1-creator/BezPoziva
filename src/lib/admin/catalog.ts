@@ -58,14 +58,14 @@ export const hoursInputError = (hours: BusinessHours[]) => {
         !TIME_INPUT_RE.test(item.end) ||
         (item.enabled && item.start >= item.end),
     );
-  if (invalid) return "Proverite radno vreme: početak mora biti pre kraja.";
+  if (invalid) return "Proveri radno vreme: početak mora biti pre kraja.";
   const badBreak = hours.some((item) => {
     const start = item.breakStart ?? "";
     const end = item.breakEnd ?? "";
     if (!start && !end) return false;
     return !TIME_INPUT_RE.test(start) || !TIME_INPUT_RE.test(end) || start >= end;
   });
-  return badBreak ? "Proverite pauzu: početak mora biti pre kraja." : null;
+  return badBreak ? "Proveri pauzu: početak mora biti pre kraja." : null;
 };
 
 /** The columns both hours tables share, from one day of the editor. */
@@ -141,7 +141,7 @@ export const assertKnownCategory = async (
     .eq("name", category)
     .maybeSingle();
   if (error) return refused("[catalog] assertKnownCategory", error);
-  if (!data) return { ok: false as const, error: "Izaberite tip iz liste." };
+  if (!data) return { ok: false as const, error: "Izaberi tip iz liste." };
   return { ok: true as const };
 };
 

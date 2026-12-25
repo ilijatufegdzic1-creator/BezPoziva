@@ -87,13 +87,13 @@ const sameDraft = (a: Draft, b: Draft) =>
 const draftError = (draft: Draft): FieldError | null => {
   const amount = parseLoyaltyAmount(draft.amount);
   if (amount == null) {
-    return { field: "amount", message: "Unesite iznos za 1 pečat." };
+    return { field: "amount", message: "Unesi iznos za 1 pečat." };
   }
   if (Number.isNaN(amount) || amount <= 0) {
     return { field: "amount", message: "Neispravan iznos za 1 pečat." };
   }
   if (!draft.reward.trim()) {
-    return { field: "reward", message: "Unesite nagradu." };
+    return { field: "reward", message: "Unesi nagradu." };
   }
   if (draft.startsOn && draft.endsOn && draft.endsOn < draft.startsOn) {
     return {
@@ -262,8 +262,8 @@ export function LoyaltySettingsCard({
             <h2 className="text-lg font-semibold">Program lojalnosti</h2>
             {!enabled ? (
               <p className="mt-1 text-sm text-muted">
-                Isključen. Kad ga uključite, klijent skuplja pečate prema tome
-                koliko potroši i dobija nagradu koju sami odredite.
+                Isključen. Kad ga uključiš, klijent skuplja pečate prema tome
+                koliko potroši i dobija nagradu koju ti odrediš.
               </p>
             ) : null}
           </div>
@@ -354,7 +354,7 @@ export function LoyaltySettingsCard({
                 value={draft.reward}
                 maxLength={LOYALTY_MAX_REWARD}
                 onChange={(event) => change({ reward: event.target.value })}
-                placeholder="upišite nagradu"
+                placeholder="upiši nagradu"
                 aria-invalid={invalid("reward")}
                 aria-describedby={invalid("reward") ? errorId : undefined}
                 className={`mt-1 w-full ${blankClass(invalid("reward"))}`}
@@ -440,7 +440,7 @@ export function LoyaltySettingsCard({
                 </p>
               ) : null}
               <p className="mt-2 text-xs text-muted">
-                Prazno „Važi do“ znači da program traje dok ga ne isključite.
+                Prazno „Važi do“ znači da program traje dok ga ne isključiš.
               </p>
             </FoldedPart>
 
@@ -448,7 +448,7 @@ export function LoyaltySettingsCard({
               title="Kako se prikazuje na sajtu"
               summary={
                 writtenTitle && writtenText
-                  ? "Vaš naslov i tekst"
+                  ? "Tvoj naslov i tekst"
                   : writtenTitle
                     ? "Samo naslov"
                     : writtenText
@@ -480,7 +480,7 @@ export function LoyaltySettingsCard({
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  Što ostavite prazno, ne prikazuje se.
+                  Što ostaviš prazno, ne prikazuje se.
                 </p>
               </div>
             </FoldedPart>
@@ -498,8 +498,8 @@ export function LoyaltySettingsCard({
         <UnsavedBar
           message={
             saved.enabled
-              ? "Imate nesačuvane izmene"
-              : "Program se uključuje kad sačuvate"
+              ? "Imaš nesačuvane izmene"
+              : "Program se uključuje kad sačuvaš"
           }
           error={fieldError?.message || error}
         >
@@ -516,8 +516,8 @@ export function LoyaltySettingsCard({
 
       {confirming === "off" ? (
         <ConfirmDialog
-          title="Da li ste sigurni da želite da ugasite program lojalnosti?"
-          description="Klijenti neće videti program ni svoje pečate dok ga ne uključite ponovo. Podešavanja ostaju sačuvana."
+          title="Da li sigurno želiš da ugasiš program lojalnosti?"
+          description="Klijenti neće videti program ni svoje pečate dok ga ne uključiš ponovo. Podešavanja ostaju sačuvana."
           confirmLabel="Ugasi program"
           onConfirm={async () => {
             await commit({ ...saved, enabled: false });

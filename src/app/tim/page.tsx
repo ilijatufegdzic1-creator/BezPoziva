@@ -103,8 +103,8 @@ export default async function StaffPage({ searchParams }: PageProps) {
           </h1>
           <p className="mt-3 text-sm text-muted">
             {signedIn
-              ? "Pokušajte ponovo za koji trenutak."
-              : "Na ovu stranicu se ulazi ličnim linkom. Zatražite ga od vlasnika salona."}
+              ? "Pokušaj ponovo za koji trenutak."
+              : "Na ovu stranicu se ulazi ličnim linkom. Zatraži ga od vlasnika salona."}
           </p>
         </main>
       )}

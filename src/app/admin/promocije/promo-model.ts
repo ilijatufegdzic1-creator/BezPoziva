@@ -171,7 +171,7 @@ export const dealsMissingPrice = (deals: PromoDealDraft[]) =>
   deals.some((deal) => !deal.amount.trim());
 
 export const MISSING_PRICE_MESSAGE =
-  "Unesite novu cenu za svaku izabranu uslugu.";
+  "Unesi novu cenu za svaku izabranu uslugu.";
 
 export const isDraftEmpty = (draft: PromoDraft, imageUrl: string | null) =>
   !imageUrl &&
@@ -344,7 +344,7 @@ export const promoStatus = (expiresOn: string, today: string): PromoStatus => {
   return { kind: "active", daysLeft: dayNumber(key) - dayNumber(today), until };
 };
 
-export const OPEN_ENDED_TEXT = "Bez roka: promocija traje dok je ne obrišete.";
+export const OPEN_ENDED_TEXT = "Bez roka: promocija traje dok je ne obrišeš.";
 
 /** How long a running promotion still lasts; no full stop at the end. */
 export const remainingText = (

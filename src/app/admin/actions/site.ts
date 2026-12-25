@@ -55,7 +55,7 @@ export const updateSiteTheme = async (input: {
   const nextBackground = normalizeHex(input.background);
   const nextAccent = normalizeHex(input.accent);
   if (!nextBackground || !nextAccent) {
-    return { ok: false as const, error: "Unesite ispravne hex boje." };
+    return { ok: false as const, error: "Unesi ispravne hex boje." };
   }
   if (!isHeadingFont(input.headingFont) || !isBodyFont(input.bodyFont)) {
     return { ok: false as const, error: "Nepoznat font." };
@@ -124,7 +124,7 @@ export const uploadHeroImage = async (formData: FormData) => {
   const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { ok: false as const, error: "Izaberite sliku." };
+    return { ok: false as const, error: "Izaberi sliku." };
   }
   if (file.size > MAX_HERO_BYTES) {
     return { ok: false as const, error: "Slika može imati najviše 2 MB." };
@@ -174,7 +174,7 @@ export const savePromo = async (input: {
   const expiresOn = input.expiresOn.trim();
   const expiryKey = expiresOn ? normalizeDateKey(expiresOn) : null;
   if (expiresOn && !expiryKey) {
-    return { ok: false as const, error: "Unesite ispravan rok trajanja." };
+    return { ok: false as const, error: "Unesi ispravan rok trajanja." };
   }
 
   const normalizeWeekdays = (value: number[] | undefined) => {
@@ -192,7 +192,7 @@ export const savePromo = async (input: {
     const amount = deal.amount.trim();
     if (!serviceId && !amount) continue;
     if (!serviceId || !amount) {
-      return { ok: false as const, error: "Za svaki popust izaberite uslugu i unesite cenu." };
+      return { ok: false as const, error: "Za svaki popust izaberi uslugu i unesi cenu." };
     }
     if (seen.has(serviceId)) {
       return { ok: false as const, error: "Ista usluga ne može biti dva puta." };
@@ -296,7 +296,7 @@ export const uploadPromoImage = async (formData: FormData) => {
   const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { ok: false as const, error: "Izaberite sliku." };
+    return { ok: false as const, error: "Izaberi sliku." };
   }
   if (file.size > MAX_HERO_BYTES) {
     return { ok: false as const, error: "Slika može imati najviše 2 MB." };

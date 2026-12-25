@@ -318,7 +318,7 @@ export function EmployeesPage({
                   />
                 </label>
                 <p className="mt-2 text-xs text-muted">
-                  Dobija radno vreme salona i sve usluge; oboje menjate na
+                  Dobija radno vreme salona i sve usluge; oboje menjaš na
                   sledećem ekranu.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -368,7 +368,7 @@ export function EmployeesPage({
 
           <p className="mt-4 text-xs text-muted">
             Dodir na zaposlenog otvara njegovo radno vreme, usluge i termine.
-            Ako radite sami, unesite sebe kao zaposlenog.
+            Ako radiš bez zaposlenih, unesi sebe kao zaposlenog.
           </p>
         </div>
       )}

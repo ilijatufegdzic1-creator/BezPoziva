@@ -113,7 +113,7 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
         })}
         <p className="text-sm text-muted">
           {preset
-            ? "Ispod možete da promenite svaku dozvolu posebno."
+            ? "Ispod možeš da promeniš svaku dozvolu posebno."
             : "Prilagođeno: dozvole ispod ne odgovaraju nijednom gotovom izboru."}
         </p>
       </div>
@@ -199,14 +199,14 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
       {flag(
         "rejectRequests",
         "Odbija zahteve",
-        "Samo zahteve upućene njemu. Zahtev se otkazuje isto kao kad ga odbijete Vi.",
+        "Samo zahteve upućene njemu. Zahtev se otkazuje isto kao kad ga odbiješ ti.",
       )}
 
       <GroupTitle>O SEBI</GroupTitle>
       {flag(
         "editHours",
         "Menja svoje radno vreme",
-        "Sam menja sate po danima. Isključeno: radno vreme menjate samo Vi.",
+        "Sam menja sate po danima. Isključeno: radno vreme menjaš samo ti.",
       )}
       {flag(
         "ownEarnings",
@@ -220,7 +220,7 @@ export function StaffAccessSection({ initial }: { initial: StaffPermissions }) {
       )}
 
       <p className="text-sm text-muted">
-        Link za ulazak pravite svakom posebno, na njegovom profilu u{" "}
+        Link za ulazak praviš svakom posebno, na njegovom profilu u{" "}
         <PendingLink href="/admin/zaposleni" className="underline">
           Zaposleni
         </PendingLink>

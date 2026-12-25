@@ -90,7 +90,7 @@ export function PromoDealCard({
 
       {missing ? (
         <p id={noteId} className="text-xs text-danger">
-          Unesite novu cenu.
+          Unesi novu cenu.
         </p>
       ) : notLower ? (
         <p id={noteId} className="text-xs text-muted">

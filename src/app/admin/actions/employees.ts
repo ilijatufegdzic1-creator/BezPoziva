@@ -253,7 +253,7 @@ export type EmployeeProfileData = Awaited<ReturnType<typeof getEmployeeProfile>>
 
 export const renameEmployee = async (employeeId: string, name: string) => {
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false as const, error: "Unesite ime zaposlenog." };
+  if (!trimmed) return { ok: false as const, error: "Unesi ime zaposlenog." };
   if (trimmed.length > MAX_EMPLOYEE_NAME) {
     return {
       ok: false as const,
@@ -277,7 +277,7 @@ export const renameEmployee = async (employeeId: string, name: string) => {
 export const createEmployee = async (name: string) => {
   const { supabase, workspaceId } = await adminWriteScope();
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false as const, error: "Unesite ime zaposlenog." };
+  if (!trimmed) return { ok: false as const, error: "Unesi ime zaposlenog." };
   if (trimmed.length > MAX_EMPLOYEE_NAME) {
     return {
       ok: false as const,

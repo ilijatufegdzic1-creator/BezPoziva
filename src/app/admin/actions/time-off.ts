@@ -27,7 +27,7 @@ export const addEmployeeTimeOff = async (
   if (problem || !startKey || !endKey) {
     return { ok: false as const, error: problem };
   }
-  if (!employeeId) return { ok: false as const, error: "Izaberite zaposlenog." };
+  if (!employeeId) return { ok: false as const, error: "Izaberi zaposlenog." };
 
   const { supabase, workspaceId, remapEmployee } = await adminWriteScope();
   const id = remapEmployee(employeeId);
@@ -64,7 +64,7 @@ export const addEmployeeTimeOff = async (
   if ((total.count ?? 0) >= MAX_TIME_OFF_ROWS) {
     return {
       ok: false as const,
-      error: "Upisano je previše odmora. Obrišite one koji više ne važe.",
+      error: "Upisano je previše odmora. Obriši one koji više ne važe.",
     };
   }
 

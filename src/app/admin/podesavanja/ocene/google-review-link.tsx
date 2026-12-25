@@ -25,7 +25,7 @@ export function GoogleReviewLink({ initial }: { initial: string }) {
       <div>
         <h2 className="font-semibold">Recenzije na Google-u</h2>
         <p className="mt-1 text-sm text-muted">
-          Kad pošalje ocenu, klijent dobija i dugme „Ocenite nas na Google-u“.
+          Kad pošalje ocenu, klijent dobija i dugme „Oceni nas na Google-u“.
           Vide ga svi koji ocene, jer Google ne dozvoljava da se pozivaju samo
           zadovoljni.
         </p>
@@ -44,7 +44,7 @@ export function GoogleReviewLink({ initial }: { initial: string }) {
         />
       </label>
       <p className="text-sm text-muted">
-        Link je na Vašem Google profilu, pod „Zatražite recenzije“. Prazno
+        Link je na tvom Google profilu, pod „Zatražite recenzije“. Prazno
         polje sakriva dugme.
       </p>
       {error ? (

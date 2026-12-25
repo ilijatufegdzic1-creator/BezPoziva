@@ -35,7 +35,7 @@ export function PromoWeekdaysModal({
         Dani popusta
       </h3>
       <p className="mt-2 text-sm text-muted">
-        Izaberite dane u nedelji kada važi ova promo cena.
+        Izaberi dane u nedelji kada važi ova promo cena.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {INITIAL_HOURS.map((item) => {

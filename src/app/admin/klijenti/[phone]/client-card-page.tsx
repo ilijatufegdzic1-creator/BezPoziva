@@ -139,7 +139,7 @@ function BookingPauseCard({
         <p className="mt-1 text-[13px] text-muted">
           Klijent ima {noShowsLabel(pause.noShows)}, a pauza se uključuje posle{" "}
           {noShowsLabel(pause.after)}. Preko sajta ne može da zakaže dok mu to
-          ne dozvolite; Vi ga i dalje možete upisati iz admina.
+          ne dozvoliš; ti ga i dalje možeš upisati iz admina.
         </p>
       </div>
       <BusyButton

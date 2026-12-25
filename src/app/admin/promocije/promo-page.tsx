@@ -40,7 +40,7 @@ import {
 /** The editor is this page with `?korak=1..4`; without it, the overview. */
 const STEP_PARAM = "korak";
 
-const ACTION_FAILED = "Nije uspelo. Proverite vezu i pokušajte ponovo.";
+const ACTION_FAILED = "Nije uspelo. Proveri vezu i pokušaj ponovo.";
 
 export function PromoPage({
   initial = null,
@@ -214,14 +214,14 @@ export function PromoPage({
       }));
       return null;
     } catch {
-      return "Slika nije sačuvana. Proverite vezu ili probajte manju sliku.";
+      return "Slika nije sačuvana. Proveri vezu ili probaj manju sliku.";
     }
   };
 
   const discardDialog = confirmingDiscard ? (
     <ConfirmDialog
       title="Odbaciti izmene?"
-      description="Izmene koje niste sačuvali biće izgubljene. Promocija ostaje kakva je bila."
+      description="Izmene koje nisu sačuvane biće izgubljene. Promocija ostaje kakva je bila."
       confirmLabel="Odbaci izmene"
       cancelLabel="Nastavi izmenu"
       onConfirm={discardDraft}
@@ -258,7 +258,7 @@ export function PromoPage({
           <span>Ponuda koju klijenti vide na sajtu</span>
           {initial && !isOwner ? (
             <span className="mt-2 block text-accent-text">
-              Slobodno radite izmene demo sajta :)
+              Slobodno menjaj demo sajt :)
             </span>
           ) : null}
         </>

@@ -28,7 +28,7 @@ export function PreviewBar({
     startTransition(async () => {
       const result = await openStaffPreview(id).catch(() => null);
       if (result?.ok) router.refresh();
-      else setError(result?.error ?? "Prikaz nije otvoren. Pokušajte ponovo.");
+      else setError(result?.error ?? "Prikaz nije otvoren. Pokušaj ponovo.");
     });
   };
 

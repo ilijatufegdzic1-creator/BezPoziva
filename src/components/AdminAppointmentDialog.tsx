@@ -179,7 +179,7 @@ export function AdminAppointmentDialog({
                 }}
                 className="rounded-xl border border-accent-muted/30 bg-background p-3 text-sm text-foreground"
               >
-                <option value="">Izaberite zaposlenog</option>
+                <option value="">Izaberi zaposlenog</option>
                 {staffOptions.map((employee) => (
                   <option key={employee.id} value={employee.id}>
                     {employee.name}

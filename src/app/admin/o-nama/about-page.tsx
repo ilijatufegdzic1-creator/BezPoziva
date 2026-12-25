@@ -290,7 +290,7 @@ export function AboutAdminPage({
                 rows={6}
                 maxLength={MAX_ABOUT_TEXT}
                 className="w-full min-w-0 rounded-xl border border-accent-muted/30 bg-background p-3 text-sm"
-                placeholder="Napišite nešto o salonu..."
+                placeholder="Napiši nešto o salonu..."
               />
               <p className="text-xs text-muted">
                 {aboutText.length}/{MAX_ABOUT_TEXT}
@@ -319,7 +319,7 @@ export function AboutAdminPage({
             <div>
               <h2 className="text-xl font-semibold">Zaposleni</h2>
               <p className="mt-1 text-sm text-muted">
-                Fotografija i tekst za javnu stranicu. Imena menjate na stranici Zaposleni.
+                Fotografija i tekst za javnu stranicu. Imena menjaš na stranici Zaposleni.
               </p>
             </div>
             <button

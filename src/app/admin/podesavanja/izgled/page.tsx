@@ -9,7 +9,7 @@ export default async function Page() {
     <SettingsSubpage
       wide
       title="Izgled"
-      subtitle="Izaberite stil ili sami podesite fontove, boje i početnu sliku."
+      subtitle="Izaberi gotov stil ili podesi fontove, boje i početnu sliku po svojoj želji."
     >
       {data ? (
         <AppearancePanel initial={data.appearance} />

@@ -82,7 +82,7 @@ export function ClientReminderCard({
           <p className="text-sm text-muted">
             Podsetnik stiže emailom za potvrđene termine, sa linkom preko kog
             klijent može da otkaže ili zatraži drugi termin. Ako termin
-            potvrdite kasnije od izabranog vremena, podsetnik se ne šalje.
+            potvrdiš kasnije od izabranog vremena, podsetnik se ne šalje.
           </p>
           <SaveButton
             onClick={() => handleSave()}

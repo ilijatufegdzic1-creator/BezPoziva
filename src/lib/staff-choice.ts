@@ -165,7 +165,7 @@ export const assignAppointmentStaff = async (
 ) => {
   const nextStaffId = staffId.trim();
   if (!nextStaffId) {
-    return { ok: false as const, error: "Izaberite zaposlenog." };
+    return { ok: false as const, error: "Izaberi zaposlenog." };
   }
   const { data: row, error: loadError } = await supabase
     .from("appointments")
@@ -173,7 +173,7 @@ export const assignAppointmentStaff = async (
     .eq("id", appointmentId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (loadError) return refused("[staff-choice] assignAppointmentStaff", loadError, "Dodela nije uspela. Pokušajte ponovo.");
+  if (loadError) return refused("[staff-choice] assignAppointmentStaff", loadError, "Dodela nije uspela. Pokušaj ponovo.");
   if (!row) return { ok: false as const, error: "Termin nije pronađen." };
   if (row.staff_id) {
     return { ok: false as const, error: STAFF_ALREADY_CHOSEN_ERROR };
@@ -188,7 +188,7 @@ export const assignAppointmentStaff = async (
     .eq("id", nextStaffId)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  if (employeeError) return refused("[staff-choice] assignAppointmentStaff", employeeError, "Dodela nije uspela. Pokušajte ponovo.");
+  if (employeeError) return refused("[staff-choice] assignAppointmentStaff", employeeError, "Dodela nije uspela. Pokušaj ponovo.");
   if (!employee) return { ok: false as const, error: "Nepoznat zaposleni." };
 
   try {
@@ -205,7 +205,7 @@ export const assignAppointmentStaff = async (
       };
     }
   } catch (error) {
-    return refused("[staff-choice] assignAppointmentStaff", error, "Dodela nije uspela. Pokušajte ponovo.");
+    return refused("[staff-choice] assignAppointmentStaff", error, "Dodela nije uspela. Pokušaj ponovo.");
   }
 
   const place = {

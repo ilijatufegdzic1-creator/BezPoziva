@@ -72,7 +72,7 @@ export const uploadAboutImage = async (formData: FormData) => {
   const { supabase, workspaceId } = await adminWriteScope();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { ok: false as const, error: "Izaberite sliku." };
+    return { ok: false as const, error: "Izaberi sliku." };
   }
   if (file.size > MAX_HERO_BYTES) {
     return { ok: false as const, error: "Slika može imati najviše 2 MB." };
@@ -93,7 +93,7 @@ export const uploadAboutImage = async (formData: FormData) => {
   if ((count ?? 0) >= MAX_ABOUT_IMAGES) {
     return {
       ok: false as const,
-      error: `Možete dodati najviše ${MAX_ABOUT_IMAGES} slika.`,
+      error: `Možeš dodati najviše ${MAX_ABOUT_IMAGES} slika.`,
     };
   }
 
@@ -202,7 +202,7 @@ export const uploadEmployeeAboutPhoto = async (
   const id = remapEmployee(employeeId);
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { ok: false as const, error: "Izaberite sliku." };
+    return { ok: false as const, error: "Izaberi sliku." };
   }
   if (file.size > MAX_HERO_BYTES) {
     return { ok: false as const, error: "Slika može imati najviše 2 MB." };

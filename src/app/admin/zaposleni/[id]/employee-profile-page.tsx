@@ -275,7 +275,7 @@ export function EmployeeProfilePage({
                   }
                 />
                 <span className="text-xs text-muted">
-                  Slika se čuva čim je izaberete.
+                  Slika se čuva čim je izabereš.
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -309,8 +309,8 @@ export function EmployeeProfilePage({
             <h2 className="font-semibold">U arhivi</h2>
             <p className="mt-1 text-sm text-muted">
               Klijenti ne mogu da zakažu kod ove osobe. Prošli termini i ocene
-              su sačuvani. Ako je vratite, ima isto radno vreme i usluge kao
-              pre, a link za ulaz pravite ponovo.
+              su sačuvani. Ako je vratiš, ima isto radno vreme i usluge kao
+              pre, a link za ulaz praviš ponovo.
             </p>
             <BusyButton onClick={bringBack} className={`mt-3 ${editLinkClass}`}>
               Vrati
@@ -522,7 +522,7 @@ export function EmployeeProfilePage({
         <ConfirmCancelModal
           message={`Klijenti više neće moći da zakažu kod zaposlenog „${name}“, a link za ulaz prestaje da važi. Prošli termini i ocene ostaju.${
             initial.aheadCount > 0
-              ? ` Budući termini (${initial.aheadCount}) ostaju bez zaposlenog, pa im izaberite drugog. Ako osobu vratite, ti termini joj se ne vraćaju sami.`
+              ? ` Budući termini (${initial.aheadCount}) ostaju bez zaposlenog, pa im izaberi drugog. Ako osobu vratiš, ti termini joj se ne vraćaju sami.`
               : ""
           }`}
           confirmLabel="Arhiviraj"

@@ -465,15 +465,15 @@ export function AdminNewAppointmentDialog({
   if (closed) blocker = "Salon ne radi ovog dana.";
   else if (state === "loading") blocker = "Učitavam termine za taj dan…";
   else if (state === "failed") {
-    blocker = "Termini za taj dan nisu učitani. Izaberite dan ponovo.";
+    blocker = "Termini za taj dan nisu učitani. Izaberi dan ponovo.";
   }
-  else if (!staffId) blocker = "Izaberite zaposlenog.";
+  else if (!staffId) blocker = "Izaberi zaposlenog.";
   else if (offered.length === 0) blocker = "Ovaj zaposleni nema dodeljene usluge.";
-  else if (chosen.length === 0) blocker = "Izaberite uslugu.";
-  else if (start === null) blocker = "Upišite početak (u koracima od 5 minuta).";
+  else if (chosen.length === 0) blocker = "Izaberi uslugu.";
+  else if (start === null) blocker = "Upiši početak (u koracima od 5 minuta).";
   else if (minutes === null) blocker = "Trajanje: od 15 do 480 minuta, u koracima od 5.";
   else if (end !== null && end > DAY_MINUTES) blocker = "Termin mora da se završi istog dana.";
-  else if (!clientName.trim()) blocker = "Upišite ime klijenta.";
+  else if (!clientName.trim()) blocker = "Upiši ime klijenta.";
 
   /** The warning can be overridden: "Upiši svejedno". */
   const override = allowOverlap && Boolean(shownWarning);
@@ -596,7 +596,7 @@ export function AdminNewAppointmentDialog({
             <legend className={LABEL}>Usluga</legend>
             {offered.length === 0 ? (
               <p className="text-sm text-muted">
-                Ovaj zaposleni nema dodeljene usluge. Dodelite ih u podešavanjima.
+                Ovaj zaposleni nema dodeljene usluge. Dodeli ih u podešavanjima.
               </p>
             ) : (
               <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
@@ -723,7 +723,7 @@ export function AdminNewAppointmentDialog({
             <p className="mb-1.5 text-sm text-muted">Slobodno tog dana</p>
             {!free ? (
               <p className="text-xs text-muted">
-                Izaberite zaposlenog da vidite slobodne termine.
+                Izaberi zaposlenog da vidiš slobodne termine.
               </p>
             ) : !free.working ? (
               <p className="text-xs text-muted">

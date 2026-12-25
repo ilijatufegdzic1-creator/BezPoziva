@@ -52,11 +52,11 @@ export const createService = async (input: {
   const price = input.price.trim();
   const category = (input.category ?? "").trim();
   const details = (input.details ?? "").trim();
-  if (!name) return { ok: false as const, error: "Unesite ime usluge." };
+  if (!name) return { ok: false as const, error: "Unesi ime usluge." };
   if (!Number.isInteger(input.duration) || input.duration <= 0) {
     return { ok: false as const, error: "Trajanje mora biti pozitivan broj minuta." };
   }
-  if (!price) return { ok: false as const, error: "Unesite cenu." };
+  if (!price) return { ok: false as const, error: "Unesi cenu." };
   const known = await assertKnownCategory(supabase, workspaceId, category);
   if (!known.ok) return known;
 
@@ -126,11 +126,11 @@ export const updateService = async (input: {
   const price = input.price.trim();
   const category = (input.category ?? "").trim();
   const details = (input.details ?? "").trim();
-  if (!name) return { ok: false as const, error: "Unesite ime usluge." };
+  if (!name) return { ok: false as const, error: "Unesi ime usluge." };
   if (!Number.isInteger(input.duration) || input.duration <= 0) {
     return { ok: false as const, error: "Trajanje mora biti pozitivan broj minuta." };
   }
-  if (!price) return { ok: false as const, error: "Unesite cenu." };
+  if (!price) return { ok: false as const, error: "Unesi cenu." };
   const { data: current, error: currentError } = await supabase
     .from("services")
     .select("category")
@@ -167,7 +167,7 @@ export const updateServicePrices = async (
     price: item.price.trim(),
   }));
   if (prices.some((item) => !item.price)) {
-    return { ok: false as const, error: "Unesite cenu." };
+    return { ok: false as const, error: "Unesi cenu." };
   }
   const results = await Promise.all(
     prices.map((item) =>
@@ -249,7 +249,7 @@ export const restoreService = async (id: string) => {
 export const createServiceCategory = async (name: string) => {
   const { supabase, workspaceId } = await adminWriteScope();
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false as const, error: "Unesite ime tipa." };
+  if (!trimmed) return { ok: false as const, error: "Unesi ime tipa." };
 
   const { data: last, error: lastError } = await supabase
     .from("service_categories")
@@ -285,7 +285,7 @@ export const updateServiceCategory = async (id: string, name: string) => {
   const { supabase, workspaceId, remapCategory } = await adminWriteScope();
   const categoryId = remapCategory(id);
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false as const, error: "Unesite ime tipa." };
+  if (!trimmed) return { ok: false as const, error: "Unesi ime tipa." };
 
   const { data: current, error: loadError } = await supabase
     .from("service_categories")

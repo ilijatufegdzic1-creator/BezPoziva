@@ -461,13 +461,13 @@ export const eraseClient = async (phone: string) => {
     reportError("[eraseClient]", error.message);
     return {
       ok: false as const,
-      error: "Brisanje nije uspelo. Pokušajte ponovo.",
+      error: "Brisanje nije uspelo. Pokušaj ponovo.",
     };
   }
   if (data === "upcoming") {
     return {
       ok: false as const,
-      error: "Klijent ima termin koji tek dolazi. Prvo otkažite taj termin.",
+      error: "Klijent ima termin koji tek dolazi. Prvo otkaži taj termin.",
     };
   }
   if (data !== "erased") {
@@ -542,12 +542,12 @@ export const saveLoyaltySettings = async (input: {
   const text = input.text.trim().slice(0, LOYALTY_MAX_TEXT);
   if (input.enabled) {
     if (rate == null) {
-      return { ok: false as const, error: "Unesite iznos za 1 pečat." };
+      return { ok: false as const, error: "Unesi iznos za 1 pečat." };
     }
     if (goal == null) {
-      return { ok: false as const, error: "Unesite broj pečata do nagrade." };
+      return { ok: false as const, error: "Unesi broj pečata do nagrade." };
     }
-    if (!reward) return { ok: false as const, error: "Unesite nagradu." };
+    if (!reward) return { ok: false as const, error: "Unesi nagradu." };
   }
   const currency: LoyaltyCurrency = input.currency === "EUR" ? "EUR" : "RSD";
 
@@ -618,7 +618,7 @@ export const updateBookingRules = async (input: Partial<BookingRules>) => {
     if (input[key] === undefined) continue;
     const value = parseRuleNumber(key, input[key]);
     if (value === null) {
-      return { ok: false as const, error: "Unesite broj u dozvoljenom opsegu." };
+      return { ok: false as const, error: "Unesi broj u dozvoljenom opsegu." };
     }
     patch[column] = value;
   }

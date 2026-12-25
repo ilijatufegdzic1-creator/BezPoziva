@@ -23,7 +23,7 @@ describe("timeOffProblem", () => {
   });
 
   it("names what is wrong", () => {
-    expect(timeOffProblem(null, TODAY, TODAY)).toMatch(/Izaberite/);
+    expect(timeOffProblem(null, TODAY, TODAY)).toMatch(/Izaberi/);
     expect(timeOffProblem("2026-12-24", "2026-12-23", TODAY)).toMatch(/pre poslednjeg/);
     expect(timeOffProblem("2026-12-01", "2026-12-20", TODAY)).toMatch(/prošao/);
     expect(timeOffProblem("2026-12-21", "2028-01-01", TODAY)).toMatch(/godinu dana/);
