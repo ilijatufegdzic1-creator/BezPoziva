@@ -8,6 +8,6 @@
    bottom of the page where the window is taller than what is under them. */
 @keyframes page {
   0%, 12% { transform: none; }
-  34%, 56% { transform: translateY(-45%); }
+  34%, 56% { transform: translateY(-44.5%); }
   78%, 100% { transform: translateY(max(-75.5%, -100% + 100cqh)); }
 }
